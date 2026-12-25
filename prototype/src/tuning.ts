@@ -21,6 +21,8 @@ export const VIEW_LEAD_CELLS = 2;
 // 꺾은 뒤 그만큼을 옮기는 데 걸리는 시간쯤. 길수록 덜 쏠리고, 앞이 늦게 다 보인다.
 export const VIEW_LEAD_SECONDS = 1;
 export const MAP_SHOWS_WALLS = false;
+// 담이 보이는 때. 0이면 칸을 떠나기 시작할 때, 1이면 한 칸을 다 간 뒤. 부딪히는 때는 어느 쪽이든 같다.
+export const WALL_RISES_AFTER_CELLS: 0 | 1 = 0;
 
 // 점수
 export const POINTS_PER_SECOND = 1;
@@ -51,7 +53,6 @@ export interface Skill {
 const STRONG: Skill = { marks: 3, sightCells: 6400, mindsRivals: true, huntRatio: 1, huntOverRoom: 1, jumpsBelowCells: 300, mistakeRatio: 0 };
 const MIDDLE: Skill = { marks: 2, sightCells: 200, mindsRivals: false, huntRatio: 0.5, huntOverRoom: 0, jumpsBelowCells: 60, mistakeRatio: 0 };
 const WEAK: Skill = { marks: 1, sightCells: 40, mindsRivals: false, huntRatio: 0, huntOverRoom: 0, jumpsBelowCells: 0, mistakeRatio: 0.02 };
-// 이 차례대로 looks.ts의 생김새가 붙는다. 아홉까지 둘 수 있다.
 export const AI_SKILLS = [STRONG, STRONG, MIDDLE, MIDDLE, MIDDLE, MIDDLE, WEAK, WEAK, WEAK];
 
 // AI가 길을 고르는 법. 점수가 가장 높은 쪽으로 간다.

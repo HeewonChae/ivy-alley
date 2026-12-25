@@ -1,6 +1,7 @@
 import { Board } from "./board.ts";
 import { Controls } from "./controls.ts";
 import { Round, RUNNERS } from "./round.ts";
+import { Sprites } from "./sprites.ts";
 import { CELLS_PER_SECOND, COUNTDOWN_SECONDS, JUMPS_PER_ROUND, RESULT_SECONDS } from "./tuning.ts";
 
 // 한 화면이 이보다 오래 비면(탭을 가림, 잠깐 멈춤) 그동안은 게임도 멈춘 것으로 친다.
@@ -13,7 +14,7 @@ const THINGS = { edge: "골목의 벽", tree: "나무", rock: "바위" };
 
 const byId = (id: string) => document.getElementById(id)!;
 const jumpButton = byId("jump");
-const board = new Board(byId("board") as HTMLCanvasElement, byId("map") as HTMLCanvasElement);
+const board = new Board(byId("board") as HTMLCanvasElement, byId("map") as HTMLCanvasElement, await Sprites.load());
 
 let phase: "countdown" | "run" | "result" = "countdown";
 let seconds = 0;
@@ -51,7 +52,7 @@ function openRound() {
   round = new Round();
   controls.follow(round.me);
   board.open(round);
-  say("곧 출발", "나는 주황색. 머리 위 점이 많은 상대일수록 잘한다");
+  say("곧 출발", "발밑에 고리가 있는 쪽이 나다. 머리 위 점이 많은 상대일수록 잘한다");
   seconds = 0;
   enter("countdown");
   showNumbers();

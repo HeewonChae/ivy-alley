@@ -41,7 +41,9 @@
 
 ## 리소스 출처
 
-아직 없음.
+| 무엇 | 둔 곳 | 레포 | 경로(그 커밋에서) | 커밋 | 라이선스 |
+|---|---|---|---|---|---|
+| 그림 묶음 1(71장) | `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. 따로 정한 라이선스는 없다 |
 
 ## 이 게임에만 있는 규칙
 
