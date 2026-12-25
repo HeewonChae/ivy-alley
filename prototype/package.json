@@ -1,0 +1,13 @@
+{
+  "name": "ivy-alley-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "start": "npm run build && python3 serve.py"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}

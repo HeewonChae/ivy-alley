@@ -1,0 +1,5 @@
+{
+  "permissions": {
+    "ask": ["mcp__forkomos__deploy", "mcp__forkomos__update_game"]
+  }
+}
