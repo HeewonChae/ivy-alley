@@ -7,8 +7,8 @@
 | 무엇 | 내용 |
 |---|---|
 | 요청한 프로젝트 | 글로벌 개발팀(global-dev) 자체(희원님의 요청) |
-| 마친 차례 | 1 콘셉트, 2 시제품 |
-| 다음 차례 | 3 기획서 |
+| 마친 차례 | 1 콘셉트, 2 시제품, 3 기획서 |
+| 다음 차례 | 4 만들기 |
 | Forkomos | 올리지 않았다 |
 
 차례의 뜻은 global-dev의 `docs/guidelines/역할과-일하는-방식.md` "차례"에 있다.
@@ -18,10 +18,10 @@
 | 무엇 | 곳 |
 |---|---|
 | 콘셉트 | `docs/design/2026-12-26-multiplayer-survival-concepts/`의 `ivy`. 인원, 화면, 순위표, 판 중간에 들어오기는 그 뒤의 말씀으로 바뀌었다(발주서의 "참고 자료", `HeewonChae/global-dev#39`) |
-| 기획서 | 아직 없음 |
+| 기획서 | `docs/design/2026-12-26-ivy-alley-design.md` |
 | 리소스 발주서 | `docs/design/2026-12-26-ivy-alley-resource-order.md` |
 | 시제품 | `prototype/`. 실행, 검사, 브라우저 점검은 그 폴더의 `README.md` |
-| 게임 레포, Forkomos의 게임 제목, 올릴 폴더, 라이선스 | 아직 없음 |
+| 게임 레포, Forkomos의 게임 제목, 올릴 폴더, 라이선스 | 아직 없음. 제안은 기획서의 "콘셉트와 근거"에 있다 |
 | 따르는 지침과 스킬 | `HeewonChae/global-dev`의 `docs/guidelines/`와 `.claude/skills/`. 이 레포의 세션에는 보이지 않으므로, 이 레포의 본체 폴더 옆 `global-dev/`에서 읽는다. 팀장은 `main-session` 스킬부터 읽는다 |
 | 옮겨 오기 전의 이슈와 PR | `HeewonChae/global-dev`. 아래 "정하신 것"의 번호로 찾는다 |
 
