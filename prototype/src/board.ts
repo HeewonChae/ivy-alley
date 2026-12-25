@@ -170,8 +170,8 @@ export class Board {
     const cell = CELL * this.zoom;
     const left = Math.max(Math.floor(-corner.x / cell), -1);
     const right = Math.min(Math.floor((width - corner.x) / cell), GRID_CELLS);
-    // 위로 솟은 것이 화면에 걸치는 두 줄 아래까지 그린다.
-    const last = Math.min(Math.floor((height - corner.y) / cell) + 2, GRID_CELLS);
+    // 위로 뛰는 쪽의 머리 위 점이 화면에 걸치는 네 줄 아래까지 그린다.
+    const last = Math.min(Math.floor((height - corner.y) / cell) + 4, GRID_CELLS);
     for (let y = Math.max(Math.floor(-corner.y / cell), -1); y <= last; y++) {
       for (let x = left; x <= right; x++) {
         const sprite = this.cells[indexOf({ x, y })];
