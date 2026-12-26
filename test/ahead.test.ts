@@ -117,6 +117,36 @@ test("옮겨 그리는 도중에 또 고쳐져도 자리가 건너뛰지 않고,
   assert.deepEqual([place(trails, 1, 5.7), trails.corrections], [[52.7, 58], 2]);
 });
 
+test("뜨고 내려앉는 높이와 자리는 잘게 나눠 보아도 한 번에 튀지 않는다", () => {
+  const firm = open([[10, 60, UP], [50, 60, UP]]);
+  const trails = new Trails(firm.round, 0);
+  // 걸음 3에 뛰어 셋을 떠서 가고, 걸음 6에 오른쪽으로 꺾어 내려앉는다.
+  const inputs: Input[][] = [[{ step: 3, move: "jump" }, { step: 6, move: RIGHT }]];
+  const heights: number[] = [];
+  let before = trails.place(0, 1);
+  for (let i = 100; i <= 800; i++) {
+    draw(trails, firm, i / 100, inputs);
+    const now = trails.place(0, i / 100);
+    // 높이는 뜨기 시작할 때 가장 빨라, 한 걸음의 100분의 1에 2%쯤 바뀐다.
+    assert.ok(Math.abs(now.up - before.up) < 0.021, `높이 ${i / 100}`);
+    assert.ok(Math.hypot(now.x - before.x, now.y - before.y) < 0.011, `자리 ${i / 100}`);
+    if (i % 50 === 0) heights.push(Math.round(now.up * 1000) / 1000);
+    before = now;
+  }
+  assert.deepEqual(heights, [0, 0, 0, 0, 0, 0.75, 1, 1, 1, 1, 1, 0.75, 0, 0, 0]);
+});
+
+test("남이 뛴 것이 늦게 닿아도 높이가 튀지 않고 한 걸음에 걸쳐 오른다", () => {
+  const firm = open([[10, 60, UP], [50, 60, UP]]);
+  const trails = new Trails(firm.round, 0);
+  draw(trails, firm, 4.5);
+  const jumped: Input[][] = [[], [{ step: 4, move: "jump" }]];
+  draw(trails, firm, 4.5, jumped);
+  assert.deepEqual([trails.place(1, 4.5).up, trails.place(1, 5.5).up], [0, 1]);
+  draw(trails, firm, 4.5, jumped, true);
+  assert.equal(trails.place(1, 4.5).up, 0.75);
+});
+
 test("판이 끝난 걸음 뒤로는 앞선 판도 가지 않는다", () => {
   const firm = open([[10, 2, UP], [50, 60, UP]]);
   // 자리 0이 걸음 3에 벽에 부딪혀 판이 끝난다.
