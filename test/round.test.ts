@@ -195,6 +195,15 @@ test("나간 사람은 그 걸음에 탈락하고 담은 주인 없이 남는다
   assert.deepEqual([round.runners[0]!.y, round.runners[0]!.score, cell(round, 10, 10)], [10, 0, 1]);
 });
 
+test("움직임은 자리 번호로 찾고, 자리 번호가 작은 사람이 앞 차례다", () => {
+  const round = arrange([7, 2], [[10, 10, UP], [30, 30, UP], [50, 50, UP]]);
+  const moves: Moves = [];
+  moves[2] = LEFT;
+  moves[7] = RIGHT;
+  round.step(moves, []);
+  assert.deepEqual(round.runners.slice(0, 2).map((r) => [r.seat, r.x, r.y]), [[2, 9, 10], [7, 31, 30]]);
+});
+
 test("담을 넘으면 세 칸을 떠서 담이 서지 않고, 내려앉기 전에 이어서 넘을 수 있다", () => {
   const round = arrange([0, 1], [[10, 10, RIGHT], [60, 60, UP]], [[11, 10], [13, 10], [15, 10]]);
   const runner = round.runners[0]!;
