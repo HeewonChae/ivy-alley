@@ -39,7 +39,7 @@ node 22.18 이상에서 `npm install`을 한 번 한다.
 |---|---|
 | 빌드 | `npm run build`. `src/`에서 `game/dist/`를 만든다. Forkomos는 빌드하지 않으므로 `src/`를 고친 커밋에 `game/dist/`도 넣는다 |
 | 검사 | `npm run typecheck`, `npm test`, `npm run check:build`(커밋할 `game/dist/`가 소스와 맞는가) |
-| 띄우기 | `python3 -m http.server 4741 --directory game` 뒤 `http://localhost:4741`. 같은 브라우저의 두 창에서 연다. 첫 창을 연 뒤 10초 안에 연 창이 같은 판에 선다. 판은 한 번만 돌고, 창을 모두 닫고 다시 열면 새 판이다 |
+| 띄우기 | `python3 -m http.server 4741 --directory game` 뒤 `http://localhost:4741`. 같은 브라우저의 두 창에서 연다. 창은 하나씩 연다: 함께 열면 사이트 밖의 방이 두 창에 같은 자리 번호를 주어 판이 갈릴 수 있다(Forkomos의 사이트에서는 생기지 않는다). 첫 창을 연 뒤 10초 안에 연 창이 같은 판에 선다. 판은 한 번만 돌고, 창을 모두 닫고 다시 열면 새 판이다 |
 
 - 방에 들어가려면 Forkomos의 스크립트 두 파일(`v1.js`, `v1-rooms.js`)이 `game/sdk/`에 있어야 한다. MIT가 아니고 Forkomos에서만 쓰므로 커밋하지 않는다(`.gitignore`). 없으면 게임이 방에 들어갈 수 없다고 알린다.
 - 두 창의 판이 같은지는 콘솔에서 견준다. 30걸음마다, 그리고 판의 끝에 걸음과 합이 한 줄씩 남는다.

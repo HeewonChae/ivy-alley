@@ -6,6 +6,7 @@ import { GRID_CELLS, RUNNERS } from "../src/tuning.ts";
 import { roundByteOf, writeState, type Input, type State } from "../src/values.ts";
 
 const HEADER = { number: 1, opensAt: 0 };
+const LONGEST_TICKS = 1000;
 const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3;
 
 const at = (x: number, y: number) => (y + 1) * (GRID_CELLS + 2) + x + 1;
@@ -30,13 +31,17 @@ function open(places: [x: number, y: number, dir: Dir][]) {
   return firm;
 }
 function run(firm: FirmRound, toStep: number, states: States = {}, gone: number[] = []) {
-  while (firm.steps < toStep) firm.tick(states, gone);
+  for (let n = 0; firm.steps < toStep; n++) {
+    assert.ok(n < LONGEST_TICKS);
+    firm.tick(states, gone);
+  }
 }
 
 test("걸음 k는 판이 열린 뒤 20 + ⌈10k / 6⌉번째 박자에 간다", () => {
   const firm = open([[10, 60, UP], [50, 60, UP]]);
   const ticks: number[] = [];
   for (let n = 1; firm.steps < 30; n++) {
+    assert.ok(n < LONGEST_TICKS);
     const before = firm.steps;
     firm.tick({}, []);
     if (firm.steps > before) ticks.push(n);
@@ -86,6 +91,19 @@ test("출발할 쪽과 출발 전의 담 넘기는 첫 걸음에 함께 먹는�
   assert.deepEqual([r.x, r.y, r.inAir, r.jumps], [10, 61, true, 2]);
 });
 
+test("출발할 쪽은 첫 걸음까지 바꿀 수 있고, 바꾼 박자에 바로 그쪽을 본다", () => {
+  const firm = open([[10, 60, UP], [50, 60, UP]]);
+  const r = firm.round.runners[0]!;
+  const seen = [null, LEFT, DOWN, RIGHT].map((start) => {
+    for (let i = 0; i < 5; i++) firm.tick({ 0: value({ start: start as Dir | null }) }, []);
+    return r.dir;
+  });
+  assert.deepEqual([firm.steps, seen], [0, [UP, LEFT, DOWN, RIGHT]]);
+  run(firm, 2, { 0: value({ start: RIGHT }) });
+  run(firm, 3, { 0: value({ start: UP }) });
+  assert.deepEqual([r.x, r.y], [13, 60]);
+});
+
 test("다른 판의 값과 틀린 값은 읽지 않는다", () => {
   const firm = open([[10, 60, UP], [50, 60, UP]]);
   const inputs: Input[] = [{ step: 1, move: RIGHT }];
@@ -109,7 +127,8 @@ test("입력의 번호가 255에서 0으로 넘어가도 하나도 잃지 않는
   const places: [number, number, Dir][] = [[0, 0, RIGHT], [0, 40, RIGHT]];
   const firm = open(places);
   const direct = open(places).round;
-  while (firm.steps < 300) {
+  for (let n = 0; firm.steps < 300; n++) {
+    assert.ok(n < LONGEST_TICKS);
     // 값에는 먹지 않은 것부터 여덟 개가 실린다.
     const first = firm.eatenBy(0);
     const inputs = Array.from({ length: 8 }, (_, i) => ({ step: first + i + 1, move: weave(first + i + 1) }));
