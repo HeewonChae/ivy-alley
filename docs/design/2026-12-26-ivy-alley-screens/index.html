@@ -112,14 +112,14 @@ body.stack .band .spect { margin-left: 0; }
 .line.me { background: var(--mine); box-shadow: inset calc(3 * var(--u)) 0 0 var(--action); }
 .line .rank { flex: none; width: calc(30 * var(--u)); text-align: right; }
 .line .score { flex: none; width: calc(60 * var(--u)); text-align: right; }
-.line .streak { flex: none; width: calc(38 * var(--u)); }
+.line .streak { flex: none; }
 .line .name { flex: 1; }
 .next { display: flex; align-items: center; gap: calc(6 * var(--u)); margin: calc(3 * var(--u)) calc(6 * var(--u)) 0; }
 .bar { flex: 1; height: calc(6 * var(--u)); background: var(--paper-shade); }
 .bar i { display: block; width: 60%; height: 100%; background: var(--action); }
-body.r-tight .rows { grid-template-rows: repeat(5, var(--row)); grid-template-columns: 1fr 1fr; }
-body.r-tight .line { gap: calc(3 * var(--u)); padding: 0 calc(4 * var(--u)); }
-body.r-tight .line .rank { width: auto; min-width: calc(20 * var(--u)); }
+body:not(.portrait) .rows { grid-template-rows: repeat(5, var(--row)); grid-template-columns: 1fr 1fr; }
+body:not(.portrait) .line { gap: calc(3 * var(--u)); padding: 0 calc(4 * var(--u)); }
+body:not(.portrait) .line .rank { width: auto; min-width: calc(20 * var(--u)); }
 body.compact .list { padding: var(--u) 0; }
 body.compact .list .big { font-size: inherit; line-height: inherit; }
 
@@ -226,16 +226,16 @@ const SCREENS = {
   home: ["idle", "loading", "joining", "invite", "reason", "noroom", "code"],
   lobby: ["host", "guest", "copied", "reconnect"],
   play: ["countdown", "run", "gain", "spent", "solo", "soloonly", "armed", "reconnect"],
-  watch: ["out", "follow", "last", "joined", "back", "wait", "reconnect"],
-  result: ["lost", "won", "nowinner", "visitor", "nodata", "solo", "reconnect"],
+  watch: ["out", "follow", "followai", "joined", "back", "wait", "solo", "reconnect"],
+  result: ["lost", "won", "aiwon", "nowinner", "visitor", "nodata", "solo", "reconnect"],
 };
 const NAMES = {
   home: "처음", lobby: "비밀방 대기", play: "판", watch: "구경", result: "결과",
   idle: "보통", loading: "그림을 받는 중", joining: "방에 들어가는 중", invite: "초대 링크로 옴", reason: "방에 없는 까닭과 혼자 하기", noroom: "방 기능이 없는 곳", code: "코드를 적는 중(화면 자판)",
   host: "방장", guest: "방장이 아닌 사람", copied: "링크를 복사함", reconnect: "다시 붙는 중",
   countdown: "출발 전", run: "달리기", gain: "알림과 오른 점수", spent: "담 넘기를 다 씀", solo: "혼자 하는 중", soloonly: "혼자 하는 중(방 기능이 없는 곳)", armed: "혼자 하는 중을 한 번 누름",
-  out: "방금 탈락", follow: "구경", last: "구경(바꿀 사람이 없음)", joined: "들어와서 구경", back: "끊겼다 돌아와 구경", wait: "판을 받는 중",
-  lost: "탈락하고 1등이 있음", won: "내가 1등", nowinner: "1등 없음", visitor: "뛰지 않은 사람", nodata: "판을 받지 못함",
+  out: "방금 탈락", follow: "구경(사람을 따라감)", followai: "구경(사람이 모두 탈락해 AI를 따라감)", joined: "들어와서 구경", back: "끊겼다 돌아와 구경", wait: "판을 받는 중",
+  lost: "탈락하고 사람이 1등", won: "내가 1등", aiwon: "탈락하고 AI가 1등", nowinner: "1등 없음(마지막 둘이 함께 탈락)", visitor: "뛰지 않은 사람", nodata: "판을 받지 못함",
 };
 const LEAVES = { none: "두지 않음(고르신 것)", corner: "모든 방 화면의 구석", between: "달리지 않을 때만" };
 const SPOTS = { mid: [36, 36], tl: [0, 0], t: [36, 0], tr: [71, 0], l: [0, 36], r: [71, 36], bl: [0, 71], b: [36, 71], br: [71, 71] };
@@ -302,6 +302,8 @@ const CELL = 24, VIEW_CELLS = 15, GRID_CELLS = 72, VIEW_LEAD_CELLS = 2, VIEW_OUT
 const fit = {};
 // 결과의 가운데 판이 오를 수 있는 위 끝(u): 도구의 누르는 곳(가장 좁은 꼴) 왼쪽에서 끝나면 가장자리, 아니면 위 띠 아래.
 const lift = (w) => ((fit.wu - w) / 2 >= (solo || leave !== "none" ? 88 : 44) ? (has("small") ? 6 : 8) : 40);
+// 결과의 가운데 판의 폭(u): 세로 창은 한 열, 가로 창은 두 열이다.
+const listWidth = () => (has("portrait") ? 300 : Math.min(Math.floor(fit.wu) - 2 * (has("small") ? 6 : 8), 448));
 function measure() {
   const dpr = devicePixelRatio;
   const wd = Math.round(innerWidth * dpr), hd = Math.round(innerHeight * dpr);
@@ -315,7 +317,6 @@ function measure() {
   c.toggle("portrait", fit.hu > fit.wu);
   c.toggle("stack", fit.wu < 480);
   c.toggle("narrow", fit.wu < 560);
-  c.toggle("r-tight", fit.hu < lift(300) + 273 + (has("small") ? 6 : 8));
   c.toggle("h-tight", fit.hu < 270 || (fit.wu < 480 && fit.hu < 400));
   c.add(`s-${screen}`);
 }
@@ -325,13 +326,15 @@ function mulberry(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) |
 const STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const ME = 2;
 const HUMANS = { 2: 99, 1: 12, 4: 0, 9: 3 };
-const SURVIVORS = [5, 7]; // 1등 없이 끝난 판에서 살아남은 AI
+// 결과에서 판이 비추는 캐릭터: 1등, 1등이 없으면 함께 탈락한 마지막 둘 가운데 점수가 높은 쪽
+const FIRST = state === "won" || solo ? ME : state === "aiwon" ? 5 : 1;
+const FOLLOWED = state === "back" ? ME : state === "followai" ? 5 : 1; // 구경에서 따라가는 캐릭터
 // 견본의 판에서 탈락한 캐릭터. 판, 지도, 남은 수, 알림, 등수가 모두 이것을 따른다.
 const OUT = (() => {
   const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], early = [3, 6, 8], but = (...alive) => all.filter((id) => !alive.includes(id));
   if (screen === "play") return state === "countdown" ? [] : state === "gain" ? [...early, 5, 7, 9] : early;
-  if (screen === "watch") return { out: [ME], follow: [ME, 5, 7], last: [ME, 4, 9], joined: [], back: early, reconnect: [ME] }[state] ?? [];
-  if (screen === "result") return state === "nodata" ? early : state === "nowinner" ? but(...SURVIVORS) : but(state === "won" || solo ? ME : 1);
+  if (screen === "watch") return { out: [ME], follow: [ME, 5, 7], followai: [ME, 1, 4, 9, 3, 6, 8], solo: [ME, 5, 7], joined: [], back: early, reconnect: [ME] }[state] ?? [];
+  if (screen === "result") return state === "nodata" ? early : state === "nowinner" ? all : but(FIRST);
   return [];
 })();
 const gone = (r) => OUT.includes(r.id);
@@ -373,8 +376,8 @@ function camera() {
   const beside = Math.min(column / fit.cell + 1, VIEW_OUTSIDE_CELLS);
   let target = world.runners[0], lead = [0, 0];
   if (screen === "home" || screen === "lobby") target = { x: 36, y: 1, dir: 1 };
-  if (screen === "watch" && state !== "out" && state !== "back") target = world.runners.find((r) => r.id === 1);
-  if (screen === "result") target = world.runners.find((r) => r.id === (state === "won" || state === "solo" ? ME : state === "nowinner" ? SURVIVORS[0] : 1));
+  if (screen === "watch" && state !== "out") target = world.runners.find((r) => r.id === FOLLOWED);
+  if (screen === "result") target = world.runners.find((r) => r.id === FIRST);
   if (screen === "play" && (target.dir % 2 === 0) === fit.wd > fit.hd) lead = STEP[target.dir].map((v) => v * VIEW_LEAD_CELLS);
   view.focus = target;
   let cx = target.x + 0.5 + lead[0], cy = target.y + 0.5 + lead[1];
@@ -383,7 +386,7 @@ function camera() {
     const list = document.querySelector(".list")?.getBoundingClientRect();
     if (list) {
       const side = innerWidth - list.right, below = innerHeight - list.bottom, tall = ((25 / 24) * fit.cell + 17 * fit.u) / 2;
-      const free = side >= Math.max(2 * fit.cell, 42 * fit.u) ? { x: (list.right + innerWidth) / 2, y: innerHeight / 2 } : below >= (49 / 24) * fit.cell + 24.5 * fit.u ? { x: innerWidth / 2, y: (list.bottom + innerHeight) / 2 } : null;
+      const free = side >= Math.max(2 * fit.cell, 42 * fit.u) ? { x: (list.right + innerWidth) / 2, y: innerHeight / 2 } : below >= (49 / 24) * fit.cell + 22.5 * fit.u ? { x: innerWidth / 2, y: (list.bottom + innerHeight) / 2 } : null;
       if (free) { cx -= (free.x - innerWidth / 2) / fit.cell; cy -= (free.y + tall - innerHeight / 2) / fit.cell; }
     }
   }
@@ -554,28 +557,26 @@ const screens = {
     const mine = fresh ? "" : `<div class="panel" ${o("mine")}>${state === "out" ? `<div class="big t">탈락</div>` : ""}
       <div class="row t"><span><span class="num">10</span>등</span><span><span class="num">999999</span>점</span>${streakOf(HUMANS[ME])}${compact ? `${icon("crash")}${portrait(1)}` : ""}</div>${compact ? "" : `<div class="row t">${CAUSE}</div>`}</div>`;
     const why = state === "joined" ? "판이 도는 중에 들어왔다" : state === "back" ? "끊겼다 돌아왔다" : "구경 중";
-    const who = portrait(state === "back" ? ME : 1);
-    const swap = state === "last" ? who : `<span class="row t">${icon("prev")}${who}${icon("next")}${compact ? "" : `<span class="for-touch">밀어서 바꾸기</span><span class="for-keys">방향키로 바꾸기</span>`}</span>`;
+    const swap = `<span class="row t">${icon("prev")}${portrait(FOLLOWED)}${icon("next")}${compact ? "" : `<span class="for-touch">밀어서 바꾸기</span><span class="for-keys">방향키로 바꾸기</span>`}</span>`;
     const guide = state === "out" ? "" : `<div class="panel spect ${compact ? "row" : ""}" ${o("spect")}>${compact ? swap : ""}<div class="says"><span class="t">${why}</span><span class="t">다음 판부터 뛴다</span></div>${compact ? "" : swap}</div>`;
     return `${mapPanel(true)}
-      ${state === "follow" ? notices([5, portrait(1)], [7, icon("tree")]) : ""}${tools()}<div class="band">${mine}${guide}</div>${state === "reconnect" ? veil() : ""}`;
+      ${state === "follow" || state === "solo" ? notices([5, portrait(1)], [7, icon("tree")]) : ""}${tools()}<div class="band">${mine}${guide}</div>${state === "reconnect" ? veil() : ""}`;
   },
   result() {
-    const none = state === "nowinner", played = state !== "visitor" && state !== "nodata", compact = has("compact"), two = has("r-tight");
+    const none = state === "nowinner", played = state !== "visitor" && state !== "nodata", compact = has("compact");
     const mineWon = state === "won" || solo;
     // 한 줄은 [캐릭터, 이름, 점수]. 사람은 머리 위에 연승 수가 있는 캐릭터(HUMANS)이고 나머지는 AI다. 혼자 하는 판은 나와 AI 아홉이다.
     const others = (solo ? [[1, "아지랑이"], [5, "산들바람"], [4, "도토리"], [7, "조약돌"], [0, "달맞이"], [9, "우물가"], [3, "이끼"], [6, "저녁놀"], [8, "기와"]]
       : [[1, LONG_NAME], [5, "산들바람"], [4, "ivy-runner-07"], [7, "조약돌"], [0, "달맞이"], [9, "kim-dev"], [3, "이끼"], [6, "저녁놀"], [8, "기와"]]).map((row, i) => [...row, 999888 - i * 111]);
     const me = [ME, solo ? "나" : played ? "my-login-name" : "moss-and-stone", 999999]; // 뛰지 않은 사람이 보는 판에서는 그 캐릭터가 남의 것이다
-    const order = mineWon ? [me, ...others] : none ? [others[1], others[3], others[0], others[2], ...others.slice(4), me] : [...others, me];
-    const rows = order.map(([id, name, score], i) => {
-      const rank = none && i < 2 ? "생존" : i + 1, mineRow = played && id === ME, human = id in HUMANS && !(solo && id !== ME);
-      return `<div class="line ${mineRow ? "me" : ""}"><span class="rank t ${rank === "생존" ? "" : "num"}">${rank}</span>${portrait(id)}<span class="name cut">${name}</span>${two ? "" : `<span class="streak">${human ? streakOf(HUMANS[id]) : ""}</span>`}<span class="score t num">${score}</span></div>`;
-    });
-    const [first, winner, top] = order[0];
-    const head = none ? (compact ? `<div class="row"><span class="t">1등 없음</span><span class="t cut">끝까지 남은 사람이 없다</span></div>` : `<div class="big t">1등 없음</div><div class="t">끝까지 남은 사람이 없다</div>`)
-      : compact ? `<div class="row">${icon("crown")}<span class="t">1등</span>${portrait(first)}<span class="cut">${winner}</span><span class="t"><span class="num">${top}</span>점</span>${streakOf(HUMANS[first])}${mineWon ? `<span class="t">안고 간다</span>` : ""}</div>`
-      : `<div class="row">${icon("crown")}<span class="big t">1등</span>${portrait(first)}<span class="cut">${winner}</span></div><div class="row"><span class="t"><span class="num">${top}</span>점</span><span class="row t" style="gap:0">${streakOf(HUMANS[first])}연승</span></div>`;
+    const order = mineWon ? [me, ...others] : state === "aiwon" ? [others[1], others[0], ...others.slice(2), me] : [...others, me];
+    const human = (id) => id in HUMANS && !(solo && id !== ME), streaks = has("portrait") || listWidth() >= 400;
+    // 1등 없음은 마지막 둘이 같은 걸음에 탈락한 판이다. 둘 다 2등이고 점수가 높은 쪽이 위다.
+    const rows = order.map(([id, name, score], i) => `<div class="line ${played && id === ME ? "me" : ""}"><span class="rank t num">${none && i < 2 ? 2 : i + 1}</span>${portrait(id)}<span class="name cut">${name}</span>${streaks && human(id) ? `<span class="streak">${streakOf(HUMANS[id])}</span>` : ""}<span class="score t num">${score}</span></div>`);
+    const [first, winner, top] = order[0], streak = human(first) ? streakOf(HUMANS[first]) : "";
+    const head = none ? (compact ? `<div class="row"><span class="t">1등 없음</span><span class="t cut">마지막 둘이 함께 탈락했다</span></div>` : `<div class="big t">1등 없음</div><div class="t">마지막 둘이 함께 탈락했다</div>`)
+      : compact ? `<div class="row">${icon("crown")}<span class="t">1등</span>${portrait(first)}<span class="cut">${winner}</span><span class="t"><span class="num">${top}</span>점</span>${streak}${mineWon ? `<span class="t">안고 간다</span>` : ""}</div>`
+      : `<div class="row">${icon("crown")}<span class="big t">1등</span>${portrait(first)}<span class="cut">${winner}</span></div><div class="row"><span class="t"><span class="num">${top}</span>점</span>${streak ? `<span class="row t" style="gap:0">${streak}연승</span>` : ""}</div>`;
     const best = `<span>내 최고 <span class="num">999999</span>점</span>`;
     const mine = !played ? "" : compact ? `<span class="row t">${mineWon ? "" : `${icon("crash")}${portrait(1)}`}${best}</span>`
       : `<div class="mine t" ${o("mine")}><span class="row">${mineWon ? "점수를 안고 간다" : CAUSE}</span>${best}</div>`;
@@ -610,18 +611,18 @@ function render() {
   ui.style.setProperty("--tools", `${widest ? widest + 20 * fit.u : 0}px`);
   const list = ui.querySelector(".list");
   if (list && screen === "result") {
-    // 가운데 판(DESIGN.md "Result"): 1등이 설 띠를 남기며 줄을 키우고, 닿는 도구는 좁히고, 닿는 알림과 지도는 뺀다.
-    const two = c.contains("r-tight"), m = c.contains("small") ? 6 : 8, rows = two ? 5 : 10, fixed = c.contains("compact") ? 47 : 103;
-    const w = two ? Math.min(Math.floor(fit.wu) - 2 * m, 420) : 300, side = (fit.wu - w) / 2, cell = fit.cell / fit.u;
-    const under = (49 / 24) * cell + 25, keep = !two && side < Math.max(2 * cell, 42) && fit.hu >= 2 * under + fixed + 17 * rows ? under : 40;
-    const row = Math.max(17, Math.min(22, Math.floor((fit.hu - 2 * keep - fixed) / rows)));
+    // 가운데 판(DESIGN.md "Result"): 1등이 설 띠를 남기고, 닿는 도구는 좁히고, 닿는 알림과 지도는 뺀다.
+    const n = c.contains("portrait") ? 10 : 5, fixed = c.contains("compact") ? 47 : 103;
+    const w = listWidth(), side = (fit.wu - w) / 2, cell = fit.cell / fit.u, limit = lift(w), under = (49 / 24) * cell + 23;
+    const below = state !== "nodata" && side < Math.max(2 * cell, 42) && fit.hu + 0.01 >= limit + fixed + 17 * n + under;
+    const row = Math.max(17, Math.min(22, Math.floor((fit.hu - 2 * (below ? under : 40) - fixed) / n)));
     ui.style.setProperty("--row", `calc(${row} * var(--u))`);
     list.style.width = `calc(${w} * var(--u))`;
-    const h = list.getBoundingClientRect().height / fit.u, top = Math.max(lift(w), Math.round((fit.hu - h) / 2));
+    const h = list.getBoundingClientRect().height / fit.u, top = Math.max(limit, Math.min(Math.round((fit.hu - h) / 2), below ? Math.floor(fit.hu - h - under + 0.01) : Infinity));
     list.style.left = `calc(${Math.round(side)} * var(--u))`;
     list.style.top = `calc(${top} * var(--u))`;
     if (top < 40) ui.querySelector(".corner").outerHTML = tools(armed, { bare: side < 179, alone: side < 129 });
-    const near = (e) => { const a = e.getBoundingClientRect(), b = list.getBoundingClientRect(), g = 4 * fit.u; return a.left < b.right + g && b.left < a.right + g && a.top < b.bottom + g && b.top < a.bottom + g; };
+    const near = (e) => { const a = e.getBoundingClientRect(), b = list.getBoundingClientRect(), g = 4 * fit.u - 0.05; return a.left < b.right + g && b.left < a.right + g && a.top < b.bottom + g && b.top < a.bottom + g; };
     const map = ui.querySelector(".map"), told = ui.querySelector(".notices");
     if (near(map)) { map.remove(); told?.remove(); } else if (told && near(told)) told.remove();
   }
