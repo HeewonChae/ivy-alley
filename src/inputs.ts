@@ -15,8 +15,12 @@ export class Inputs {
   // me와 steps는 앞선 판의 나와 그 걸음이다. 받았으면 참이다.
   ask(move: Move, me: Runner, steps: number) {
     if (me.rank !== null || this.kept.length === INPUTS_KEPT) return false;
+    const last = this.kept[this.kept.length - 1];
+    const afterLast = last ? last.step + (last.move === "jump" ? JUMP_AIR_CELLS : 1) : 0;
+    const step = Math.max(steps + 1 + me.airLeft, afterLast);
     if (move === "jump") {
-      if (me.jumps === 0 || me.airLeft > 0 || this.waiting.some((input) => input.move === "jump")) return false;
+      // 누른 때가 아니라 먹을 걸음에 쿨타임이 끝나 있으면 받는다.
+      if (me.cooldown > step - steps - 1 || this.waiting.some((input) => input.move === "jump")) return false;
     } else if (steps === 0) {
       this.start = move;
       return true;
@@ -25,9 +29,7 @@ export class Inputs {
       const facing = turns[turns.length - 1] ?? me.dir;
       if (move % 2 === facing % 2 || turns.length >= TURNS_AHEAD) return false;
     }
-    const last = this.kept[this.kept.length - 1];
-    const afterLast = last ? last.step + (last.move === "jump" ? JUMP_AIR_CELLS : 1) : 0;
-    const input = { step: Math.max(steps + 1 + me.airLeft, afterLast), move };
+    const input = { step, move };
     this.kept.push(input);
     this.waiting.push(input);
     return true;

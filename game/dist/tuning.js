@@ -3,7 +3,8 @@
 export const RUNNERS = 10;
 export const GRID_CELLS = 72;
 export const CELLS_PER_SECOND = 6;
-export const JUMPS_PER_ROUND = 3;
+// 담을 넘은 걸음부터 이만큼 지나야 다시 넘는다.
+export const JUMP_COOLDOWN_SECONDS = 10;
 export const JUMP_AIR_CELLS = 3;
 // 지형지물. 부딪히면 탈락하고, 담처럼 넘을 수 있다.
 export const FORESTS = 8;
@@ -58,7 +59,7 @@ const STRONG = { sightCells: 6400, mindsRivals: true, huntRatio: 1, huntOverRoom
 const MIDDLE = { sightCells: 200, mindsRivals: false, huntRatio: 0.5, huntOverRoom: 0, jumpsBelowCells: 60, mistakeRatio: 0 };
 const WEAK = { sightCells: 40, mindsRivals: false, huntRatio: 0, huntOverRoom: 0, jumpsBelowCells: 0, mistakeRatio: 0.02 };
 // 사람이 채우고 남은 자리를 앞에서부터 쓴다.
-export const AI_ORDER = [MIDDLE, STRONG, WEAK, MIDDLE, WEAK, MIDDLE, STRONG, WEAK, MIDDLE];
+export const AI_ORDER = [WEAK, MIDDLE, WEAK, STRONG, WEAK, MIDDLE, WEAK, MIDDLE, WEAK];
 // AI가 길을 고르는 법. 점수가 가장 높은 쪽으로 간다.
 export const AI_POINTS_PER_OPEN_CELL = 4;
 export const AI_POINTS_FOR_STRAIGHT = 14;

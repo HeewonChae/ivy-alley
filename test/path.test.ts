@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { RoundPath } from "../src/path.ts";
-import { ahead, type Dir, type Move, type Round } from "../src/round.ts";
+import { ahead, JUMP_COOLDOWN_STEPS, type Dir, type Move, type Round } from "../src/round.ts";
 import { GRID_CELLS } from "../src/tuning.ts";
 import { readState, roundByteOf } from "../src/values.ts";
 import { FakeRoom, Window, type Bundle } from "./fake-room.ts";
@@ -108,10 +108,10 @@ test("한 박자에 상태 값이 여러 번 덮여도 누른 것을 모두 먹�
   for (let step = 2; step <= 9; step++) {
     runTo(room, paths, step);
     const mine = paths[1]!.firm!.round.runners[0]!;
-    seen.push([paths[1]!.firm!.steps, paths[1]!.firm!.eatenBy(0), mine.dir, mine.jumps]);
+    seen.push([paths[1]!.firm!.steps, paths[1]!.firm!.eatenBy(0), mine.dir, mine.cooldown]);
   }
   // 걸음 2에 꺾고, 3에 넘고, 떠 있다 6에 되꺾는다.
-  assert.deepEqual(seen, [[2, 1, turn, 3], [3, 2, turn, 2], [4, 2, turn, 2], [5, 2, turn, 2], [6, 3, dir, 2], [7, 3, dir, 2], [8, 3, dir, 2], [9, 3, dir, 2]]);
+  assert.deepEqual(seen, [[2, 1, turn, 0], [3, 2, turn, 59], [4, 2, turn, 58], [5, 2, turn, 57], [6, 3, dir, 56], [7, 3, dir, 55], [8, 3, dir, 54], [9, 3, dir, 53]]);
 });
 
 // 누른 뒤 방에 실린 입력의 걸음. 받지 않아 보내지 않았으면 null
@@ -140,6 +140,23 @@ test("담 넘기 뒤에 누른 꺾기는 뜨기 전에 눌렀든 떠서 눌렀�
   runTo(room, paths, 2);
   assert.ok(paths[1]!.me.inAir);
   assert.deepEqual(press(room, paths[1]!, turns[1]!), [5]);
+});
+
+test("담 넘기는 누른 때가 아니라 먹을 걸음에 쿨타임이 끝나 있으면 받는다", () => {
+  for (const [cooldown, taken] of [[1, [2, 3]], [2, null]] as const) {
+    const room = new FakeRoom(1);
+    const paths = room.windows.map((window) => new RoundPath(window));
+    const path = paths[0]!;
+    runTo(room, paths, 1);
+    path.me.cooldown = cooldown;
+    path.foresee(1, () => {});
+    assert.equal(press(room, path, "jump"), null);
+    assert.deepEqual(press(room, path, ((path.me.dir + 1) % 4) as Dir), [2]);
+    // 꺾기 뒤라 걸음 3에 먹는다.
+    assert.deepEqual(press(room, path, "jump"), taken);
+    runTo(room, paths, 3);
+    assert.equal(path.me.inAir, taken !== null);
+  }
 });
 
 test("판이 열린 박자에 모두 새 값을 쓰고, 열리기 전에 나간 사람의 자리에 앉은 사람도 뛴다", () => {
@@ -186,9 +203,9 @@ function watch(seats: number, late: (n: number) => number, press: (path: RoundPa
     window, path: new RoundPath(window, () => now), coming: [] as { at: number; bundle: Bundle }[], at: 0,
     drawn: new Map<number, number[]>(), firm: new Map<number, number[]>(),
   }));
-  const cellOf = (round: Round, seat: number) => {
-    const { x, y } = round.runners.find((r) => r.seat === seat)!;
-    return [x, y];
+  const placeOf = (round: Round, seat: number) => {
+    const { x, y, cooldown } = round.runners.find((r) => r.seat === seat)!;
+    return [x, y, cooldown];
   };
   for (let n = 1; !screens.every(({ path }) => path.firm?.round.ended); n++) {
     assert.ok(n < LONGEST_TICKS);
@@ -202,13 +219,13 @@ function watch(seats: number, late: (n: number) => number, press: (path: RoundPa
         while (coming[0] && coming[0].at <= frame) {
           now = coming[0].at;
           window.receive(coming.shift()!.bundle);
-          if (alive()) firm.set(path.firm!.steps, cellOf(path.firm!.round, i));
+          if (alive()) firm.set(path.firm!.steps, placeOf(path.firm!.round, i));
         }
         now = frame;
         if (!path.firm) return;
         screen.at = path.look(now, FRAME_MS / 1000, false);
         path.foresee(Math.floor(screen.at), () => {});
-        if (path.ahead.runners[path.me.id]!.rank === null) drawn.set(path.aheadSteps, cellOf(path.ahead, i));
+        if (path.ahead.runners[path.me.id]!.rank === null) drawn.set(path.aheadSteps, placeOf(path.ahead, i));
         const move = alive() ? press(path, screen.at, i) : null;
         if (move !== null) path.ask(move);
       });
@@ -231,14 +248,33 @@ function dodgeSeen(path: RoundPath): Move | null {
 }
 
 for (const [name, late] of [["고르게", () => 0], ["0~60ms 흔들려", (n: number) => (n * 37) % 61]] as const) {
-  test(`왕복 200ms의 방에 박자가 ${name} 닿을 때, 혼자 뛴 판은 누른 것이 모두 제때 먹고 그린 칸이 굳은 판과 걸음마다 같다`, () => {
+  test(`왕복 200ms의 방에 박자가 ${name} 닿을 때, 혼자 뛴 판은 누른 것이 모두 제때 먹고 그린 칸과 쿨타임이 굳은 판과 걸음마다 같다`, () => {
     const [{ path, drawn, firm }] = watch(1, late, dodgeSeen) as [ReturnType<typeof watch>[number]];
     assert.ok(path.tally.pressed > 5);
     assert.equal(path.tally.onTime, path.tally.pressed);
     assert.ok(firm.size > 60);
-    for (const [step, cell] of firm) if (step > 0) assert.deepEqual(drawn.get(step), cell, `걸음 ${step}`);
+    for (const [step, place] of firm) if (step > 0) assert.deepEqual(drawn.get(step), place, `걸음 ${step}`);
   });
 }
+
+test("화면에 쿨타임이 끝난 것으로 보이면 누른 담 넘기를 다음 걸음에 먹고, 아직 도는 것으로 보이면 받지 않는다", () => {
+  const jumped: number[] = [];
+  const [{ path, drawn, firm }] = watch(1, (n) => (n * 37) % 61, (path) => {
+    const { waiting, kept } = path["inputs"];
+    const { cooldown, rank } = path.ahead.runners[path.me.id]!;
+    if (rank === null && waiting.length === 0) {
+      const before = kept.length;
+      path.ask("jump");
+      assert.equal(kept.length > before, cooldown === 0, `걸음 ${path.aheadSteps}`);
+      if (kept.length > before) jumped.push(kept.at(-1)!.step);
+    }
+    return dodgeSeen(path);
+  }) as [ReturnType<typeof watch>[number]];
+  assert.deepEqual(jumped, [1, 1 + JUMP_COOLDOWN_STEPS]);
+  assert.equal(path.tally.onTime, path.tally.pressed);
+  for (const step of jumped) assert.equal(firm.get(step)![2], JUMP_COOLDOWN_STEPS - 1);
+  for (const [step, place] of firm) if (step > 0) assert.deepEqual(drawn.get(step), place, `걸음 ${step}`);
+});
 
 test("화면에서 출발하기 바로 앞에 고른 쪽과 담 넘기가 첫 걸음에 먹는다", () => {
   const chosen: Dir[] = [];
@@ -249,9 +285,9 @@ test("화면에서 출발하기 바로 앞에 고른 쪽과 담 넘기가 첫 �
     path.ask(chosen[0]!);
     return "jump";
   }) as [ReturnType<typeof watch>[number]];
-  assert.deepEqual([path.tally.pressed, path.tally.onTime, path.me.jumps], [1, 1, 2]);
+  assert.deepEqual([path.tally.pressed, path.tally.onTime], [1, 1]);
   const [x, y] = firm.get(0)!;
-  assert.deepEqual(firm.get(1), Object.values(ahead({ x: x!, y: y! }, chosen[0]!)));
+  assert.deepEqual(firm.get(1), [...Object.values(ahead({ x: x!, y: y! }, chosen[0]!)), JUMP_COOLDOWN_STEPS - 1]);
   assert.deepEqual(drawn.get(1), firm.get(1));
 });
 

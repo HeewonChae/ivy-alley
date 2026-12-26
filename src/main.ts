@@ -1,8 +1,9 @@
 import { Board } from "./board.ts";
 import { listen } from "./controls.ts";
 import { RoundPath, type RoomLike } from "./path.ts";
+import { JUMP_COOLDOWN_STEPS } from "./round.ts";
 import { Sprites } from "./sprites.ts";
-import { AWAY_SECONDS, JUMPS_PER_ROUND } from "./tuning.ts";
+import { AWAY_SECONDS } from "./tuning.ts";
 
 type Opened = { ok: true; room: RoomLike } | { ok: false; reason: string };
 declare global {
@@ -24,13 +25,9 @@ function say(headline: string, detail = "") {
   byId("message").hidden = headline === "";
 }
 
-function showJumps(jumps: number) {
-  byId("pips").replaceChildren(...Array.from({ length: JUMPS_PER_ROUND }, (_, i) => {
-    const pip = document.createElement("i");
-    pip.className = i < jumps ? "on" : "";
-    return pip;
-  }));
-  jumpButton.classList.toggle("spent", jumps === 0);
+function showCooldown(steps: number) {
+  jumpButton.classList.toggle("cooling", steps > 0);
+  jumpButton.style.setProperty("--filled", `${100 - (steps / JUMP_COOLDOWN_STEPS) * 100}%`);
 }
 
 function sayBeforeRound({ late, secondsToOpen }: RoundPath) {
@@ -90,7 +87,7 @@ function play(room: RoomLike, board: Board) {
     if (path.stale || step !== path.aheadSteps || away) {
       board.foresee(round, at, away, (passed) => path.foresee(step, passed));
       sayInRound(path);
-      showJumps(path.ahead.runners[path.me.id]!.jumps);
+      showCooldown(path.ahead.runners[path.me.id]!.cooldown);
     }
     board.draw({ ahead: path.ahead, firm: round, me: path.me.id, at }, seconds);
     requestAnimationFrame(frame);
@@ -100,10 +97,10 @@ function play(room: RoomLike, board: Board) {
     me: room.me,
     steps: path.firm?.steps ?? 0,
     ended: path.firm?.round.ended ?? false,
-    runners: path.firm?.round.runners.map(({ seat, x, y, dir, inAir, jumps, rank }) => ({ seat, x, y, dir, inAir, jumps, rank })) ?? [],
+    runners: path.firm?.round.runners.map(({ seat, x, y, dir, inAir, cooldown, rank }) => ({ seat, x, y, dir, inAir, cooldown, rank })) ?? [],
     // 화면이 그리는 앞선 판
     at,
-    drawn: path.firm ? path.ahead.runners.map(({ id, x, y, dir, jumps, rank }) => ({ ...board.trails.place(id, at), cell: [x, y], dir, jumps, rank })) : [],
+    drawn: path.firm ? path.ahead.runners.map(({ id, x, y, dir, cooldown, rank }) => ({ ...board.trails.place(id, at), cell: [x, y], dir, cooldown, rank })) : [],
   });
 }
 

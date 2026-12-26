@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FirmRound, type States } from "../src/firm.ts";
-import type { Dir, Move } from "../src/round.ts";
+import { JUMP_COOLDOWN_STEPS, type Dir, type Move } from "../src/round.ts";
 import { GRID_CELLS, RUNNERS } from "../src/tuning.ts";
 import { roundByteOf, writeState, type Input, type State } from "../src/values.ts";
 
@@ -63,7 +63,7 @@ test("입력은 실은 걸음에 먹고, 늦게 닿으면 닿은 뒤의 첫 걸�
   assert.deepEqual([first.x, firm.eatenBy(0), firm.eatenBy(1)], [15, 1, 1]);
 });
 
-test("입력 여덟 개가 찬 값은 걸음마다 하나씩, 떠 있는 동안은 쉬고 모두 먹는다", () => {
+test("입력 여덟 개가 찬 값은 걸음마다 하나씩, 떠 있는 동안은 쉬고 모두 먹고, 쿨타임이 도는 담 넘기는 먹되 아무 일도 없다", () => {
   const firm = open([[10, 40, UP], [50, 60, UP]]);
   const r = firm.round.runners[0]!;
   const moves: Move[] = [RIGHT, UP, "jump", RIGHT, UP, "jump", RIGHT, DOWN];
@@ -73,8 +73,8 @@ test("입력 여덟 개가 찬 값은 걸음마다 하나씩, 떠 있는 동안�
     run(firm, k, states);
     eaten.push(firm.eatenBy(0));
   }
-  assert.deepEqual(eaten, [1, 2, 3, 3, 3, 4, 5, 6, 6, 6, 7, 8]);
-  assert.deepEqual([r.x, r.y, r.dir, r.jumps, r.rank], [13, 33, DOWN, 1, null]);
+  assert.deepEqual(eaten, [1, 2, 3, 3, 3, 4, 5, 6, 7, 8, 8, 8]);
+  assert.deepEqual([r.x, r.y, r.dir, r.cooldown, r.rank], [13, 37, DOWN, JUMP_COOLDOWN_STEPS - 10, null]);
 });
 
 test("달리는 쪽과 나란한 꺾기는 먹되 아무 일도 없다", () => {
@@ -88,7 +88,7 @@ test("출발할 쪽과 출발 전의 담 넘기는 첫 걸음에 함께 먹는�
   const firm = open([[10, 60, UP], [50, 60, UP]]);
   run(firm, 1, { 0: value({ start: DOWN, inputs: [{ step: 1, move: "jump" }] }) });
   const r = firm.round.runners[0]!;
-  assert.deepEqual([r.x, r.y, r.inAir, r.jumps], [10, 61, true, 2]);
+  assert.deepEqual([r.x, r.y, r.inAir, r.cooldown], [10, 61, true, JUMP_COOLDOWN_STEPS - 1]);
 });
 
 test("출발할 쪽은 첫 걸음까지 바꿀 수 있고, 바꾼 박자에 바로 그쪽을 본다", () => {
