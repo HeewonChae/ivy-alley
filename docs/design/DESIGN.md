@@ -23,7 +23,7 @@ What matters most on each screen, most important first (the "중요한 차례" c
 | Home | Join, controls line, logo, private room, code, solo. While they show: progress is first, the reason line second |
 | Private room lobby | Start (host) or waiting for the host, invite link, code, head count, controls line |
 | Play | Board, my ring, jump and jumps left, countdown guide, start arrow, streak marks, my score, alive count, map, notices, gain, sound, solo |
-| Spectate | Board (or "waiting for the board"), my result (first for `SPECTATE_AFTER_SECONDS`), spectate guide, then alive count, map, notices, streak marks and sound |
+| Spectate | Board (or "waiting for the board"), my result (first for `SPECTATE_AFTER_SECONDS`), spectate guide, then alive count, map, notices, streak marks, sound and solo |
 | Result | Winner, list of ten, my result, time to next round, then map, notices, sound and solo |
 | Any room screen | Reconnecting is first while it shows |
 
@@ -36,8 +36,8 @@ Five screens, as in the game design doc. Rows are the states the mock can open (
 | Home (`home`) | idle, loading art, joining a room, came by invite link, reason + solo, no room feature, typing a code | landscape and portrait |
 | Private room lobby (`lobby`) | host, guest, link copied, reconnecting | landscape and portrait |
 | Play (`play`) | countdown, running, notices + gain, jumps spent, solo, solo where rooms do not exist, solo pressed once, reconnecting | landscape and portrait |
-| Spectate (`watch`) | just eliminated, following, following the last human, joined mid-round, came back after a drop, waiting for the board, reconnecting | landscape and portrait |
-| Result (`result`) | eliminated with a winner, I won, no winner, did not play, no board data, solo, reconnecting | landscape and portrait |
+| Spectate (`watch`) | just eliminated, following a human, following an AI (every human is out), joined mid-round, came back after a drop, waiting for the board, solo, reconnecting | landscape and portrait |
+| Result (`result`) | eliminated and a human won, I won, eliminated and an AI won, no winner, did not play, no board data, solo, reconnecting | landscape and portrait |
 
 Devices: phones held sideways, tablets and PCs. 16:9 landscape is the base, and the Forkomos listing says Mobile friendly, Landscape. The board fills the window whatever its shape, so portrait works too: the game never locks orientation and never asks the player to rotate.
 
@@ -73,7 +73,7 @@ Forkomos opens the game in a frame before full screen. What each frame gives:
 | Frame | Typical size | Layout space | What changes |
 |---|---|---|---|
 | 16:9 on a phone held upright | 360–430 × 203–242 CSS px | 360–430 × 203–242 u, cell 12–16 u | Short tier (see Layout). Everything fits and stays pressable |
-| 4:3 on a desktop page | about 640×480 to 1024×768 CSS px | 400–640 × 300–480 u | Regular tier; narrow ones use the tight home. The result is in one column, except in a solo round in frames under 476 u wide and 321 u tall |
+| 4:3 on a desktop page | about 640×480 to 1024×768 CSS px | 400–640 × 300–480 u | Regular tier; narrow ones use the tight home. The result is in two columns, as in every landscape window |
 | 9:16 | 320–430 CSS px wide | portrait tier | Same as a phone held upright in full screen |
 
 Known limits inside the supported range. c = one cell in u (see Scale); the top band is 36 u tall. Every width, height and overlap here and in "Clear zone" is counted from the size of a panel or chip. The 1 u outer line the game draws outside that size (see Components) is not counted: it reaches 1 u further than these figures, so in any window it can lap 1 u onto a wall cell at the map's edge or onto the edge of a streak mark.
@@ -84,7 +84,7 @@ Known limits inside the supported range. c = one cell in u (see Scale); the top 
 | `Hu < 7c + 110` | While I run toward the bottom edge the top band can cover my streak mark | Layouts shorter than 278 u (c = 24), 222 u (c = 16) or 194 u (c = 12). Among phone frames the 203 u tall ones (360 px wide at DPR 3, 412 px wide at DPR 2.625), where the score strip covers the top 2 u of the mark |
 | `Hu < 7c + 76` | The top band reaches into the clear zone. At the 320×180 floor at DPR 1 it covers my character while I run toward the bottom edge | Layouts shorter than 244 u (c = 24) or 188 u (c = 16): windows near the floor, no phone frame |
 | `Hu < 7c + 100`, or `Hu < 3c + 176` where the countdown controls line wraps to two | The line reaches into the far edge of the clear zone. At the 320×180 floor it can cover my streak mark | One line: layouts shorter than 268 u (c = 24), 212 u (c = 16) or 184 u (c = 12). Two lines, which happens only in layouts narrower than about 371 u with the keyboard wording and 341 u with the touch wording: shorter than 224 u (c = 16) or 212 u (c = 12). Among phone frames the 203 u tall ones, and only with the keyboard wording (it wraps to two there; the touch wording fits on one) |
-| Result (see Layout) | The list has no streak column where it is in two columns. The map and the notices give way where the centred panel reaches them. The winner's character is behind the panel where no strip beside or under it is large enough | No checked full-screen size loses the streak column or the winner's character. Two columns: layouts under 289 u tall, or under 321 u where the panel cannot go up beside the tools. The windows for the other two are listed under Result |
+| Result (see Layout) | The list has no streak cells where it is in two columns and the panel is under 400 u wide. The map and the notices give way where the centred panel reaches them. The winner's character is behind the panel where no strip beside or under it is large enough | No checked full-screen size loses the streak cells or the winner's character. No streak cells: landscape layouts under 416 u wide (412 u in the small tier). The windows for the other two are listed under Result |
 
 ## Scale
 
@@ -185,7 +185,7 @@ Tiers are chosen from the layout space, never from the device type.
 | Stack | `Wu < 480` | Bottom band panels stack. While the solo tool is armed the sound tool hides |
 | No labels | `Wu < 560` | The solo tool shows the icon only (armed, it shows its text instead) |
 | Tight home | `Hu < 270`, or `Wu < 480` and `Hu < 400` | Home uses the tight variant |
-| Result columns | one: `Hu ≥ T + 273 + EDGE`, T being the panel's top limit (289 u or 321 u in the regular tier). two: the rest | See Result |
+| Result columns | one: `Hu > Wu` (the portrait tier). two: the rest | See Result |
 
 `EDGE` is the margin from every window edge, added to the safe-area inset of that edge. The tool corner always uses 8 u so its touch targets stay inside the window. A panel's 1 u outer line lies outside its size (see Components), so it sits at `EDGE − 1`.
 
@@ -223,12 +223,12 @@ Keyboard devices keep the jump button (it shows the jumps left and takes mouse c
 
 ### Spectate
 
-Map panel with the alive count, notices, tools and streak marks as in play. No score strip, no jump, no ring.
+Map panel with the alive count, notices, tools and streak marks as in play; in a solo round the solo tool is there too. No score strip, no jump, no ring. The one I follow can be a human or an AI. An AI has no streak mark, so once every human is out the board shows none.
 
 | Thing | Place | Size |
 |---|---|---|
 | My result | Bottom band, left | Two lines: rank, score, streak / what I hit. "탈락" in 30 u above them for the first `SPECTATE_AFTER_SECONDS`. Short tier: one line, the cause as icons |
-| Spectate guide | Bottom band, right, also when there is no "my result" (someone who joined mid-round or came back). Stack tier: bottom left, under my result when there is one. Not shown for the first `SPECTATE_AFTER_SECONDS` after I am eliminated | Two lines: why I am watching ("구경 중", "판이 도는 중에 들어왔다" or "끊겼다 돌아왔다") and "다음 판부터 뛴다", 12 u apart / who I follow and how to switch. While only one human is alive the second line is the portrait alone. Short tier: one line, with the follow icons first. In both, "다음 판부터 뛴다" drops to a line of its own when the band is narrower than the text ("판이 도는 중에 들어왔다" under about 400 u) |
+| Spectate guide | Bottom band, right, also when there is no "my result" (someone who joined mid-round or came back). Stack tier: bottom left, under my result when there is one. Not shown for the first `SPECTATE_AFTER_SECONDS` after I am eliminated | Two lines: why I am watching ("구경 중", "판이 도는 중에 들어왔다" or "끊겼다 돌아왔다") and "다음 판부터 뛴다", 12 u apart / the portrait of the one I follow between the two switch icons, and how to switch. Short tier: one line, with the follow icons first. In both, "다음 판부터 뛴다" drops to a line of its own when the band is narrower than the text ("판이 도는 중에 들어왔다" under about 400 u) |
 | Notices (short tier) | In the top band, right of the map panel, side by side | `MAP` wide each |
 | Waiting for the board | Centred panel instead of the board | Up to 340 u wide |
 
@@ -238,38 +238,38 @@ One panel in the centre of the window holds the winner, the list, my result and 
 
 | Topic | Rule |
 |---|---|
-| Columns | One column of ten rows where `Hu ≥ T + 273 + EDGE`, otherwise two columns of five. 273 u is one column of 17 u rows and T is the top limit of a 300 u wide panel: in the regular tier one column starts at 289 u tall where the panel clears the tools and at 321 u where it does not |
-| Width | One column: 300 u. Two columns: `min(Wu − 2 × EDGE, 420)` u |
-| Top limit T | `EDGE` where the panel ends left of the tools' touch targets, 40 u (4 u under the tools) where it does not. The targets take 44 u from the right edge for the sound tool alone and 88 u in a solo round, so the panel clears them when `(Wu − width) / 2` is that much or more: a 300 u panel from 388 u wide, from 476 u in a solo round |
-| Row height | `clamp(17, floor((Hu − 2K − F) / rows), 22)` u: as tall as the window allows with K kept above and below the panel, and never under 17 u. K is 40 u. In one column where strip 1 for the winner's character (below) is too narrow, K is the height of strip 2 instead, as long as the window holds it (`Hu ≥ 2K + 273`). F is what the panel holds besides the rows: 103 u, or 47 u in the short tier |
-| Place | Centred across the window, and down it too, except that its top never rises above T. A window too low to centre it has it start at T and fill downwards: at the 320 × 180 floor it is 132 u tall in the 134 u left above `EDGE` |
-| Tools | Where they are in play. While the panel's top is above 40 u the solo tool takes a narrower form wherever the wider one would reach over the panel: no label where `(Wu − width) / 2 < 179`, and while armed it stands alone (the sound tool hides, as in the stack tier) where that is under 129. Where the panel stays at 40 u a tool's 44 u touch target reaches 4 u below the panel's top edge; there the tool takes the press |
+| Columns | Landscape (`Hu ≤ Wu`): two columns of five rows. Portrait: one column of ten. Nothing else changes the number of columns |
+| Width | Two columns: `min(Wu − 2 × EDGE, 448)` u. 448 u is the widest panel that still leaves the map beside it in a 640 u wide window. One column: 300 u |
+| Top limit T | `EDGE` where the panel ends left of the tools' touch targets, 40 u (4 u under the tools) where it does not. The targets take 44 u from the right edge for the sound tool alone and 88 u in a solo round, so the panel clears them when `(Wu − width) / 2` is that much or more |
+| Strip for the winner | Strip 1 (beside the panel) where it is wide enough, else strip 2 (under the panel) where the window holds it: `Hu ≥ T + F + 17 × rows + S`, S being the strip's height. Table below |
+| Row height | `clamp(17, floor((Hu − 2K − F) / rows), 22)` u: as tall as the window allows with K kept above and below the panel, and never under 17 u. K is 40 u, or S where strip 2 is used. F is what the panel holds besides the rows: 103 u, or 47 u in the short tier |
+| Place | Centred across the window, and down it too, with two exceptions. Where strip 2 is used and the centred panel would leave less than S under it, the panel moves up until it leaves S. Its top never rises above T: a window too low to centre it has it start at T and fill downwards (at the 320 × 180 floor it is 132 u tall in the 134 u left above `EDGE`) |
+| Tools | Where they are in play. While the panel's top is above 40 u the solo tool takes a narrower form wherever the wider one would reach over the panel: no label where `(Wu − width) / 2 < 179`, and while armed it stands alone (the sound tool hides, as in the stack tier) where that is under 129. That happens only in windows under 211 u tall. Where the panel stays at 40 u a tool's 44 u touch target reaches 4 u below the panel's top edge; there the tool takes the press |
 | Map panel (no alive count), notices | Where they are in play, each shown only while the panel stays 4 u or more away from it. When the panel comes closer than that to the notices they go; when it comes closer than that to the map, both go |
 
-| Part | One column | Two columns, `Hu ≥ 270` | Short tier |
-|---|---|---|---|
-| Winner | Two lines: crown, "1등" in 30 u, portrait, name / score, streak mark + "연승" | Same | One 15 u line: crown, "1등", portrait, name, score, streak mark, and "안고 간다" when it is me |
-| No winner | "1등 없음" in 30 u / "끝까지 남은 사람이 없다" | Same | Both on one 15 u line |
-| List row, 17–22 u tall | Rank, portrait, name, streak (humans only), score | Rank, portrait, name, score | Same as two columns |
-| My result | One line under the list. Left: what I hit ("[portrait]의 담에 부딪혔다"), or "점수를 안고 간다" when I won. Right: "내 최고 999999점" | Same | In the last line, before the time: the crash icon and what I hit as icons, then "내 최고 999999점" |
-| Time to next round | Last line: "다음 판까지 3" and a bar | Same | Same line as my result |
+| Part | `Hu ≥ 270` | Short tier |
+|---|---|---|
+| Winner | Two lines: crown, "1등" in 30 u, portrait, name / score, and for a human winner the streak mark + "연승". An AI winner has no streak, so that place is empty, not 0 | One 15 u line: crown, "1등", portrait, name, score, the streak mark for a human winner, and "안고 간다" when it is me |
+| No winner | "1등 없음" in 30 u / "마지막 둘이 함께 탈락했다" | Both on one 15 u line |
+| List row, 17–22 u tall | Rank, portrait, name, streak, score. The streak cell is as wide as its content and only a human's row has one; in an AI's row the name runs up to the score. No row has it where a two-column panel is under 400 u wide | Same |
+| My result | One line under the list. Left: what I hit ("[portrait]의 담에 부딪혔다"), or "점수를 안고 간다" when I won. Right: "내 최고 999999점" | In the last line, before the time: the crash icon and what I hit as icons, then "내 최고 999999점" |
+| Time to next round | Last line: "다음 판까지 3" and a bar | Same line as my result |
 
-The winner's character. The camera shows the winner (with no winner, the surviving AI with the highest score) in the strip the panel leaves free, the character and its streak mark together in the middle of that strip:
+The winner's character. The camera shows the winner, human or AI, in the strip the panel leaves free, the character and its streak mark (humans only) together in the middle of that strip. With no winner it shows, the same way, the spot where the one of the last two with the higher score went out.
 
 | Order | Strip | Used when |
 |---|---|---|
-| 1 | Right of the panel, full window height | It is 2 cells wide or more, and never under 42 u (the 34 u streak mark with 4 u on each side): `Wu ≥ 300 + 4c` in one column and `Wu ≥ 420 + 4c` in two, with 84 in place of 4c where c < 24 |
-| 2 | Under the panel, full window width | Strip 1 is too narrow and this one is `49/24 × c + 25` u tall or more: the character with its mark (`49/24 × c + 17` u) and 4 u above and below, 74 u at c = 24. In one column the rows shrink to leave it (see Row height), so it is there from `Hu ≥ 323 + 49/12 × c`: 421 u at c = 24 |
-| 3 | None: the window centre, behind the panel | Neither is large enough |
+| 1 | Right of the panel, full window height | It is 2 cells wide or more, and never under 42 u (the 34 u streak mark with 4 u on each side): `Wu ≥ width + 4c`, with 84 in place of 4c where c < 24. Two columns at c = 24: from 544 u wide |
+| 2 | Under the panel, full window width | Strip 1 is too narrow and the window holds this one. Its height S is `49/24 × c + 23` u: the character with its mark (`49/24 × c + 17` u) and 3 u above and below, 72 u at c = 24. At c = 24 the window holds it from 300 u tall in two columns and from 385 u tall in one (T = 40 u) |
+| 3 | None: the window centre, behind the panel | Neither is there |
 
-- No checked full-screen size is in case 3, but a full-screen window of an unusual size can be: 1024×576 at DPR 1 is 288 u tall, 1 u short of one column. Case 3 is every 16:9 phone frame, other two-column layouts narrower than `420 + 4c` u (516 u at c = 24, 504 u at c < 24), and one-column layouts both narrower than `300 + 4c` u and shorter than `323 + 49/12 × c` u (396 u and 421 u at c = 24).
-- A solo round in a layout 388–475 u wide and 289–320 u tall is in two columns where a room's result is in one: the solo tool keeps the panel under 40 u. The winner is behind the panel there. That is the 4:3 frame at 800×600 and a 1280×960 window, full screen or not; no checked size.
+- No checked full-screen size is in case 3, but a full-screen window of an unusual size can be: 1024×576 at DPR 1 is 512 × 288 u, too narrow for strip 1 and 12 u short of strip 2. Case 3 is every layout too narrow for strip 1 and too low for strip 2. Among the 16:9 phone frames that is the ones under about 228 u tall at c = 16 and 220 u at c = 12; the taller ones (414×233, 430×242 CSS px) use strip 2.
 - On this screen the camera is not held at the map's edges (the limits in "How much of the board shows" are for play and spectate): it shows as much of the outside of the map as it takes to put the winner in the strip, wherever on the map the winner stands.
-- What the 4 u rule gives, to within 1 u of rounding: in one column the map shows from 492 u wide, or from 515 u tall (479 u where `Wu < 360`); in two columns from 612 u wide (576 u in the short tier). The notices show wherever the map does, except in one-column layouts narrower than 492 u and shorter than 615 u (579 u where `Wu < 360`).
-- Names are cut with "…" at the end; the full name is never wrapped. In two columns at the floor width a name keeps about two Korean characters.
+- What the 4 u rule gives, to within 1 u of rounding: in two columns the map shows from 640 u wide (604 u in the short tier), or from 405 u tall; in one column from 492 u wide, or from 515 u tall (479 u where `Wu < 360`). The notices show wherever the map does, except where it is only the panel's top that clears the map: there they show from 505 u tall in two columns and from 615 u in one (579 u where `Wu < 360`).
+- Names are cut with "…" at the end; the full name is never wrapped. A four-character Korean name (the longest an AI has) is whole wherever the panel is 358 u wide or more. A login name gets 60 u or more in two columns from 436 u wide; at the floor width a name keeps about two Korean characters.
 - My row has the `MINE` background and a 3 u `ACTION` bar on its left.
-- With no winner, surviving AIs show "생존" in the rank column. Only AIs can survive such a round.
-- People who did not play see no highlighted row and no "my result". With no board data the panel holds only "다음 판을 기다리는 중" and the time.
+- Every row has a rank. With no winner the last two went out in the same step: both are rank 2, the one with the higher score on top, and the list goes on with rank 3.
+- People who did not play see no highlighted row and no "my result". With no board data the panel holds only "다음 판을 기다리는 중" and the time, centred.
 
 ### Home
 
@@ -358,9 +358,9 @@ The mock uses the device's fonts (it may not load outside files); the layout che
 | Notice | Panel, `MAP` × 22 u: portrait of who went out, crash icon, then the owner's portrait or a cause icon (tree, rock, village thing, map wall, faded wall) or the exit icon (left the room) | One; removed after `NOTICE_SECONDS` | Board | Panel art + icons |
 | Map square | `MAP_GROUND` square. Others: 5 u squares, owner colour inside a 1 u `INK` line. Me (or the one I follow): 7 u, with a `PAPER` ring and `INK` line. No walls or obstacles | — | Panel | Code |
 | Alive count | Alive icon + "10/10" (alive in `VALUE`). The lobby's head count is the same icon before "10/10명" | — | Map panel, lobby card | Icon art + text |
-| Streak mark | `NIGHT` plate, 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top; the number in 15 u `PAPER` text, each digit in a 10 u cell, the first cell 12 u from the left, the 14 u tall digits 1 u from the top and bottom. Humans only, 0 included. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
+| Streak mark | `NIGHT` plate, 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top; the number in 15 u `PAPER` text, each digit in a 10 u cell, the first cell 12 u from the left, the 14 u tall digits 1 u from the top and bottom. Humans only, 0 included; an AI never has one, not even when it wins. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
 | Tool: sound | 28 u button, 16 u icon | On, off (icon changes), pressed, focused | Board | Button frame + 2 icons |
-| Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u and beside a raised result panel (see Result) | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: `WARN` outline and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
+| Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u and beside a raised result panel (see Result) | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: `WARN` outline and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play, spectate and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
 | List row | See Result | Normal, mine | Panel | Code + portraits and icons |
 | Time bar | 6 u tall, `ACTION` on `PAPER_SHADE`, shrinks in whole u | — | Panel | Code |
 | Reconnecting | `SCRIM` + panel: "다시 붙는 중…" in 30 u, "붙을 때까지 조작이 먹지 않는다" | — | Everything | Panel art |
