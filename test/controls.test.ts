@@ -36,3 +36,36 @@ test("다른 손가락이 먼저 밀어 물은 담 넘기를 받지 않았으면
   slide(1, 60, 0);
   assert.deepEqual(asked, ["jump", 2, 1]);
 });
+
+// 구경하는 동안의 손가락. 좌우로 밀 때마다 누르던 손가락을 놓는다.
+function spectating() {
+  const heard: Record<string, (e: object) => void> = {};
+  (globalThis as any).window = { addEventListener: (name: string, f: (e: object) => void) => (heard[name] = f) };
+  const asked: Move[] = [];
+  const letGo = listen({ contains: () => false } as any, (move) => {
+    asked.push(move);
+    if (move === 1 || move === 3) letGo();
+    return false;
+  });
+  const pointer = (name: string, clientX: number, clientY: number) => heard[name]!({ pointerId: 1, target: "판", clientX, clientY, buttons: 1 });
+  return { asked, letGo, pointer };
+}
+
+test("놓은 손가락은 뗐다 다시 누를 때까지 밀어도 받지 않는다", () => {
+  const { asked, letGo, pointer } = spectating();
+  pointer("pointerdown", 0, 0);
+  letGo();
+  pointer("pointermove", 60, 0);
+  assert.deepEqual(asked, []);
+  pointer("pointerup", 60, 0);
+  pointer("pointerdown", 60, 0);
+  pointer("pointermove", 0, 0);
+  assert.deepEqual(asked, [3]);
+});
+
+test("길게 민 손가락 하나는 구경할 상대를 한 번만 바꾼다", () => {
+  const { asked, pointer } = spectating();
+  pointer("pointerdown", 0, 0);
+  for (const x of [20, 40, 60, 80, 20]) pointer("pointermove", x, 0);
+  assert.deepEqual(asked, [1]);
+});

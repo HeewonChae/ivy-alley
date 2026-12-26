@@ -2,7 +2,9 @@
 import { ahead, type Round, type Runner } from "./round.ts";
 import { lookOf, SHADOW, type Sprite, type Sprites, SUN } from "./sprites.ts";
 import { fallen, Trails, type Place, type Spot, type Step } from "./trails.ts";
-import { GRID_CELLS, MAP_SHOWS_WALLS, VIEW_CELLS, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS } from "./tuning.ts";
+import {
+  COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, MAP_SHOWS_WALLS, VIEW_CELLS, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS,
+} from "./tuning.ts";
 
 // 한 칸의 점. 화면에서는 이 점의 정수 배로만 커진다.
 const CELL = 24;
@@ -37,8 +39,11 @@ const MARK = 3;
 
 const OUTLINE = "#2b1d18";
 const CREAM = "#fff6dc";
+// 구경할 상대를 옮길 때 판을 가리는 색
+const NIGHT = "#2b1d18";
 // 열 색이 모두 갈리는 바탕. 비치게 두면 검은 캐릭터가 묻힌다.
 const MAP_GROUND = "#0e120c";
+const NO_LEAD: Spot = { x: 0, y: 0 };
 
 // 한 프레임에 그릴 것. 자리는 앞선 판에서, 탈락은 굳은 판에서 읽는다.
 export interface View {
@@ -46,6 +51,8 @@ export interface View {
   firm: Round;
   // 판에서 내 차례
   me: number;
+  // 화면이 따라갈 쪽. 다른 쪽으로 바뀌면 판을 가린 뒤 옮긴다.
+  target: number;
   // 화면의 걸음(실수). 소수 부분이 그 걸음의 칸을 얼마나 왔는가다.
   at: number;
 }
@@ -82,6 +89,10 @@ export class Board {
   // 좌우로 골목 밖을 이만큼(칸) 더 보인다. 구석에 겹친 지도, 글자, 버튼이 가장자리를 달리는 나를 가리지 않게 한다.
   private beside = 0;
   private eye: Spot = { x: 0, y: 0 };
+  // 지금 가운데에 두는 쪽(판의 차례)
+  private watched = 0;
+  // 판을 가린 단계(실수). 0이면 다 열렸고 COVER_STEPS면 다 가렸다.
+  private cover = 0;
   // 화면의 가운데가 나보다 앞선 만큼(칸)
   private lead: Spot = { x: 0, y: 0 };
   private leadSpeed: Spot = { x: 0, y: 0 };
@@ -112,10 +123,14 @@ export class Board {
     canvas.width = width;
     canvas.height = height;
     this.zoom = Math.max(1, Math.round(Math.min(width, height) / (VIEW_CELLS * CELL)));
-    // 왼쪽 끝은 지도가, 오른쪽 끝은 버튼이 덮는다. 넓은 쪽에 맞춘다.
-    const widest = Math.max(this.map.canvas.getBoundingClientRect().right, canvas.clientWidth - this.jump.getBoundingClientRect().left);
-    const covered = (widest * devicePixelRatio) / this.zoom / CELL;
-    this.beside = Math.min(covered + 1, OUTSIDE_CELLS);
+    this.widen();
+  }
+
+  // 왼쪽 끝은 지도가, 오른쪽 끝은 버튼이 덮는다. 넓은 쪽에 맞추고, 감춘 버튼은 치지 않는다.
+  private widen() {
+    const button = this.jump.hidden ? 0 : this.screen.canvas.clientWidth - this.jump.getBoundingClientRect().left;
+    const widest = Math.max(this.map.canvas.getBoundingClientRect().right, button);
+    this.beside = Math.min((widest * devicePixelRatio) / this.zoom / CELL + 1, OUTSIDE_CELLS);
   }
 
   private pave() {
@@ -156,6 +171,10 @@ export class Board {
       this.cells[indexOf(thing)] = this.sprites.named(name);
       this.sprites.drawShadow(this.shade, name, (thing.x + 0.5) * CELL, (thing.y + 1) * CELL);
     }
+    // 감췄던 버튼이 다시 보이는 때다. 창의 크기가 그대로면 fit이 다시 재지 않는다.
+    this.widen();
+    this.watched = me.id;
+    this.cover = 0;
     this.lead = this.wantedLead(me);
     this.leadSpeed = { x: 0, y: 0 };
   }
@@ -225,14 +244,16 @@ export class Board {
     g.drawImage(this.blockShade.canvas, x * CELL, y * CELL);
   }
 
-  draw({ ahead, firm, me: id, at }: View, seconds: number) {
+  draw({ ahead, firm, me, target, at }: View, seconds: number) {
     this.fit();
-    const me = ahead.runners[id]!;
-    this.moveLead(this.wantedLead(me), seconds);
-    const spot = this.middle(id, at);
+    this.turnTo(target, seconds);
+    const watched = ahead.runners[this.watched]!;
+    const out = fallen(firm.runners[me]!);
+    this.moveLead(out ? NO_LEAD : this.wantedLead(watched), seconds);
+    const spot = this.middle(watched.id, at);
     this.follow(spot);
     // 탈락한 자리의 고리는 X처럼 담의 지붕에 맞춘다.
-    if (fallen(firm.runners[id]!)) spot.up = 1;
+    if (out) spot.up = 1;
     const s = this.screen;
     const { width, height } = s.canvas;
     const corner = this.toScreen({ x: 0, y: 0 });
@@ -244,7 +265,9 @@ export class Board {
     this.castShade(running, at, corner);
     // 같은 줄에서도 아래에 있는 쪽이 앞이다.
     const standing = running.map((r) => ({ r, ...this.rowsOf(r, at), y: this.trails.place(r.id, at).y })).sort((a, b) => a.y - b.y);
-    const { from, to } = this.trails.leg(id, Math.floor(at));
+    const { from, to } = this.trails.leg(watched.id, Math.floor(at));
+    // 고리는 내 발밑에만 있다.
+    const ringRow = watched.id === me ? from.y : Infinity;
     const cell = CELL * this.zoom;
     const left = Math.max(Math.floor(-corner.x / cell), -1);
     const right = Math.min(Math.floor((width - corner.x) / cell), GRID_CELLS);
@@ -257,16 +280,36 @@ export class Board {
       }
       for (const cross of this.crosses) if (cross.y === y) this.cross(cross);
       for (const { r, shade } of standing) if (shade === y) this.shadeUnder(r, at);
-      if (y === from.y) this.ring(spot);
-      else if (y > from.y && y <= Math.max(from.y, to.y) + 1) this.ringOver(spot, me, at, y);
+      if (y === ringRow) this.ring(spot);
+      else if (y > ringRow && y <= Math.max(from.y, to.y) + 1) this.ringOver(spot, watched, at, y);
       for (const { r, body } of standing) {
         if (body === y) this.runner(r, at);
         else if (body === y - 1) this.leaveWall(r, at, y);
       }
     }
     s.resetTransform();
-    if (at < 1) this.arrow(me);
-    this.drawMap(running, me, at);
+    if (at < 1) this.arrow(watched);
+    if (this.cover > 0) {
+      s.globalAlpha = Math.ceil(this.cover) / COVER_STEPS;
+      s.fillStyle = NIGHT;
+      s.fillRect(0, 0, width, height);
+      s.globalAlpha = 1;
+    }
+    this.drawMap(running, watched, at);
+  }
+
+  // 다 가린 프레임에 옮긴다. 먼 거리를 훑는 것도, 앞서던 만큼이 한 번에 풀리는 것도 보이지 않는다.
+  private turnTo(target: number, seconds: number) {
+    const steps = seconds / COVER_STEP_SECONDS;
+    if (this.watched === target) {
+      this.cover = Math.max(this.cover - steps, 0);
+      return;
+    }
+    this.cover = Math.min(this.cover + steps, COVER_STEPS);
+    if (this.cover < COVER_STEPS) return;
+    this.watched = target;
+    this.lead = { x: 0, y: 0 };
+    this.leadSpeed = { x: 0, y: 0 };
   }
 
   private castShade(running: Runner[], at: number, corner: Spot) {
@@ -333,11 +376,11 @@ export class Board {
     return ahead({ x: 0, y: 0 }, me.dir, alongShortSide ? VIEW_LEAD_CELLS : 0);
   }
 
-  // 내 자리는 늦지 않게 따라간다. 늦으면 꺾을 때마다 화면이 쏠린다.
-  private follow(me: Spot) {
+  // 따라가는 쪽의 자리는 늦지 않게 따라간다. 늦으면 꺾을 때마다 화면이 쏠린다.
+  private follow(watched: Spot) {
     const { width, height } = this.screen.canvas;
-    this.eye.x = this.kept(me.x + this.lead.x, width, this.beside, this.beside);
-    this.eye.y = this.kept(me.y + this.lead.y, height, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS);
+    this.eye.x = this.kept(watched.x + this.lead.x, width, this.beside, this.beside);
+    this.eye.y = this.kept(watched.y + this.lead.y, height, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS);
   }
 
   // 골목 밖이 앞쪽으로 before칸, 뒤쪽으로 after칸 넘게 보이지 않게 멈춘다. 그보다 화면이 크면 가운데에 둔다.
@@ -469,7 +512,7 @@ export class Board {
     });
   }
 
-  private drawMap(running: Runner[], me: Runner, at: number) {
+  private drawMap(running: Runner[], watched: Runner, at: number) {
     const m = this.map;
     const { width } = m.canvas;
     m.fillStyle = MAP_GROUND;
@@ -480,9 +523,9 @@ export class Board {
       this.cells.forEach((sprite, i) => this.sprites.draw(m, sprite!, ((i % ROW) - 0.5) * CELL, Math.floor(i / ROW) * CELL));
       m.resetTransform();
     }
-    // 내가 맨 위에 보이게 마지막에 그린다.
-    for (const r of [...running].sort((a, b) => Number(a === me) - Number(b === me))) {
-      const size = r === me ? 38 : 22;
+    // 따라가는 쪽이 맨 위에 보이게 마지막에 그린다.
+    for (const r of [...running].sort((a, b) => Number(a === watched) - Number(b === watched))) {
+      const size = r === watched ? 38 : 22;
       const { x, y } = this.middle(r.id, at);
       const edge = (cell: number) => Math.min(Math.max((cell / GRID_CELLS) * width - size / 2, 0), width - size);
       m.fillStyle = lookOf(r.id).color;

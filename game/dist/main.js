@@ -2,7 +2,9 @@ import { Board } from "./board.js";
 import { listen } from "./controls.js";
 import { RoundPath } from "./path.js";
 import { JUMP_COOLDOWN_STEPS } from "./round.js";
+import { Spectator } from "./spectate.js";
 import { Sprites } from "./sprites.js";
+import { fallen } from "./trails.js";
 import { AWAY_SECONDS } from "./tuning.js";
 const byId = (id) => document.getElementById(id);
 const jumpButton = byId("jump");
@@ -49,7 +51,18 @@ function play(room, board) {
     // 화면의 걸음(실수)
     let at = 0;
     let before = 0;
-    listen(jumpButton, (move) => path.ask(move));
+    // 판이 열리면 있다.
+    let spectator;
+    const letGo = listen(jumpButton, (move) => {
+        if (!path.firm || !fallen(path.me))
+            return path.ask(move);
+        if (move === 1 || move === 3) {
+            spectator.turn(path.firm.round, move === 1 ? 1 : -1);
+            // 길게 민 손가락 하나가 상대를 여럿 넘기지 않게 한다.
+            letGo();
+        }
+        return false;
+    });
     sayBeforeRound(path);
     room.on("tick", () => {
         const { firm } = path;
@@ -57,11 +70,17 @@ function play(room, board) {
             return sayBeforeRound(path);
         if (before === 0) {
             board.open(firm.round, path.me);
+            spectator = new Spectator(path.me.id);
             before = performance.now();
             requestAnimationFrame(frame);
         }
         else if (firm.steps > board.trails.steps) {
             board.settle(firm.round);
+            if (fallen(path.me) && !jumpButton.hidden) {
+                jumpButton.hidden = true;
+                // 부딪히지 않으려고 밀던 손가락이 구경할 상대를 바꾸지 않게 한다.
+                letGo();
+            }
             if (firm.round.ended)
                 logRound(path, board.trails.corrections);
         }
@@ -78,13 +97,15 @@ function play(room, board) {
             sayInRound(path);
             showCooldown(path.ahead.runners[path.me.id].cooldown);
         }
-        board.draw({ ahead: path.ahead, firm: round, me: path.me.id, at }, seconds);
+        spectator.look(round, seconds);
+        board.draw({ ahead: path.ahead, firm: round, me: path.me.id, target: spectator.target, at }, seconds);
         requestAnimationFrame(frame);
     }
     window.render_game_to_text = () => JSON.stringify({
         me: room.me,
         steps: path.firm?.steps ?? 0,
         ended: path.firm?.round.ended ?? false,
+        target: path.firm ? spectator.target : null,
         runners: path.firm?.round.runners.map(({ seat, x, y, dir, inAir, cooldown, rank }) => ({ seat, x, y, dir, inAir, cooldown, rank })) ?? [],
         // 화면이 그리는 앞선 판
         at,
