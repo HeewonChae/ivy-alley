@@ -1,16 +1,19 @@
 import { JUMP_AIR_CELLS, TURNS_AHEAD } from "./tuning.js";
+import { INPUTS_KEPT } from "./values.js";
 export class Inputs {
     // 출발할 쪽. 고르지 않았으면 null
     start = null;
     kept = [];
     // kept[0]의 번호
     first = 0;
-    // steps는 굳은 판이 민 걸음의 수다. 받았으면 참이다.
+    // kept 가운데 앞선 판도 아직 먹지 않은 것
+    waiting = [];
+    // me와 steps는 앞선 판의 나와 그 걸음이다. 받았으면 참이다.
     ask(move, me, steps) {
-        if (me.rank !== null)
+        if (me.rank !== null || this.kept.length === INPUTS_KEPT)
             return false;
         if (move === "jump") {
-            if (me.jumps === 0 || me.airLeft > 0 || this.kept.some((input) => input.move === "jump"))
+            if (me.jumps === 0 || me.airLeft > 0 || this.waiting.some((input) => input.move === "jump"))
                 return false;
         }
         else if (steps === 0) {
@@ -18,14 +21,16 @@ export class Inputs {
             return true;
         }
         else {
-            const turns = this.kept.map((input) => input.move).filter((m) => m !== "jump");
+            const turns = this.waiting.map((input) => input.move).filter((m) => m !== "jump");
             const facing = turns[turns.length - 1] ?? me.dir;
             if (move % 2 === facing % 2 || turns.length >= TURNS_AHEAD)
                 return false;
         }
         const last = this.kept[this.kept.length - 1];
         const afterLast = last ? last.step + (last.move === "jump" ? JUMP_AIR_CELLS : 1) : 0;
-        this.kept.push({ step: Math.max(steps + 1 + me.airLeft, afterLast), move });
+        const input = { step: Math.max(steps + 1 + me.airLeft, afterLast), move };
+        this.kept.push(input);
+        this.waiting.push(input);
         return true;
     }
     // 굳은 판이 count개째까지 먹었다.

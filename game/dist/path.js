@@ -1,11 +1,20 @@
-// 판의 길. 방의 알림으로 판 머리를 쓰고 받고, 열을 세워 굳은 판을 열고 민다. 내 입력과 합을 방에 싣는다.
-import { FirmRound } from "./firm.js";
+// 판의 길. 방의 알림으로 판 머리를 쓰고 받고, 열을 세워 굳은 판을 열고 민다. 내 입력과 합을 방에 싣고 앞선 판을 만든다.
+import { aheadOf } from "./ahead.js";
+import { ScreenClock } from "./clock.js";
+import { COUNTDOWN_TICKS, FirmRound } from "./firm.js";
 import { Inputs } from "./inputs.js";
-import { CHECK_EVERY_STEPS, OPENS_AFTER_SECONDS, ROOM_SEED, TICKS_PER_SECOND } from "./tuning.js";
-import { HEADER_KEY, readHeader, roundByteOf, STATE_KEY, unwrap, writeHeader, writeState } from "./values.js";
+import { CELLS_PER_SECOND, CHECK_EVERY_STEPS, OPENS_AFTER_SECONDS, PING_MAX_MS, PING_MIN_MS, ROOM_SEED, TICKS_PER_SECOND, } from "./tuning.js";
+import { HEADER_KEY, readHeader, readState, roundByteOf, STATE_KEY, unwrap, writeHeader, writeState } from "./values.js";
 export class RoundPath {
     // 판이 열리기 전에는 null
     firm = null;
+    // 화면이 그리는 앞선 판과 그 걸음. 판이 열리면 있다.
+    ahead;
+    aheadSteps = 0;
+    // 앞선 판을 만든 뒤에 박자가 닿았거나 내 입력이 바뀌었다.
+    stale = false;
+    // 판이 끝나면 콘솔과 화면에 적는 것
+    tally = { pressed: 0, onTime: 0, frames: 0, leadSumMs: 0, leadMaxMs: 0, longestTickMs: 0 };
     // 여는 박자가 지난 뒤에 들어와 이 판에 서지 못한다.
     late;
     room;
@@ -13,11 +22,16 @@ export class RoundPath {
     now;
     gone = [];
     inputs = new Inputs();
+    clock = new ScreenClock();
+    time;
+    returned;
+    pingAt = 0;
     sent = 0;
     checked = 0;
     checksum = 0;
-    constructor(room) {
+    constructor(room, time = () => performance.now()) {
         this.room = room;
+        this.time = time;
         this.now = room.syncTick;
         this.header = readHeader(room.shared[HEADER_KEY], this.now);
         this.late = this.header !== null && this.header.opensAt <= this.now;
@@ -26,7 +40,11 @@ export class RoundPath {
                 this.header = readHeader(value, this.now);
         });
         room.on("leave", (seat) => this.gone.push(seat));
-        room.on("tick", (tick) => this.tick(tick));
+        room.on("tick", (tick) => {
+            const from = time();
+            this.tick(tick, from);
+            this.tally.longestTickMs = Math.max(this.tally.longestTickMs, time() - from);
+        });
         if (!this.header && room.host === room.me) {
             this.warnUnsent(room.setShared(HEADER_KEY, writeHeader({ number: 1, opensAt: this.now + OPENS_AFTER_SECONDS * TICKS_PER_SECOND })));
         }
@@ -38,12 +56,52 @@ export class RoundPath {
     get me() {
         return this.firm.round.runners.find((r) => r.seat === this.room.me);
     }
-    ask(move) {
-        if (this.firm && this.inputs.ask(move, this.me, this.firm.steps))
-            this.send();
+    get roundTripMs() {
+        return this.clock.roundTripMs;
     }
-    tick(tick) {
+    ask(move) {
+        if (!this.firm || !this.inputs.ask(move, this.ahead.runners[this.me.id], this.aheadSteps))
+            return;
+        this.stale = true;
+        this.send();
+    }
+    // 그리는 프레임마다 부른다. 화면이 그릴 걸음(실수)을 돌려준다. away면 한동안 그리지 못했다.
+    look(now, seconds, away) {
+        if (away)
+            this.clock.jump();
+        const running = this.stepAt(now) > 0;
+        this.clock.moveLead(seconds, running);
+        if (this.me.rank === null) {
+            if (now >= this.pingAt)
+                this.send();
+            if (running) {
+                this.tally.frames++;
+                this.tally.leadSumMs += this.clock.leadMs;
+                this.tally.leadMaxMs = Math.max(this.tally.leadMaxMs, this.clock.leadMs);
+            }
+        }
+        return Math.max(this.stepAt(now), 0);
+    }
+    // 앞선 판을 다시 만든다. passed는 굳은 판 뒤의 걸음마다 그 걸음을 간 판을 받는다.
+    foresee(upToStep, passed) {
+        const { me } = this.room;
+        const { start, kept } = this.inputs;
+        const inputs = { ...this.firm.waiting(this.room.states), [me]: [...kept] };
+        this.ahead = aheadOf(this.firm, upToStep, { starts: start === null ? {} : { [me]: start }, inputs }, passed);
+        this.aheadSteps = Math.max(upToStep, this.firm.steps);
+        this.inputs.waiting = inputs[me];
+        this.stale = false;
+    }
+    stepAt(now) {
+        return ((this.clock.tickAt(now) - this.header.opensAt - COUNTDOWN_TICKS) * CELLS_PER_SECOND) / TICKS_PER_SECOND;
+    }
+    tick(tick, now) {
         this.now = unwrap(tick, this.now);
+        this.clock.hear(this.now, now);
+        const returned = readState(this.room.states[this.room.me]?.[STATE_KEY])?.sent;
+        if (returned !== undefined && returned !== this.returned)
+            this.clock.returned(returned, this.now);
+        this.returned = returned;
         if (this.late || !this.header)
             return;
         if (!this.firm) {
@@ -51,27 +109,45 @@ export class RoundPath {
                 return;
             this.gone = [];
             this.firm = new FirmRound(this.header, this.room.players.map((p) => p.seat), ROOM_SEED);
+            this.foresee(0, () => { });
             this.send();
             return;
         }
+        this.stale = true;
         const { round, steps } = this.firm;
         this.firm.tick(this.room.states, this.gone);
         if (this.firm.steps === steps)
             return;
-        this.inputs.drop(this.firm.eatenBy(this.room.me));
-        const onTime = this.firm.steps % CHECK_EVERY_STEPS === 0;
-        if (!onTime && !round.ended)
+        this.eat();
+        const checks = this.firm.steps % CHECK_EVERY_STEPS === 0;
+        if (!checks && !round.ended)
             return;
         const checksum = round.checksum();
         console.log(`${round.ended ? "끝" : "합"} ${this.firm.steps} ${checksum.toString(16).padStart(8, "0")}`);
-        if (!onTime)
+        if (!checks)
             return;
         this.checked = this.firm.steps;
         this.checksum = checksum;
         this.send();
     }
+    // 굳은 판이 내 입력을 먹었으면 실은 걸음에 먹었는지 센다.
+    eat() {
+        const eaten = this.firm.eatenBy(this.room.me);
+        if (eaten === this.inputs.first)
+            return;
+        const onTime = this.inputs.kept[0]?.step === this.firm.steps;
+        this.inputs.drop(eaten);
+        this.clock.ate(onTime);
+        this.tally.pressed++;
+        if (onTime)
+            this.tally.onTime++;
+    }
     send() {
+        const now = this.time();
         this.sent = (this.sent + 1) & 255;
+        this.clock.sent(this.sent, now);
+        // 박자와 어긋난 때에 재야 왕복이 크게 잡히지 않는다.
+        this.pingAt = now + PING_MIN_MS + Math.random() * (PING_MAX_MS - PING_MIN_MS);
         this.warnUnsent(this.room.set(STATE_KEY, writeState({
             roundByte: roundByteOf(this.header.number),
             sent: this.sent,

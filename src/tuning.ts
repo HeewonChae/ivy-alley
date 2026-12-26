@@ -23,6 +23,23 @@ export const OPENS_AFTER_SECONDS = 10;
 export const ROOM_SEED = 20261227;
 export const CHECK_EVERY_STEPS = 30;
 
+// 화면의 시계와 앞섬(멀티플레이 설계 2.3). 화면은 왕복에 여유를 더한 만큼 받은 박자보다 앞서 그린다.
+// 박자 하나가 닿을 때마다 시계를 어긋난 만큼의 이 비율로 옮긴다.
+export const CLOCK_FOLLOWS_RATIO = 0.02;
+// 박자가 이만큼 끊기면 화면도 멈춘다.
+export const CLOCK_WAITS_TICKS = 10;
+export const LEAD_SAMPLES = 8;
+export const LEAD_MARGIN_MS = 30;
+export const LEAD_MARGIN_MAX_MS = 120;
+export const LEAD_MARGIN_UP_MS = 20;
+export const LEAD_MARGIN_DOWN_MS = 0.5;
+export const LEAD_MAX_MS = 400;
+export const LEAD_SLEW_MS_PER_SECOND = 20;
+export const PING_MIN_MS = 400;
+export const PING_MAX_MS = 600;
+// 이만큼 그리지 못했으면 가렸다 연 것으로 보고 지금 자리로 건너뛴다.
+export const AWAY_SECONDS = 0.5;
+
 // 화면. 짧은 쪽에 VIEW_CELLS칸 안팎이 보인다. 줄이면 확대되고 앞이 덜 보인다.
 // 확대는 계단처럼 바뀌어, 한둘만 고치면 그대로일 수 있다.
 export const VIEW_CELLS = 15;
