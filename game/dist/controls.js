@@ -2,6 +2,7 @@ import { JUMP_PRESS_SECONDS, SWIPE_PX } from "./tuning.js";
 const KEYS = {
     ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3, Space: "jump",
 };
+// ask는 받았으면 참을 돌려준다.
 export function listen(jumpButton, ask) {
     window.addEventListener("keydown", (e) => {
         const move = KEYS[e.code];
@@ -18,8 +19,9 @@ export function listen(jumpButton, ask) {
         if (press?.jumpTimer === undefined)
             return;
         clearTimeout(press.jumpTimer);
-        from.delete(id);
-        ask("jump");
+        delete press.jumpTimer;
+        if (ask("jump"))
+            from.delete(id);
     };
     window.addEventListener("pointerdown", (e) => {
         const press = { x: e.clientX, y: e.clientY };
