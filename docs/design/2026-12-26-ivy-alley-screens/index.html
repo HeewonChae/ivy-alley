@@ -556,7 +556,7 @@ const screens = {
       ${guide}${state === "reconnect" ? veil() : ""}`;
   },
   watch() {
-    if (state === "wait") return `<div class="menu"><div class="panel waitbox" ${o("card")}><div class="big">다음 판을 기다리는 중</div><p>지금 판이 끝나면 함께 출발한다</p><p>${how()}</p></div></div>${tools()}`;
+    if (state === "wait") return `<div class="menu"><div class="panel waitbox" ${o("card")}><div class="big">다음 판을 기다리는 중</div><p>다음 판이 열리면 함께 출발한다</p><p>${how()}</p></div></div>${tools()}`;
     const compact = has("compact");
     const fresh = state === "joined" || state === "back"; // 탈락하지 않고 구경하는 사람: 내 결과가 없고 까닭이 보인다
     const mine = fresh ? "" : `<div class="panel" ${o("mine")}>${state === "out" ? `<div class="big t">탈락</div>` : ""}
