@@ -1,0 +1,55 @@
+// 조정 값. 게임의 느낌을 바꾸려면 이 파일만 고친다.
+// 골목과 달리기
+export const RUNNERS = 10;
+export const GRID_CELLS = 72;
+export const CELLS_PER_SECOND = 6;
+export const JUMPS_PER_ROUND = 3;
+export const JUMP_AIR_CELLS = 3;
+// 지형지물. 부딪히면 탈락하고, 담처럼 넘을 수 있다.
+export const FORESTS = 8;
+export const TREES_PER_FOREST = 10;
+export const LONE_TREES = 12;
+export const ROCKS = 18;
+export const VILLAGE_THINGS = 12;
+export const CLEAR_CELLS_AROUND_START = 7;
+// 방의 박자. 초당 수는 game/index.html의 data-rooms-tick과 같아야 한다.
+export const TICKS_PER_SECOND = 10;
+export const COUNTDOWN_SECONDS = 2;
+// 먼저 온 창이 판을 이만큼 뒤에 연다. 그동안 다른 창이 들어온다.
+export const OPENS_AFTER_SECONDS = 10;
+export const ROOM_SEED = 20261227;
+export const CHECK_EVERY_STEPS = 30;
+// 화면. 짧은 쪽에 VIEW_CELLS칸 안팎이 보인다. 줄이면 확대되고 앞이 덜 보인다.
+// 확대는 계단처럼 바뀌어, 한둘만 고치면 그대로일 수 있다.
+export const VIEW_CELLS = 15;
+// 창의 짧은 쪽으로 달릴 때 화면을 이만큼 앞으로 밀어 앞을 더 보인다. 0이면 나는 늘 가운데에 있다.
+export const VIEW_LEAD_CELLS = 2;
+// 꺾은 뒤 그만큼을 옮기는 데 걸리는 시간쯤. 길수록 덜 쏠리고, 앞이 늦게 다 보인다.
+export const VIEW_LEAD_SECONDS = 1;
+export const MAP_SHOWS_WALLS = false;
+// 담이 보이는 때. 0이면 칸을 떠나기 시작할 때, 1이면 한 칸을 다 간 뒤. 부딪히는 때는 어느 쪽이든 같다.
+export const WALL_RISES_AFTER_CELLS = 0;
+// 조작
+export const SWIPE_PX = 18;
+export const TURNS_AHEAD = 2;
+// 담 넘기 버튼을 누른 채 이만큼 밀지 않으면 넘는다(떼면 바로 넘는다)
+export const JUMP_PRESS_SECONDS = 0.1;
+// 점수
+export const POINTS_PER_SECOND = 1;
+export const POINTS_PER_CRASH = 10;
+export const POINTS_FOR_FIRST = 20;
+const STRONG = { sightCells: 6400, mindsRivals: true, huntRatio: 1, huntOverRoom: 1, jumpsBelowCells: 300, mistakeRatio: 0 };
+const MIDDLE = { sightCells: 200, mindsRivals: false, huntRatio: 0.5, huntOverRoom: 0, jumpsBelowCells: 60, mistakeRatio: 0 };
+const WEAK = { sightCells: 40, mindsRivals: false, huntRatio: 0, huntOverRoom: 0, jumpsBelowCells: 0, mistakeRatio: 0.02 };
+// 사람이 채우고 남은 자리를 앞에서부터 쓴다.
+export const AI_ORDER = [MIDDLE, STRONG, WEAK, MIDDLE, WEAK, MIDDLE, STRONG, WEAK, MIDDLE];
+// AI가 길을 고르는 법. 점수가 가장 높은 쪽으로 간다.
+export const AI_POINTS_PER_OPEN_CELL = 4;
+export const AI_POINTS_FOR_STRAIGHT = 14;
+export const AI_POINTS_BY_WHIM = 12;
+// 좁은 곳에서는 막힌 칸에 붙어 빈칸을 아껴 쓴다(옆의 막힌 칸 하나마다)
+export const AI_POINTS_FOR_HUGGING = 3;
+export const AI_POINTS_FOR_HUNT = 26;
+export const AI_HUNT_AHEAD_CELLS = 5;
+// 내려앉을 곳의 빈칸이 지금보다 이 배수를 넘을 때만 넘는다
+export const AI_JUMPS_FOR_ROOM_TIMES = 2;

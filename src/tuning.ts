@@ -15,6 +15,31 @@ export const ROCKS = 18;
 export const VILLAGE_THINGS = 12;
 export const CLEAR_CELLS_AROUND_START = 7;
 
+// 방의 박자. 초당 수는 game/index.html의 data-rooms-tick과 같아야 한다.
+export const TICKS_PER_SECOND = 10;
+export const COUNTDOWN_SECONDS = 2;
+// 먼저 온 창이 판을 이만큼 뒤에 연다. 그동안 다른 창이 들어온다.
+export const OPENS_AFTER_SECONDS = 10;
+export const ROOM_SEED = 20261227;
+export const CHECK_EVERY_STEPS = 30;
+
+// 화면. 짧은 쪽에 VIEW_CELLS칸 안팎이 보인다. 줄이면 확대되고 앞이 덜 보인다.
+// 확대는 계단처럼 바뀌어, 한둘만 고치면 그대로일 수 있다.
+export const VIEW_CELLS = 15;
+// 창의 짧은 쪽으로 달릴 때 화면을 이만큼 앞으로 밀어 앞을 더 보인다. 0이면 나는 늘 가운데에 있다.
+export const VIEW_LEAD_CELLS = 2;
+// 꺾은 뒤 그만큼을 옮기는 데 걸리는 시간쯤. 길수록 덜 쏠리고, 앞이 늦게 다 보인다.
+export const VIEW_LEAD_SECONDS = 1;
+export const MAP_SHOWS_WALLS = false;
+// 담이 보이는 때. 0이면 칸을 떠나기 시작할 때, 1이면 한 칸을 다 간 뒤. 부딪히는 때는 어느 쪽이든 같다.
+export const WALL_RISES_AFTER_CELLS: 0 | 1 = 0;
+
+// 조작
+export const SWIPE_PX = 18;
+export const TURNS_AHEAD = 2;
+// 담 넘기 버튼을 누른 채 이만큼 밀지 않으면 넘는다(떼면 바로 넘는다)
+export const JUMP_PRESS_SECONDS = 0.1;
+
 // 점수
 export const POINTS_PER_SECOND = 1;
 export const POINTS_PER_CRASH = 10;

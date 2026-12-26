@@ -31,12 +31,12 @@ const found = new Int32Array(ROW * ROW);
 const seen = new Uint32Array(ROW * ROW);
 let counts = 0;
 
-const ahead = (p: Point, dir: Dir, by = 1): Point => ({ x: p.x + DX[dir] * by, y: p.y + DY[dir] * by });
+export const ahead = (p: Point, dir: Dir, by = 1): Point => ({ x: p.x + DX[dir] * by, y: p.y + DY[dir] * by });
 const inside = (p: Point) => p.x >= 0 && p.y >= 0 && p.x < GRID_CELLS && p.y < GRID_CELLS;
 const indexOf = (p: Point) => (p.y + 1) * ROW + p.x + 1;
 const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
-class Runner {
+export class Runner {
   // 판의 차례. 자리 번호가 작은 사람부터이고 그 뒤가 AI다.
   readonly id: number;
   // 사람의 자리 번호. AI는 null
@@ -48,6 +48,8 @@ class Runner {
   dir: Dir;
   jumps = JUMPS_PER_ROUND;
   airLeft = 0;
+  // 지금 칸을 떠서 지난다. 이 칸에는 담이 서지 않는다.
+  inAir = false;
   steps = 0;
   crashes = 0;
   // 살아 있는 동안 null
@@ -95,6 +97,16 @@ export class Round {
 
   get ended() {
     return this.runners.every((r) => r.rank !== null);
+  }
+
+  // 지형지물이 선 칸
+  get things() {
+    const things: (Point & { kind: "tree" | "rock" | "village" })[] = [];
+    this.cells.forEach((cell, i) => {
+      const kind = cell === TREE ? "tree" : cell === ROCK ? "rock" : cell === VILLAGE_THING ? "village" : null;
+      if (kind) things.push({ x: (i % ROW) - 1, y: Math.floor(i / ROW) - 1, kind });
+    });
+    return things;
   }
 
   // moves는 자리 번호로 찾고, gone은 이 걸음까지 나간 사람의 자리 번호다.
@@ -200,6 +212,7 @@ export class Round {
     const next = indexOf(to);
     if (this.cells[next] !== OPEN && (!air || this.cells[next] === EDGE)) return next;
     Object.assign(r, to);
+    r.inAir = air;
     if (!air) {
       this.cells[next] = r.id + 1;
       this.entered.push(next);
