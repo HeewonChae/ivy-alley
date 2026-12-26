@@ -8,12 +8,13 @@ All on-screen text is Korean. Strings quoted here are the longest ones the layou
 
 | Topic | Decision |
 |---|---|
-| Look | Pixel art from the chosen art style (style B, "ivy village alley"): wood-framed paper panels over the board, one orange action colour |
+| Look | Pixel art from the chosen art style (style B, "ivy village alley"). Place, size, scale, states, text sizes and input in this file are settled. **The look is not**: the material and weight of the frames, the shape of the buttons and the UI colours are still open (the remark made on seeing the mock is in the game design doc, "희원님의 말"). Until it is decided, the colour values in "Color" and the frame builds in "Components" (wood-framed paper panels, an orange action colour) are stand-ins. What each colour means and the contrast each pairing has to reach are settled and carry over to the new look |
 | One point size | A UI point is the same size as a board point wherever the window allows it (see Scale). Nothing on screen mixes two point sizes except in the small windows listed there |
 | What comes first | The board. In play, things that stay on screen sit only in the left column, the right column and the top band; the bottom centre stays empty |
 | Round shape vs. square shape | Round = something to press during a run (jump). Square wood frame = information. Square button = menu action |
 | Colour is never the only signal | Owner = colour + hat shape, streak = number, pressed = shape shift, spent = grey + empty pips |
-| No confirm dialogs | The result closes by itself. The only two-step action is leaving a room |
+| No confirm dialogs | The result closes by itself. The only two-step action is going home from a solo round |
+| Leaving a room | No button for it (chosen from the mock: "두지 않음"). Closing or reloading the tab leaves. The private room lobby has no way back to home |
 
 What matters most on each screen, most important first (the "중요한 차례" column of the game design doc, "화면"). When a window is too small for everything, what comes later gives way first.
 
@@ -24,7 +25,7 @@ What matters most on each screen, most important first (the "중요한 차례" c
 | Play | Board, my ring, jump and jumps left, countdown guide, start arrow, streak marks, my score, alive count, map, notices, gain, sound, solo |
 | Spectate | Board (or "waiting for the board"), my result (first for `SPECTATE_AFTER_SECONDS`), spectate guide, then alive count, map, notices, streak marks and sound |
 | Result | Winner, list of ten, my result, time to next round, then map, notices, sound and solo |
-| Any room screen | Reconnecting is first while it shows. The exit tool ranks with sound |
+| Any room screen | Reconnecting is first while it shows |
 
 ## Screens
 
@@ -34,7 +35,7 @@ Five screens, as in the game design doc. Rows are the states the mock can open (
 |---|---|---|
 | Home (`home`) | idle, loading art, joining a room, came by invite link, reason + solo, no room feature, typing a code | landscape and portrait |
 | Private room lobby (`lobby`) | host, guest, link copied, reconnecting | landscape and portrait |
-| Play (`play`) | countdown, running, notices + gain, jumps spent, solo, solo where rooms do not exist, exit pressed once, reconnecting | landscape and portrait |
+| Play (`play`) | countdown, running, notices + gain, jumps spent, solo, solo where rooms do not exist, solo pressed once, reconnecting | landscape and portrait |
 | Spectate (`watch`) | just eliminated, following, following the last human, joined mid-round, came back after a drop, waiting for the board, reconnecting | landscape and portrait |
 | Result (`result`) | eliminated with a winner, I won, no winner, did not play, no board data, solo, reconnecting | landscape and portrait |
 
@@ -64,18 +65,18 @@ Forkomos opens the game in a frame before full screen. What each frame gives:
 | Frame | Typical size | Layout space | What changes |
 |---|---|---|---|
 | 16:9 on a phone held upright | 360–430 × 203–242 CSS px | 360–430 × 203–242 u, cell 12–16 u | Short tier (see Layout). Everything fits and stays pressable |
-| 4:3 on a desktop page | about 640×480 to 1024×768 CSS px | 400–640 × 300–480 u | Regular tier; narrow ones use the tight home and tight result |
+| 4:3 on a desktop page | about 640×480 to 1024×768 CSS px | 400–640 × 300–480 u | Regular tier; narrow ones use the tight home, and those under 353 u tall the two-column result |
 | 9:16 | 320–430 CSS px wide | portrait tier | Same as a phone held upright in full screen |
 
 Known limits inside the supported range. c = one cell in u (see Scale); the top band is 36 u tall. Every width, height and overlap here and in "Clear zone" is counted from the size of a panel or chip. The 1 u outer line the game draws outside that size (see Components) is not counted: it reaches 1 u further than these figures, so in any window it can lap 1 u onto a wall cell at the map's edge or onto the edge of a streak mark.
 
 | Where | What is not kept | Windows it touches |
 |---|---|---|
-| c < 24 (a UI point is larger than a board point) | While I run in the top row of the map the top band can cover my streak mark. c = 12: anything in the band covers it. c = 16: the mark's top is 30 u from the window top, so only what reaches lower covers it: the score strip and chip in the regular tier (32 u), and an exit or solo tool that shows text in a window 480 u or wider (36 u) | c = 12: the 16:9 frame on 375 and 414 px wide DPR 2 phones. c = 16: layouts 270–299 u tall, or 480 u or wider. No 16:9 phone frame |
+| c < 24 (a UI point is larger than a board point) | While I run in the top row of the map the top band can cover my streak mark. c = 12: anything in the band covers it. c = 16: the mark's top is 30 u from the window top, so only what reaches lower covers it: the score strip and chip in the regular tier (32 u), and, in a solo round, the solo tool while it shows text in a window 480 u or wider (36 u) | c = 12: the 16:9 frame on 375 and 414 px wide DPR 2 phones. c = 16: layouts 270–299 u tall, or 480 u or wider in a solo round. No 16:9 phone frame |
 | `Hu < 7c + 110` | While I run toward the bottom edge the top band can cover my streak mark | Layouts shorter than 278 u (c = 24), 222 u (c = 16) or 194 u (c = 12). Among phone frames the 203 u tall ones (360 px wide at DPR 3, 412 px wide at DPR 2.625), where the score strip covers the top 2 u of the mark |
 | `Hu < 7c + 76` | The top band reaches into the clear zone. At the 320×180 floor at DPR 1 it covers my character while I run toward the bottom edge | Layouts shorter than 244 u (c = 24) or 188 u (c = 16): windows near the floor, no phone frame |
-| `Hu < 7c + 100` | The countdown controls line reaches into the far edge of the clear zone. At the 320×180 floor it can cover my streak mark | Layouts shorter than 268 u (c = 24), 212 u (c = 16) or 184 u (c = 12). Among phone frames the 203 u tall ones, and only when the line wraps to two (the keyboard wording does there; the touch wording fits on one) |
-| Tight result (see Layout) | No map, no notices, no streak column in the list | Short or small windows |
+| `Hu < 7c + 100`, or `Hu < 3c + 176` where the countdown controls line wraps to two | The line reaches into the far edge of the clear zone. At the 320×180 floor it can cover my streak mark | One line: layouts shorter than 268 u (c = 24), 212 u (c = 16) or 184 u (c = 12). Two lines, which happens only in layouts narrower than about 371 u with the keyboard wording and 341 u with the touch wording: shorter than 224 u (c = 16) or 212 u (c = 12). Among phone frames the 203 u tall ones, and only with the keyboard wording (it wraps to two there; the touch wording fits on one) |
+| Result (see Layout) | The list has no streak column where it is in two columns. The map and the notices give way where the centred panel reaches them. The winner's character is behind the panel where no strip beside or under it is large enough | Layouts under 353 u tall (streak column). The windows for the other two are listed under Result |
 
 ## Scale
 
@@ -164,10 +165,10 @@ Tiers are chosen from the layout space, never from the device type.
 | Regular | otherwise | `EDGE` 8 u, `MAP` 84 u, `JUMP_PAD` 8 u |
 | Short | `Hu < 270` | Short variants of lobby, spectate and notices (below) |
 | Portrait | `Hu > Wu` | Menus stack; two notices instead of three |
-| Stack | `Wu < 480` | Bottom band panels stack. An armed exit shows its text only and the sound tool hides meanwhile |
-| No labels | `Wu < 560` | Exit and solo tools show the icon only (an armed one always shows its text) |
+| Stack | `Wu < 480` | Bottom band panels stack. While the solo tool is armed the sound tool hides |
+| No labels | `Wu < 560` | The solo tool shows the icon only (armed, it shows its text instead) |
 | Tight home | `Hu < 270`, or `Wu < 480` and `Hu < 400` | Home uses the tight variant |
-| Result side / tall / tight | side: `Wu ≥ 480` and `Hu ≥ 270`. tall: `Wu < 480` and `Hu ≥ 416`. tight: the rest | See Result |
+| Result columns | one: `Hu ≥ 353`. two: the rest | See Result |
 
 `EDGE` is the margin from every window edge, added to the safe-area inset of that edge. The tool corner always uses 8 u so its touch targets stay inside the window. A panel's 1 u outer line lies outside its size (see Components), so it sits at `EDGE − 1`.
 
@@ -194,8 +195,8 @@ The limits are in "Supported window range".
 | Score strip | Right of the map panel, 4 u gap, top at `EDGE` | 24 u tall, width by content ("999999점" = 93 u) |
 | Chip slot | Right of the score strip, 6 u gap, 3 u below its top | 18 u tall. Holds the gain ("+10") or the countdown ("출발 2"), never both |
 | Notices | Under the map panel, 4 u gap | `MAP` wide, 22 u each, 2 u apart. 3 at most; 2 in short and portrait tiers |
-| Tools | Top right, 8 u from both edges | 28 u tall, 16 u apart: sound (28 u square), then exit or solo to its left |
-| Armed exit or solo | The same tool, growing to the left. Nothing else appears | 89 u wide with "한 번 더" and the armed icon. Stack tier: 69 u, text only, alone in the corner (the sound tool hides until it disarms), so the top band still holds the score strip and the chip at 320 u |
+| Tools | Top right, 8 u from both edges | 28 u tall, 16 u apart: sound (28 u square) and, in a solo round only, the solo tool to its left (119 u with its text, 28 u without) |
+| Armed solo tool | The same tool, its right edge where it was. Nothing else appears | 69 u wide: "한 번 더" alone, no icon, in every tier. Stack tier: alone in the corner (the sound tool hides until it disarms), so the top band still holds the score strip and the chip at 320 u |
 | Jump | Bottom right, `EDGE + JUMP_PAD` from both edges | Art 64 u; touch target `64 + 2 × JUMP_PAD` (80 u, 72 u in small) |
 | Countdown controls line | Bottom band: centred between the left edge and the right column, bottom at `EDGE`. When my character's centre is lower than `Hu / 2 + 20`: top zone, centred between the map panel and the right edge, top at 46 u | One line (24 u); wraps to two when the zone is narrower than the text |
 | Reconnecting | Scrim over everything, panel in the centre | Panel by content |
@@ -216,22 +217,40 @@ Map panel with the alive count, notices, tools and streak marks as in play. No s
 
 ### Result
 
-The board stays visible and centres the winner in the area the panels leave free (side and tall). There is no button; the list shows the time left.
+One panel in the centre of the window holds the winner, the list, my result and the time to the next round, top to bottom, so they read as one block. The board stays visible around it. There is no button.
 
-| Thing | Side | Tall | Tight |
+| Topic | Rule |
+|---|---|
+| Columns | One column of ten rows where `Hu ≥ 353`, otherwise two columns of five |
+| Width | One column: 300 u. Two columns: `min(Wu − 2 × EDGE, 420)` u |
+| Row height | `clamp(17, floor((Hu − 80 − F) / rows), 22)` u: as tall as the window allows with 40 u above and below the panel, and never under 17 u. F is what the panel holds besides the rows: 103 u, or 47 u in the short tier. 353 u is the lowest window that holds one column of 17 u rows |
+| Place | Centred across the window, and down it too, except that its top never rises above 40 u (4 u under the tools). A window too low to centre it has it start at 40 u and fill downwards: at the 320 × 180 floor it is 132 u tall in the 134 u left above `EDGE` |
+| Tools | Where they are in play. Their 44 u touch targets reach 6 u below the panel's top edge; there the tool takes the press |
+| Map panel (no alive count), notices | Where they are in play, each shown only while the panel stays 4 u or more away from it. When the panel comes closer than that to the notices they go; when it comes closer than that to the map, both go |
+
+| Part | One column | Two columns, `Hu ≥ 270` | Short tier |
 |---|---|---|---|
-| Map panel (no alive count) | Top left | Top left | Not shown |
-| Winner panel | Right of the map, up to 8 u before the list. "1등" in 30 u, name, score + streak | Right of the map, up to 12 u before the tools at their widest (armed) | Top left up to 12 u before the tools at their widest, two lines in 15 u |
-| Notices | Under the map | Under the map | Not shown |
-| List of ten | Bottom right, top below the tools. Width `clamp(240, 0.45 × Wu, 300)` u | Bottom, full width | Bottom, full width, two columns of five |
-| List row | Rank, portrait, name, streak (humans only), score. 17–22 u tall, as tall as the window allows | Same | Rank, portrait, name, score |
-| My result | Bottom left, two lines | Above the list, 6 u gap | In the list's last line: cause as icons, "내 최고 999999점" |
-| Time to next round | Last line of the list: "다음 판까지 3" and a bar | Same | Same line as my result |
+| Winner | Two lines: crown, "1등" in 30 u, portrait, name / score, streak mark + "연승" | Same | One 15 u line: crown, "1등", portrait, name, score, streak mark, and "안고 간다" when it is me |
+| No winner | "1등 없음" in 30 u / "끝까지 남은 사람이 없다" | Same | Both on one 15 u line |
+| List row, 17–22 u tall | Rank, portrait, name, streak (humans only), score | Rank, portrait, name, score | Same as two columns |
+| My result | One line under the list. Left: what I hit ("[portrait]의 담에 부딪혔다"), or "점수를 안고 간다" when I won. Right: "내 최고 999999점" | Same | In the last line, before the time: the crash icon and what I hit as icons, then "내 최고 999999점" |
+| Time to next round | Last line: "다음 판까지 3" and a bar | Same | Same line as my result |
 
-- Names are cut with "…" at the end; the full name is never wrapped. In the tight result at the floor width a name keeps about two Korean characters.
+The winner's character. The camera shows the winner (with no winner, the surviving AI with the highest score) in the strip the panel leaves free, the character and its streak mark together in the middle of that strip:
+
+| Order | Strip | Used when |
+|---|---|---|
+| 1 | Right of the panel, full window height | It is 2 cells wide or more: `Wu ≥ 300 + 4c` in one column, `Wu ≥ 420 + 4c` in two |
+| 2 | Under the panel, full window width | Strip 1 is too narrow and this one is `3c + 20` u tall or more: one-column layouts from about `363 + 6c` u tall (507 u at c = 24) |
+| 3 | None: the window centre, behind the panel | Neither is large enough |
+
+- Case 3 is every 16:9 phone frame, two-column layouts narrower than `420 + 4c` u (516 u at c = 24, 484 u at c = 16, 468 u at c = 12, so also the 4:3 frames under 353 u tall), and one-column layouts both narrower than `300 + 4c` u and shorter than about `363 + 6c` u (396 u and 507 u at c = 24). None of the checked full-screen sizes is among them.
+- On this screen the camera is not held at the map's edges (the limits in "How much of the board shows" are for play and spectate): it shows as much of the outside of the map as it takes to put the winner in the strip, wherever on the map the winner stands. Below the map's bottom row it shows 6.5 cells at most.
+- What the 4 u rule gives, to within 1 u of rounding: in one column the map shows from 492 u wide, or from 515 u tall (479 u where `Wu < 360`); in two columns from 612 u wide (576 u in the short tier). The notices show wherever the map does, except in one-column layouts narrower than 492 u and shorter than 615 u (579 u where `Wu < 360`).
+- Names are cut with "…" at the end; the full name is never wrapped. In two columns at the floor width a name keeps about two Korean characters.
 - My row has the `MINE` background and a 3 u `ACTION` bar on its left.
-- With no winner the winner panel says "1등 없음", surviving AIs show "생존" in the rank column, and the board centres the surviving AI with the highest score. Only AIs can survive such a round.
-- People who did not play see no highlighted row and no "my result". With no board data the list is replaced by "다음 판을 기다리는 중" and the time.
+- With no winner, surviving AIs show "생존" in the rank column. Only AIs can survive such a round.
+- People who did not play see no highlighted row and no "my result". With no board data the panel holds only "다음 판을 기다리는 중" and the time.
 
 ### Home
 
@@ -252,10 +271,11 @@ While art loads or a room is being joined, buttons are disabled and the status l
 
 | Thing | Regular | Short |
 |---|---|---|
-| Card | Centred in the area under the top band (from 40 u down), 300 u wide: label + head count ("10/10명"), code in 30 u, link + copy button, start (52 u, primary) or "방장이 시작하기를 기다리는 중…" | `min(100%, 420)` u wide, two columns: label and code left, link and copy right, start or waiting across the bottom |
-| Controls line | Under the card, one line (up to 280 u) | Top left, above the card, ending 12 u before the tools at their widest; wraps to two where that leaves it less than its text |
-| Exit | Tool corner, as in play | Same |
-| Copy feedback | The copy button turns into "복사됨" + check for `COPIED_SECONDS` = 2 s | Same |
+| Card | 300 u wide: label + head count (alive icon, "10/10명"), code in 30 u, link + copy button, start (52 u, primary) or "방장이 시작하기를 기다리는 중…" | `min(100%, 420)` u wide. Label and head count across the top, 8 u or more apart. Under them the code on the left, as wide as its text, and link + copy on the right in the rest. Start or waiting across the bottom. Where the link box would be under 45 u wide (layouts under 345 u wide) it is left out and the copy button takes its width |
+| Controls line | Under the card, one line (up to 280 u) | Above the card, from the left edge of the window, one line |
+| Place | Card and controls line together are centred in the window | Same |
+| Tools | None: no sound tool, and no button for leaving (see Overview) | Same |
+| Copy feedback | The copy button turns into "복사됨" + check for `COPIED_SECONDS` = 2 s. It keeps the width it has with "링크 복사" (110 u), so the link box does not move | Same |
 
 ## Color
 
@@ -274,7 +294,7 @@ Values are from the art style's palette; names are ours.
 | `VALUE` | `#b93a26` | Numbers that are game values (score, rank, counts) | 5.2 on `PAPER` |
 | `MUTED` | `#75655f` | Placeholder text | 5.1 on `PAPER` |
 | `SPENT` / `SPENT_DARK` | `#c0ad92` / `#8f7c6d` | Disabled and used-up fills | `INK` 5.4 on `SPENT` |
-| `WARN` | `#8c1f38` | Reason line, armed exit | 8.1 on `PAPER` |
+| `WARN` | `#8c1f38` | Reason line, armed solo tool | 8.1 on `PAPER` |
 | `GOOD` | `#35713f` | "복사됨" | 5.4 on `PAPER` |
 | `MINE` | `#ffe9a8` | My row in the list | `INK` 9.8 |
 | `NIGHT` | `#2b1d18` | Streak mark plate (number in `PAPER`), logo outline | |
@@ -293,7 +313,7 @@ Values are from the art style's palette; names are ours.
 | Licence | SIL Open Font License 1.1, "Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)", no Reserved Font Name (checked in the distributed `ofl.md` / `dist/LICENSE.txt`) |
 | Source | Releases of `quiple/galmuri` on GitHub, or the npm package `galmuri` (`dist/Galmuri14.woff2`, about 552 KB) |
 | Coverage | All 11,172 Hangul syllables and all 95 printable ASCII characters (read from the font's cmap, package version 2.40.3) |
-| Shipping | The game bundles the WOFF2. Galmuri's licence text, copyright line included, sits unchanged in the same subfolder as the font. The top of the game repo holds no OFL file: two licence files there make GitHub report the licence as unknown, and the Forkomos deploy is then refused (`license_required`). The game repo's README says in one line that the font Galmuri14 is under SIL OFL 1.1. The font stays under OFL 1.1; it does not become MIT with the rest of the repo. A subset is allowed (no reserved name) but not needed at this size |
+| Shipping | The game bundles the WOFF2 inside the folder that is deployed (`/game`). Galmuri's licence text, copyright line included, sits unchanged in the same subfolder as the font (for example `game/fonts/OFL.txt`); if the game is built, the built folder has to hold it too. The top of the game repo holds no OFL file: two licence files there make GitHub report the licence as unknown, and the Forkomos deploy is then refused (`license_required`). The game repo's README names the font's maker, where it was taken from and its licence (Forkomos doc `licenses/rights`). The font stays under OFL 1.1; it does not become MIT with the rest of the repo. A subset is allowed (no reserved name) but not needed at this size |
 | Sizes | 15 u (everything) and 30 u (join button, "1등", room code, code field, "탈락", titles). Nothing else: other sizes blur a bitmap font |
 | Line | 18 u for 15 u text, 34 u for 30 u text |
 | Rendering | No smoothing; glyphs snap to device px |
@@ -318,11 +338,10 @@ The mock uses the device's fonts (it may not load outside files); the layout che
 | Chip | Flat `ACTION` rectangle 18 u tall with 4 u side padding, and a 1 u `ACTION_DARK` line outside that size | Gain, countdown | Board | Code |
 | Notice | Panel, `MAP` × 22 u: portrait of who went out, crash icon, then the owner's portrait or a cause icon (tree, rock, village thing, map wall, faded wall) or the exit icon (left the room) | One; removed after `NOTICE_SECONDS` | Board | Panel art + icons |
 | Map square | `MAP_GROUND` square. Others: 5 u squares, owner colour inside a 1 u `INK` line. Me (or the one I follow): 7 u, with a `PAPER` ring and `INK` line. No walls or obstacles | — | Panel | Code |
-| Alive count | Alive icon + "10/10" (alive in `VALUE`) | — | Map panel | Icon art + text |
+| Alive count | Alive icon + "10/10" (alive in `VALUE`). The lobby's head count is the same icon before "10/10명" | — | Map panel, lobby card | Icon art + text |
 | Streak mark | `NIGHT` plate, 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top; the number in 15 u `PAPER` text, each digit in a 10 u cell, the first cell 12 u from the left, the 14 u tall digits 1 u from the top and bottom. Humans only, 0 included. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
 | Tool: sound | 28 u button, 16 u icon | On, off (icon changes), pressed, focused | Board | Button frame + 2 icons |
-| Tool: exit | 28 u button; "나가기" + icon, icon only below 560 u | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: `WARN` outline, "한 번 더" in `WARN` and the armed icon, in every tier. Stack tier: the text without the icon | Board, `SCRIM` | Button frame + 2 icons |
-| Tool: solo | Same place and build as exit; "혼자 하는 중" + icon | Same as exit. Armed shows the same "한 번 더" and the `icon-exit-armed` icon. Where rooms do not exist it is disabled on play and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
+| Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: `WARN` outline and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
 | List row | See Result | Normal, mine | Panel | Code + portraits and icons |
 | Time bar | 6 u tall, `ACTION` on `PAPER_SHADE`, shrinks in whole u | — | Panel | Code |
 | Reconnecting | `SCRIM` + panel: "다시 붙는 중…" in 30 u, "붙을 때까지 조작이 먹지 않는다" | — | Everything | Panel art |
@@ -331,18 +350,17 @@ The mock uses the device's fonts (it may not load outside files); the layout che
 | Logo | 192 × 72 points: Korean title "담쟁이 골목" with ivy and a tiled wall. Transparent ground; has to read on `SCRIM` | — | `SCRIM` | Art: 1 |
 | Cover | 1280 × 720 PNG (640 × 360 points at 2×): two characters with one gap between two walls of different colours, and the logo. Until it arrives the game ships a screenshot of play | — | Forkomos listing | Art: 1 |
 
-Icons (art, 16 × 16 points, one colour family each, no text, no frame): sound on, sound off, streak, crown (winner), alive, exit, exit armed, solo, copy, check, crash, warning, previous, next, and five causes (tree, rock, village thing, map wall, faded wall). Plus `icon-streak-small`, 8 × 10 points. File names are the `icon-…` names in the order sheet ("묶음 5의 요소"). Portraits (art, 16 × 16 points): the head of each of the ten characters.
+Icons (art, 16 × 16 points, one colour family each, no text, no frame): sound on, sound off, streak, crown (winner), alive, exit (in notices only), solo, copy, check, crash, warning, previous, next, and five causes (tree, rock, village thing, map wall, faded wall). Plus `icon-streak-small`, 8 × 10 points. File names are the `icon-…` names in the order sheet ("묶음 5의 요소"). Portraits (art, 16 × 16 points): the head of each of the ten characters.
 
 Padding inside the panel's 3 u frame:
 
 | Use | Top and bottom | Left and right |
 |---|---|---|
-| Text panels: winner, my result, spectate guide, waiting for the board, reconnecting | 4 u | 6 u |
+| Text panels: my result and guide in spectate, waiting for the board, reconnecting | 4 u | 6 u |
 | One-line panels: score strip, countdown controls line (24 u tall = 3 + 18 + 3) | 0 | 6 u |
 | Notice (22 u tall = 3 + 16 + 3) | 0 | 0; content centred, 4 u apart |
 | Map panel | 0 | 0; the map square is 3 u inside the frame |
-| List | 3 u | 0; each row has 6 u (4 u in the tight result) |
-| Winner panel in the tight result | 1 u | 6 u |
+| Result panel | 3 u (1 u in the short tier) | 0; the winner lines, my result, the time line and each row have 6 u (rows 4 u in two columns) |
 | Home card and lobby card | 8 u (4 u in the tight home; 4 u in the short lobby) | 8 u (4 u in the tight home; 6 u in the short lobby) |
 
 The player's own streak appears only above their head (and in spectate and result panels); the score strip shows the score alone, so the streak is not shown twice during play.
@@ -355,11 +373,11 @@ The player's own streak appears only above their head (and in spectate and resul
 | Spacing | Targets never overlap. Tools are 16 u apart so their 44 u targets touch without overlapping; buttons in a card are 4–6 u apart |
 | Thumb reach | Jump is at the bottom right in both orientations. Tools are at the top, away from the thumbs |
 | Swipes | A swipe that starts anywhere on the board turns, panels included. One that starts on the jump button turns too: a press there that moves `SWIPE_PX` within `JUMP_PRESS_SECONDS` is a turn, otherwise a jump (game design doc, "조작"). A touch that starts on a tool or on any other button belongs to that button and never turns |
-| Leaving a room | Press exit, then press it again while it is armed (`EXIT_ARM_SECONDS`). One press never leaves. Solo → home works the same way |
+| Solo → home | Press the solo tool, then press it again while it is armed (`EXIT_ARM_SECONDS`). One press never goes home |
 | Code field | 30 u text so mobile browsers do not zoom on focus; upper case, 6 characters, the keyboard's enter key submits. While it has focus, letter keys and Enter go to the code only |
 | Keyboard in play (countdown and running) | Arrow keys or WASD turn. Space always jumps, also while a tool has focus. M turns sound on and off. Tab reaches the tools; a focused tool is pressed with Enter only. A tool pressed with the mouse or a finger does not keep focus |
 | Keyboard on the other screens | Tab moves through the buttons in reading order; Enter and Space both press the focused one. With nothing focused, Enter presses "게임 참여" on home and "시작" for the host in the lobby. Spectate: Left and Right (A, D) change who I follow, M turns sound on and off |
-| Keyboard, leaving | Leaving a room has no key of its own: the exit tool is in the Tab order. In solo, Enter with nothing focused counts as one press of the solo tool, so going home takes two presses of Enter |
+| Keyboard, solo → home | Enter with nothing focused counts as one press of the solo tool, so going home takes two presses of Enter |
 | Mouse | Every button works with a click; hover changes nothing |
 | Hint text | The controls line names swipe + button on touch devices and arrow keys + Space where a fine pointer and hover exist |
 | Browser gestures | No text selection, callout, pull-to-refresh or pinch zoom on the game surface; the code field stays selectable |
@@ -375,10 +393,10 @@ Pixel art moves in steps, never on smooth curves. One step is `STEP_MS` = 50 ms.
 | Chip appears (gain, each countdown number) | 2 u up, then back | 2 steps |
 | Notice enters / leaves | Slides in from the left edge in 8 u steps / disappears | 3 steps / immediate |
 | Jump button turns spent | Swap to the spent picture | Immediate |
-| Exit armed | Outline, text and icon change at once and the tool grows to the left; it reverts by itself | `EXIT_ARM_SECONDS` |
+| Solo tool armed | Outline and text change at once, the icon goes and the tool becomes 69 u wide; it reverts by itself | `EXIT_ARM_SECONDS` |
 | Countdown controls line changes side | Never while it is visible; the side is chosen when the countdown starts | — |
 | Spectate target changes | Board covered with `NIGHT`, then shown again (game design doc) | 3 steps each way |
-| Result appears | Panels appear at once; the time bar shrinks in whole u | `RESULT_SECONDS` |
+| Result appears | The panel appears at once; the time bar shrinks in whole u | `RESULT_SECONDS` |
 | Reconnecting | Scrim and panel appear at once; the "…" cycles | 1 dot per 6 steps |
 
 With "reduce motion" on: no slides and no bounce; things appear and disappear in place. The spectate cover stays (it exists to prevent a fast pan).
@@ -395,5 +413,5 @@ With "reduce motion" on: no slides and no bounce; things appear and disappear in
 | Use 15 u or 30 u text only | Scale the font to fit |
 | Use `INK_DEEP` on `ACTION` | Put `PAPER` or `INK` text on `ACTION` |
 | Let the result close by itself | Add a confirm button or a dialog |
-| Ask twice before leaving a room, on the tool itself | Leave on a single press, or ask with a dialog or a prompt line |
+| Ask twice before going home from a solo round, on the tool itself | Go home on a single press, or ask with a dialog or a prompt line |
 | Pick the tier from the layout space | Branch on "mobile" or "desktop" |

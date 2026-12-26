@@ -7,7 +7,7 @@
 | 무엇 | 내용 |
 |---|---|
 | 요청한 프로젝트 | 글로벌 개발팀(global-dev) 자체(희원님의 요청) |
-| 마친 차례 | 1 콘셉트, 2 시제품, 3 기획서, 3-1 화면 디자인(시안에서 방에서 나가는 버튼을 고르시는 것이 남았다) |
+| 마친 차례 | 1 콘셉트, 2 시제품, 3 기획서, 3-1 화면 디자인 |
 | 다음 차례 | 4 만들기 |
 | 그 뒤 | 서버의 박자가 Forkomos의 테스트 서버에 오르면 지금 그림으로 방에서 여럿이 뛰는 판을 만든다. 리소스의 묶음 2는 그 뒤에 낸다 |
 | Forkomos | 올리지 않았다 |
@@ -21,7 +21,7 @@
 | 콘셉트 | `docs/design/2026-12-26-multiplayer-survival-concepts/`의 `ivy`. 인원, 화면, 순위표는 그 뒤의 말씀으로 바뀌었다(기획서의 "처음 말씀과 달라진 곳", `HeewonChae/global-dev#39`) |
 | 기획서 | `docs/design/2026-12-26-ivy-alley-design.md` |
 | 화면 지침 | `docs/design/DESIGN.md`(영어). 화면마다 무엇이 어디에 어떤 모양으로 놓이는지 |
-| 화면 시안 | `docs/design/2026-12-26-ivy-alley-screens/`. `python3 -m http.server <포트> --bind <주소> --directory docs/design/2026-12-26-ivy-alley-screens`로 띄워 화면과 상태를 고른다. 방에서 나가는 버튼은 같은 폴더의 `choices.json`으로 고르신다 |
+| 화면 시안 | `docs/design/2026-12-26-ivy-alley-screens/`. `python3 -m http.server <포트> --bind <주소> --directory docs/design/2026-12-26-ivy-alley-screens`로 띄워 화면과 상태를 고른다. 방에서 나가는 버튼은 "두지 않음"으로 고르셨고 시안은 그 꼴로 열린다. 같은 폴더의 `choices.json`은 그때 여쭌 것이다 |
 | 리소스 발주서 | `docs/design/2026-12-26-ivy-alley-resource-order.md` |
 | 시제품 | `prototype/`. 실행, 검사, 브라우저 점검은 그 폴더의 `README.md` |
 | 게임 레포, Forkomos의 게임 제목, 올릴 폴더, 라이선스 | `ivy-alley`, "Ivy Alley", `/game`, MIT로 정하셨다(아래 "정하신 것"). 레포는 아직 만들지 않았다 |
@@ -42,7 +42,7 @@
 | 2026-12-26 | 용량 | "일단 게임 용량상한은 생각하지말고 작업해 포코모스에 적힌 상한은 예제라서 조정 가능해" | 용량 상한에 맞춰 줄이지 않는다. 넘게 되면 넘는 항목과 수를 올린다 | `HeewonChae/global-dev#39`, `HeewonChae/global-dev#41` |
 | 2026-12-26 | 통과와 계속 | "시제품 통과시켜 좋아"<br>질문 창의 답 "계속. 카메라를 고친 판을 본 뒤 옮김"<br>"응 카메라 좋아졋다" | 계속 만든다. 프로젝트 레포는 `ivy-alley-project` | `HeewonChae/global-dev#46`, 이 레포의 #1 |
 | 2026-12-26 | 게임 레포 | 원문 없음(실장이 질문 창으로 확인받았다) | 레포 `ivy-alley`, 라이선스 MIT, Forkomos의 게임 제목 "Ivy Alley", 올릴 폴더 `/game`. 레포를 실제로 만드는 것은 그때 다시 여쭌다 | 이 레포의 #4 |
-| 2026-12-26 | 글꼴의 라이선스 | "조건에 맞으면 허용" | 화면의 글꼴은 Galmuri14(SIL OFL 1.1)다. 라이선스 글은 저작권 줄까지 그대로 글꼴과 같은 하위 폴더에 두고 게임 레포의 맨 위에는 두지 않는다. 게임 레포의 README에 "글꼴 Galmuri14는 SIL OFL 1.1" 한 줄을 적는다. Forkomos 등록은 사이트의 체크 문장이 바뀐 뒤에 한다 | 이 레포의 #5, `docs/design/DESIGN.md`의 "Type" |
+| 2026-12-26 | 글꼴의 라이선스 | "조건에 맞으면 허용" | 화면의 글꼴은 Galmuri14(SIL OFL 1.1)다. 라이선스 글은 저작권 줄까지 그대로 올릴 폴더(`/game`) 안의 글꼴과 같은 하위 폴더에 두고 게임 레포의 맨 위에는 두지 않는다. 게임 레포의 README에 글꼴을 만든 이, 받은 곳, 라이선스를 적는다 | 이 레포의 #5, `docs/design/DESIGN.md`의 "Type" |
 | 2026-12-26 | 차례 | "여럿이 뛰는 판 먼저" | 기획서, 화면 디자인, 서버의 박자가 테스트 서버에 오르면 지금 그림으로 방에서 여럿이 뛰는 판, 그 뒤 묶음 2 | 이 레포의 #4 |
 
 ## 리소스 출처
