@@ -309,3 +309,80 @@ test("재는 신호는 프레임을 그리는 동안에만 0.4~0.6초마다 보�
   path.me.rank = 5;
   assert.equal(pinged(375), 0);
 });
+
+// 박자마다 제때 듣는 창 하나. 마지막 박자의 때를 함께 준다.
+function listening(seats = 1) {
+  const room = new FakeRoom(seats, { delay: 3 });
+  let now = 0;
+  const paths = room.windows.map((window) => new RoundPath(window, () => now));
+  const tick = (count: number, late: (i: number) => number = () => 0) => {
+    for (let i = 0; i < count; i++) {
+      const bundle = room.close();
+      now = room.now * 100 + late(i);
+      for (const window of room.windows) window.receive(bundle);
+    }
+  };
+  return { room, paths, path: paths[0]!, tick, at: (time: number) => (now = time) };
+}
+const shows = (value: number, wanted: number) => assert.ok(Math.abs(value - wanted) < 0.01, `${value}, 바란 값 ${wanted}`);
+
+test("화면은 지금의 박자보다 앞섬만큼 앞선 걸음을 그리고, 가렸다 열면 지금의 걸음으로 건너뛴다", () => {
+  const { path, tick } = listening();
+  tick(OPENS_AT + 26);
+  const lead = () => (path["clock"].leadMs * 6) / 1000;
+  const first = path.look(12600, 0, false);
+  shows(first, 3.6 + lead());
+  // 열 박자씩 몰려와 시계의 평균이 늦어진다.
+  tick(40, (i) => (9 - (i % 10)) * 100);
+  assert.ok(path.look(16600, 0, false) < 27.5);
+  shows(path.look(16600, 0, true), 27.6 + lead());
+});
+
+test("왕복은 보낸 값이 돌아온 박자마다 한 번씩만 잰다", () => {
+  const { path, tick, at } = listening();
+  tick(OPENS_AT + 6);
+  at(10650);
+  path["send"]();
+  tick(20);
+  assert.deepEqual(path["clock"]["roundTrips"].map(Math.round), [300, 250]);
+});
+
+test("왕복이 갑자기 늘면 누른 것이 늦게 먹고, 여유가 는다", () => {
+  const { room, path, tick } = listening();
+  tick(OPENS_AT + 26);
+  room.delay = 9;
+  path.foresee(4, () => {});
+  path.ask(((path.me.dir + 1) % 4) as Dir);
+  tick(12);
+  assert.deepEqual([path.tally.pressed, path.tally.onTime, path["clock"]["marginMs"]], [1, 0, 50]);
+});
+
+test("남의 꺾기가 먹을 걸음보다 먼저 닿으면 앞선 판에도 그 걸음에 꺾인다", () => {
+  const { paths, tick } = listening(2);
+  tick(OPENS_AT + 26);
+  const [mine, other] = paths as [RoundPath, RoundPath];
+  const turn = ((other.me.dir + 1) % 4) as Dir;
+  // 걸음 7에 먹을 꺾기가 걸음 5의 박자에 닿는다.
+  other.foresee(6, () => {});
+  other.ask(turn);
+  tick(3);
+  assert.equal(mine.firm!.steps, 5);
+  const dirs: Dir[] = [];
+  mine.foresee(7, (round) => dirs.push(round.runners[1]!.dir));
+  assert.deepEqual([mine.firm!.round.runners[1]!.dir, dirs], [other.me.dir, [other.me.dir, turn]]);
+});
+
+test("박자가 끊겨 먹지 못한 입력이 쌓여도 상태 값에 실을 수 있는 여덟 개까지만 받는다", () => {
+  const { room, path, tick } = listening();
+  tick(OPENS_AT + 6);
+  path.ask(2);
+  tick(16);
+  const { dir } = path.me;
+  assert.equal(dir, 2);
+  // 걸음마다 번갈아 꺾어 계단처럼 간다.
+  for (let step = 1; step <= 12; step++) {
+    path.foresee(step, () => {});
+    path.ask(((dir + (step % 2)) % 4) as Dir);
+  }
+  assert.equal(readState(room.sent.at(-1)!.value)!.inputs.length, 8);
+});

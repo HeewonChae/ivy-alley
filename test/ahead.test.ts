@@ -98,6 +98,25 @@ test("남이 꺾은 것이 늦게 닿으면 한 걸음에 걸쳐 새 자리로 �
   assert.deepEqual([trails.corrections, place(trails, 0, 5.5)], [1, [10, 55.5]]);
 });
 
+test("옮겨 그리는 도중에 또 고쳐져도 자리가 건너뛰지 않고, 내가 고쳐진 것은 세지 않는다", () => {
+  const firm = open([[10, 60, UP], [50, 60, UP]]);
+  const trails = new Trails(firm.round, 0);
+  const turn = (step: number): Input[] => [{ step, move: RIGHT }];
+  draw(trails, firm, 4.5);
+  draw(trails, firm, 4.5, [turn(4), turn(4)]);
+  const before = [place(trails, 0, 4.7), place(trails, 1, 4.7)];
+  draw(trails, firm, 4.7, [turn(3), turn(3)]);
+  assert.deepEqual([place(trails, 0, 4.7), place(trails, 1, 4.7)], before);
+  draw(trails, firm, 5.7, [turn(3), turn(3)]);
+  assert.deepEqual([place(trails, 1, 5.7), trails.corrections], [[52.7, 58], 2]);
+});
+
+test("판이 끝난 걸음 뒤로는 앞선 판도 가지 않는다", () => {
+  const firm = open([[10, 2, UP], [50, 60, UP]]);
+  // 자리 0이 걸음 3에 벽에 부딪혀 판이 끝난다.
+  assert.equal(foresee(firm, 9, []).cells.length, 3);
+});
+
 test("가렸다 열면 옮겨 그리지 않고 새 자리에 바로 선다", () => {
   const firm = open([[10, 60, UP], [50, 60, UP]]);
   const trails = new Trails(firm.round, 0);

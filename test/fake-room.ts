@@ -63,7 +63,7 @@ export class Window implements RoomLike {
 export class FakeRoom {
   readonly log: Bundle[] = [];
   readonly windows: Window[] = [];
-  readonly delay: number;
+  delay: number;
   readonly sent: { at: number; seat: number; value: Uint8Array }[] = [];
   now = 0;
   coming: Bundle;

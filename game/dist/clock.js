@@ -28,7 +28,6 @@ export class ScreenClock {
         const sentAt = this.sentAt.get(number);
         if (sentAt === undefined)
             return;
-        this.sentAt.delete(number);
         this.roundTrips.push(this.zeroAt + tick * TICK_MS - sentAt);
         if (this.roundTrips.length > LEAD_SAMPLES)
             this.roundTrips.shift();

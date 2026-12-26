@@ -41,8 +41,12 @@ test("건너뛰면 마지막에 닿은 박자에 바로 맞고, 앞섬은 새로
   const clock = measured([200]);
   clock.moveLead(0, false);
   const lead = clock.leadMs;
-  // 가린 동안 열 박자씩 몰려온다.
+  // 가린 동안 열 박자씩 몰려오고, 그때 잰 왕복은 크게 잡힌다.
   hearTo(clock, 51, 200, (n) => (10 - (n % 10)) % 10 * 100);
+  for (let i = 0; i < 8; i++) {
+    clock.sent(i, 19700);
+    clock.returned(i, 200);
+  }
   near(clock.tickAt(20000), 200 + lead / 100 - 4.5, 1);
   clock.jump();
   clock.moveLead(60, true);
@@ -68,7 +72,6 @@ test("왕복은 같은 번호로 마지막에 보낸 때에서 재고, 모르는
   clock.sent(7, 1000);
   clock.sent(7, 4850);
   clock.returned(7, 50);
-  clock.returned(7, 51);
   near(clock.roundTripMs!, 150, 0.001);
 });
 
