@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Round, type Dir, type Move } from "../src/round.ts";
-import { GRID_CELLS, JUMPS_PER_ROUND, POINTS_FOR_FIRST, POINTS_PER_CRASH, RUNNERS } from "../src/tuning.ts";
+import { JUMP_COOLDOWN_STEPS, Round, type Dir, type Move } from "../src/round.ts";
+import { GRID_CELLS, JUMP_COOLDOWN_SECONDS, POINTS_FOR_FIRST, POINTS_PER_CRASH, RUNNERS } from "../src/tuning.ts";
 
 type Runner = Round["runners"][number];
 type Moves = (Move | undefined)[];
@@ -80,7 +80,7 @@ test("판정에 걸리는 것이 하나라도 다르면 합이 다르다", () =>
     x: (r) => r.runners[3]!.x++,
     y: (r) => r.runners[3]!.y++,
     방향: (r) => (r.runners[3]!.dir = ((r.runners[3]!.dir + 1) % 4) as Dir),
-    "남은 담 넘기": (r) => r.runners[3]!.jumps--,
+    "남은 쿨타임": (r) => r.runners[3]!.cooldown++,
     "떠 있는 칸": (r) => r.runners[3]!.airLeft++,
     "버틴 걸음": (r) => r.runners[3]!.steps++,
     "부딪힌 상대": (r) => r.runners[3]!.crashes++,
@@ -148,7 +148,6 @@ test("탈락한 걸음은 버틴 걸음으로 세지 않는다", () => {
 test("AI가 갈 곳이 남이 들어선 칸뿐이면 들어서고 함께 탈락한다", () => {
   // 사람이 (11, 10)에 들어선다. 위를 보는 AI에게는 거기가 오른쪽이고, 나머지 두 쪽은 담이다.
   const round = arrange([0], [[12, 10, LEFT], [10, 10, UP], [30, 30, UP], [50, 50, UP]], [[10, 9], [9, 10]]);
-  round.runners[1]!.jumps = 0;
   round.step([], []);
   assert.deepEqual(round.runners.slice(0, 4).map((r) => r.rank), [4, 4, null, null]);
   assert.equal(round.runners[1]!.dir, RIGHT);
@@ -173,26 +172,29 @@ test("막으러 가는 AI는 가장 가까운 살아 있는 상대를, 같으면
 test("AI는 빈칸을 셀 때 이 걸음에 이미 탈락한 쪽을 상대로 치지 않는다", () => {
   // 상 실력의 AI에게 왼쪽은 다섯 칸짜리 막다른 길이고, 오른쪽은 넓지만 어귀에 이 걸음에 탈락하는 사람이 있다.
   const deadEnd = [15, 16, 17, 18, 19].flatMap((x): [number, number][] => [[x, 19], [x, 21]]);
-  const round = arrange([0], [[22, 21, RIGHT], [20, 60, UP], [20, 20, UP]], [...deadEnd, [14, 20], [20, 19], [21, 19], [23, 21]]);
-  round.runners[2]!.jumps = 0;
+  const places: [number, number, Dir][] = [[22, 21, RIGHT], [20, 60, UP], [40, 60, UP], [60, 60, UP], [20, 20, UP]];
+  const round = arrange([0], places, [...deadEnd, [14, 20], [20, 19], [21, 19], [23, 21]]);
+  const ai = round.runners[4]!;
+  ai.cooldown = 1;
   round.step([], []);
-  assert.deepEqual(round.runners.slice(0, 3).map((r) => r.rank), [3, null, null]);
-  assert.equal(round.runners[2]!.dir, RIGHT);
+  assert.ok(ai.skill!.mindsRivals);
+  assert.deepEqual(round.runners.slice(0, 5).map((r) => r.rank), [5, null, null, null, null]);
+  assert.equal(ai.dir, RIGHT);
 });
 
 test("상대를 헤아리는 AI만 상대가 먼저 닿을 칸을 빼고 센다", () => {
   // AI에게 왼쪽은 스무 칸짜리 막다른 길이고, 오른쪽은 두 칸 뒤가 넓지만 그 어귀에 사람이 먼저 닿는다.
   const passage = Array.from({ length: 23 }, (_, x) => x).filter((x) => x !== 20);
   const walls: [number, number][] = [...passage.flatMap((x): [number, number][] => [[x, 19], [x, 21]]), [20, 19]];
-  for (const [chooser, other, dir] of [[2, 1, LEFT], [1, 2, RIGHT]] as const) {
-    const places: [number, number, Dir][] = [[24, 21, UP], [20, 60, UP], [20, 60, UP]];
+  for (const [chooser, dir] of [[4, LEFT], [2, RIGHT]] as const) {
+    const places: [number, number, Dir][] = [[24, 21, UP], [10, 60, UP], [20, 60, UP], [30, 60, UP], [40, 60, UP]];
     places[chooser] = [20, 20, UP];
     const round = arrange([0], places, walls);
     const ai = round.runners[chooser]!;
-    ai.jumps = 0;
+    ai.cooldown = 1;
     round.step([], []);
-    assert.equal(ai.skill!.mindsRivals, chooser === 2);
-    assert.deepEqual([round.runners[0]!.rank, ai.rank, round.runners[other]!.rank], [null, null, null]);
+    assert.equal(ai.skill!.mindsRivals, chooser === 4);
+    assert.ok(round.runners.slice(0, 5).every((r) => r.rank === null));
     assert.equal(ai.dir, dir);
   }
 });
@@ -237,22 +239,56 @@ test("움직임은 자리 번호로 찾고, 자리 번호가 작은 사람이 �
   assert.deepEqual(round.runners.slice(0, 2).map((r) => [r.seat, r.x, r.y]), [[2, 9, 10], [7, 31, 30]]);
 });
 
-test("담을 넘으면 세 칸을 떠서 담이 서지 않고, 내려앉기 전에 이어서 넘을 수 있다", () => {
-  const round = arrange([0, 1], [[10, 10, RIGHT], [60, 60, UP]], [[11, 10], [13, 10], [15, 10]]);
+test("담을 넘으면 세 칸을 떠서 담이 서지 않고, 떠 있는 동안 다시 넘지 못해 넷째 칸에 내려앉는다", () => {
+  const round = arrange([0, 1], [[10, 10, RIGHT], [60, 60, UP]], [[11, 10], [13, 10]]);
   const runner = round.runners[0]!;
-  for (const move of ["jump", UP, UP, "jump", UP, UP, UP] as Move[]) round.step([move], []);
-  assert.deepEqual([runner.x, runner.y, runner.jumps, runner.rank], [16, 9, JUMPS_PER_ROUND - 2, null]);
-  assert.deepEqual([12, 14, 16].map((x) => cell(round, x, 10)), [0, 0, 0]);
-  assert.equal(cell(round, 16, 9), 1);
+  for (const move of ["jump", UP, "jump", UP] as Move[]) round.step([move], []);
+  assert.deepEqual([runner.x, runner.y, runner.rank], [13, 9, null]);
+  assert.equal(cell(round, 12, 10), 0);
+  assert.equal(cell(round, 13, 9), 1);
 });
 
-test("담 넘기를 다 쓰면 넘지 못하고, 떠 있어도 맵의 벽은 넘지 못한다", () => {
+test("시작하자마자 넘을 수 있고, 넘은 걸음부터 쿨타임이 지난 걸음에야 다시 넘는다", () => {
+  assert.equal(JUMP_COOLDOWN_STEPS, Math.round(JUMP_COOLDOWN_SECONDS * 6));
+  const round = arrange([0, 1], [[36, 71, UP], [60, 71, UP]]);
+  const runner = round.runners[0]!;
+  const jumped: number[] = [];
+  // 걸음마다 넘으려 한다.
+  for (let step = 1; step <= 1 + JUMP_COOLDOWN_STEPS; step++) {
+    const { airLeft } = runner;
+    round.step(["jump"], []);
+    if (runner.airLeft > airLeft) jumped.push(step);
+  }
+  assert.deepEqual([jumped, runner.rank], [[1, 1 + JUMP_COOLDOWN_STEPS], null]);
+});
+
+test("쿨타임이 도는 동안에는 넘지 못하고, 떠 있어도 맵의 벽은 넘지 못한다", () => {
   const round = arrange(EVERYONE, [[10, 10, RIGHT], [1, 20, LEFT], [40, 40, UP], [50, 50, UP]], [[11, 10]]);
-  round.runners[0]!.jumps = 0;
+  round.runners[0]!.cooldown = 1;
   round.step(["jump", "jump"], []);
-  assert.deepEqual(round.runners.slice(0, 2).map((r) => [r.rank, r.jumps]), [[4, 0], [null, JUMPS_PER_ROUND - 1]]);
+  assert.deepEqual(round.runners.slice(0, 2).map((r) => [r.rank, r.inAir]), [[4, false], [null, true]]);
   round.step([], []);
   assert.deepEqual([round.runners[1]!.rank, round.runners[1]!.x], [3, 0]);
+});
+
+test("갇힌 AI는 쿨타임이 끝난 걸음에 담을 넘는다", () => {
+  // 중 실력의 AI가 벽 옆의 한 칸 폭 길에 갇혀 있고, 넘으면 넓다.
+  const passage = [...Array(10).keys()].map((x): [number, number] => [x, 19]);
+  for (const [cooldown, jumps] of [[0, true], [1, false]] as const) {
+    const round = arrange([0], [[60, 60, UP], [50, 60, UP], [5, 20, RIGHT]], [...passage, ...passage.map(([x]): [number, number] => [x, 21]), [7, 20]]);
+    const ai = round.runners[2]!;
+    ai.cooldown = cooldown;
+    round.step([], []);
+    assert.deepEqual([ai.rank, ai.inAir, ai.cooldown], [null, jumps, jumps ? JUMP_COOLDOWN_STEPS - 1 : 0]);
+  }
+});
+
+test("사람이 하나에서 열까지 상 실력의 AI는 많아야 하나이고, 상, 중, 하의 수가 기획서의 표와 같다", () => {
+  const [strong, middle, weak] = [6400, 200, 40].map((sightCells) =>
+    EVERYONE.map((_, i) => new Round(1, EVERYONE.slice(0, i + 1)).runners.filter((r) => r.skill?.sightCells === sightCells).length));
+  assert.deepEqual(strong, [1, 1, 1, 1, 1, 1, 0, 0, 0, 0]);
+  assert.deepEqual(middle, [3, 3, 2, 2, 1, 1, 1, 1, 0, 0]);
+  assert.deepEqual(weak, [5, 4, 4, 3, 3, 2, 2, 1, 1, 0]);
 });
 
 test("사본을 밀어도 원본은 그대로이고, 같은 입력으로 밀면 끝까지 같다", () => {

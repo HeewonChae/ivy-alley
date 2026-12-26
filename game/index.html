@@ -22,14 +22,11 @@ body {
 #detail { font-size: 0.88em; font-weight: 500; white-space: pre-line; }
 #jump {
   right: var(--right); bottom: calc(var(--bottom) + 3vmin); width: clamp(76px, 24vmin, 150px); height: clamp(64px, 21vmin, 120px);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em;
-  border: 3px solid #4a2413; background: #e8743b; color: #2b1409; font: inherit; opacity: 0.88; touch-action: none;
+  padding: 0; border: 3px solid #4a2413; background: #e8743b; color: #2b1409; font: inherit; opacity: 0.88; touch-action: none;
 }
 #jump:active { background: #ffc067; }
-#jump.spent { background: #7d8a6a; }
-#pips { display: flex; gap: 0.35em; pointer-events: none; }
-#pips i { width: 0.6em; height: 0.6em; border: 2px solid #4a2413; }
-#pips i.on { background: #fff6dc; }
+/* 두 색의 밝기가 비슷해, 차오른 높이는 가운데의 밝은 줄로도 읽힌다. */
+#jump.cooling { background: linear-gradient(to top, #e8743b var(--filled), #fff6dc 0 calc(var(--filled) + 3px), #7d8a6a 0); }
 /* 폭이 좁으면 글을 지도 옆으로 옮긴다. */
 @media (orientation: portrait) {
   #message { left: calc(var(--left) + 24vmin + 10px); right: var(--right); width: auto; max-width: none; transform: none; }
@@ -40,7 +37,7 @@ body {
 <canvas id="board"></canvas>
 <canvas id="map" width="312" height="312"></canvas>
 <div id="message"><div id="headline">불러오는 중</div><div id="detail"></div></div>
-<button id="jump" type="button" tabindex="-1">담 넘기<span id="pips"></span></button>
+<button id="jump" type="button" tabindex="-1">담 넘기</button>
 <script src="sdk/v1.js" data-rooms="10" data-rooms-tick="10"></script>
 <script type="module" src="dist/main.js"></script>
 </body>

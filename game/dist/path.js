@@ -63,9 +63,10 @@ export class RoundPath {
     }
     ask(move) {
         if (!this.firm || !this.inputs.ask(move, this.ahead.runners[this.me.id], this.aheadSteps))
-            return;
+            return false;
         this.stale = true;
         this.send();
+        return true;
     }
     // 그리는 프레임마다 부른다. 화면이 그릴 걸음(실수)을 돌려준다. away면 한동안 그리지 못했다.
     look(now, seconds, away) {

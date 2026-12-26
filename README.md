@@ -18,7 +18,7 @@
 
 | 무엇 | 곳 |
 |---|---|
-| 콘셉트 | `docs/design/2026-12-26-multiplayer-survival-concepts/`의 `ivy`. 인원, 화면, 순위표는 그 뒤의 말씀으로 바뀌었다(기획서의 "처음 말씀과 달라진 곳", `HeewonChae/global-dev#39`) |
+| 콘셉트 | `docs/design/2026-12-26-multiplayer-survival-concepts/`의 `ivy`. 인원, 화면, 순위표, 담 넘기는 그 뒤의 말씀으로 바뀌었다(기획서의 "처음 말씀과 달라진 곳", `HeewonChae/global-dev#39`) |
 | 기획서 | `docs/design/2026-12-26-ivy-alley-design.md` |
 | 화면 지침 | `docs/design/DESIGN.md`(영어). 화면마다 무엇이 어디에 어떤 모양으로 놓이는지 |
 | 화면 시안 | `docs/design/2026-12-26-ivy-alley-screens/`. `python3 -m http.server <포트> --bind <주소> --directory docs/design/2026-12-26-ivy-alley-screens`로 띄워 화면과 상태를 고른다. 방에서 나가는 버튼은 "두지 않음"으로 고르셨고 시안은 그 꼴로 열린다. 같은 폴더의 `choices.json`은 그때 여쭌 것이다 |

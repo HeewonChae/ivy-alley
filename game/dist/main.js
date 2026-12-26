@@ -1,8 +1,9 @@
 import { Board } from "./board.js";
 import { listen } from "./controls.js";
 import { RoundPath } from "./path.js";
+import { JUMP_COOLDOWN_STEPS } from "./round.js";
 import { Sprites } from "./sprites.js";
-import { AWAY_SECONDS, JUMPS_PER_ROUND } from "./tuning.js";
+import { AWAY_SECONDS } from "./tuning.js";
 const byId = (id) => document.getElementById(id);
 const jumpButton = byId("jump");
 // 글이 비면 자리도 비운다.
@@ -11,13 +12,9 @@ function say(headline, detail = "") {
     byId("detail").textContent = detail;
     byId("message").hidden = headline === "";
 }
-function showJumps(jumps) {
-    byId("pips").replaceChildren(...Array.from({ length: JUMPS_PER_ROUND }, (_, i) => {
-        const pip = document.createElement("i");
-        pip.className = i < jumps ? "on" : "";
-        return pip;
-    }));
-    jumpButton.classList.toggle("spent", jumps === 0);
+function showCooldown(steps) {
+    jumpButton.classList.toggle("cooling", steps > 0);
+    jumpButton.style.setProperty("--filled", `${100 - (steps / JUMP_COOLDOWN_STEPS) * 100}%`);
 }
 function sayBeforeRound({ late, secondsToOpen }) {
     if (late)
@@ -79,7 +76,7 @@ function play(room, board) {
         if (path.stale || step !== path.aheadSteps || away) {
             board.foresee(round, at, away, (passed) => path.foresee(step, passed));
             sayInRound(path);
-            showJumps(path.ahead.runners[path.me.id].jumps);
+            showCooldown(path.ahead.runners[path.me.id].cooldown);
         }
         board.draw({ ahead: path.ahead, firm: round, me: path.me.id, at }, seconds);
         requestAnimationFrame(frame);
@@ -88,10 +85,10 @@ function play(room, board) {
         me: room.me,
         steps: path.firm?.steps ?? 0,
         ended: path.firm?.round.ended ?? false,
-        runners: path.firm?.round.runners.map(({ seat, x, y, dir, inAir, jumps, rank }) => ({ seat, x, y, dir, inAir, jumps, rank })) ?? [],
+        runners: path.firm?.round.runners.map(({ seat, x, y, dir, inAir, cooldown, rank }) => ({ seat, x, y, dir, inAir, cooldown, rank })) ?? [],
         // 화면이 그리는 앞선 판
         at,
-        drawn: path.firm ? path.ahead.runners.map(({ id, x, y, dir, jumps, rank }) => ({ ...board.trails.place(id, at), cell: [x, y], dir, jumps, rank })) : [],
+        drawn: path.firm ? path.ahead.runners.map(({ id, x, y, dir, cooldown, rank }) => ({ ...board.trails.place(id, at), cell: [x, y], dir, cooldown, rank })) : [],
     });
 }
 const board = new Board(byId("board"), byId("map"), await Sprites.load());

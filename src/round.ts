@@ -2,13 +2,15 @@
 import {
   AI_HUNT_AHEAD_CELLS, AI_JUMPS_FOR_ROOM_TIMES, AI_ORDER, AI_POINTS_BY_WHIM, AI_POINTS_FOR_HUGGING, AI_POINTS_FOR_HUNT,
   AI_POINTS_FOR_STRAIGHT, AI_POINTS_PER_OPEN_CELL, CELLS_PER_SECOND, CLEAR_CELLS_AROUND_START, FORESTS, GRID_CELLS, JUMP_AIR_CELLS,
-  JUMPS_PER_ROUND, LONE_TREES, POINTS_FOR_FIRST, POINTS_PER_CRASH, POINTS_PER_SECOND, ROCKS, RUNNERS, TREES_PER_FOREST, VILLAGE_THINGS,
+  JUMP_COOLDOWN_SECONDS, LONE_TREES, POINTS_FOR_FIRST, POINTS_PER_CRASH, POINTS_PER_SECOND, ROCKS, RUNNERS, TREES_PER_FOREST, VILLAGE_THINGS,
   type Skill,
 } from "./tuning.ts";
 
 export type Dir = 0 | 1 | 2 | 3; // 위, 오른쪽, 아래, 왼쪽
 export type Move = Dir | "jump";
 interface Point { x: number; y: number }
+
+export const JUMP_COOLDOWN_STEPS = Math.round(JUMP_COOLDOWN_SECONDS * CELLS_PER_SECOND);
 
 const ZONES_ACROSS = 4;
 const ZONES_DOWN = 3;
@@ -46,7 +48,8 @@ export class Runner {
   x: number;
   y: number;
   dir: Dir;
-  jumps = JUMPS_PER_ROUND;
+  // 다시 넘을 수 있을 때까지 남은 걸음
+  cooldown = 0;
   airLeft = 0;
   // 지금 칸을 떠서 지난다. 이 칸에는 담이 서지 않는다.
   inAir = false;
@@ -133,7 +136,10 @@ export class Round {
     for (const cell of tied) this.cells[cell] = OPEN;
     for (const owner of hit) if (owner.rank === null) owner.crashes++;
     const left = running.filter((r) => r.rank === null);
-    for (const r of left) r.steps++;
+    for (const r of left) {
+      r.steps++;
+      if (r.cooldown > 0) r.cooldown--;
+    }
     if (left.length === 1) left[0]!.rank = 1;
   }
 
@@ -147,7 +153,7 @@ export class Round {
     mix(this.rng);
     for (const cell of this.cells) mix(cell);
     for (const r of this.runners) {
-      for (const value of [r.seat ?? -1, Number(r.hunts), r.x, r.y, r.dir, r.jumps, r.airLeft, r.steps, r.crashes, r.rank ?? 0]) mix(value);
+      for (const value of [r.seat ?? -1, Number(r.hunts), r.x, r.y, r.dir, r.cooldown, r.airLeft, r.steps, r.crashes, r.rank ?? 0]) mix(value);
     }
     return sum >>> 0;
   }
@@ -202,10 +208,12 @@ export class Round {
 
   // 한 칸 간다. 막혀서 가지 못하면 그 칸을 돌려준다.
   private go(r: Runner, move: Move) {
-    if (r.airLeft === 0 && move === "jump" && r.jumps > 0) {
-      r.jumps--;
-      r.airLeft = JUMP_AIR_CELLS;
-    } else if (r.airLeft === 0 && move !== "jump") r.dir = move;
+    if (move === "jump") {
+      if (r.cooldown === 0) {
+        r.cooldown = JUMP_COOLDOWN_STEPS;
+        r.airLeft = JUMP_AIR_CELLS;
+      }
+    } else if (r.airLeft === 0) r.dir = move;
     const air = r.airLeft > 0;
     if (air) r.airLeft--;
     const to = ahead(r, r.dir);
@@ -234,7 +242,7 @@ export class Round {
       const next = ahead(r, dir);
       if (!this.open(next)) continue;
       const room = this.roomFrom(next, r, skill);
-      const cramped = r.jumps > 0 && room < skill.jumpsBelowCells;
+      const cramped = r.cooldown === 0 && room < skill.jumpsBelowCells;
       const reach = cramped ? Math.max(room, this.roomBeyond(next, dir, room, r, skill)) : room;
       let points = reach * AI_POINTS_PER_OPEN_CELL + this.random(AI_POINTS_BY_WHIM);
       if (dir === r.dir) points += AI_POINTS_FOR_STRAIGHT;
@@ -246,7 +254,7 @@ export class Round {
       }
       if (points > best.points) best = { dir, points, room };
     }
-    if (r.jumps > 0 && best.room < skill.jumpsBelowCells && this.roomBeyond(r, r.dir, best.room, r, skill) > 0) return "jump";
+    if (r.cooldown === 0 && best.room < skill.jumpsBelowCells && this.roomBeyond(r, r.dir, best.room, r, skill) > 0) return "jump";
     return best.dir;
   }
 

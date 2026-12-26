@@ -6,7 +6,8 @@ const KEYS: Record<string, Move> = {
   ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3, Space: "jump",
 };
 
-export function listen(jumpButton: HTMLElement, ask: (move: Move) => void) {
+// ask는 받았으면 참을 돌려준다.
+export function listen(jumpButton: HTMLElement, ask: (move: Move) => boolean) {
   window.addEventListener("keydown", (e) => {
     const move = KEYS[e.code];
     if (move === undefined || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -19,8 +20,8 @@ export function listen(jumpButton: HTMLElement, ask: (move: Move) => void) {
     const press = from.get(id);
     if (press?.jumpTimer === undefined) return;
     clearTimeout(press.jumpTimer);
-    from.delete(id);
-    ask("jump");
+    delete press.jumpTimer;
+    if (ask("jump")) from.delete(id);
   };
   window.addEventListener("pointerdown", (e) => {
     const press = { x: e.clientX, y: e.clientY };
