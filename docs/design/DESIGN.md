@@ -196,7 +196,7 @@ The board stays visible and centres the winner in the area the panels leave free
 
 - Names are cut with "…" at the end; the full name is never wrapped. In the tight result at the floor width a name keeps about two Korean characters.
 - My row has the `MINE` background and a 3 u `ACTION` bar on its left.
-- With no winner the winner panel says "1등 없음" and surviving AIs show "생존" in the rank column.
+- With no winner the winner panel says "1등 없음", surviving AIs show "생존" in the rank column, and the board centres the surviving AI with the highest score. Only AIs can survive such a round.
 - People who did not play see no highlighted row and no "my result". With no board data the list is replaced by "다음 판을 기다리는 중" and the time.
 
 ### Home
@@ -259,7 +259,7 @@ Values are from the art style's palette; names are ours.
 | Licence | SIL Open Font License 1.1, "Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)", no Reserved Font Name (checked in the distributed `ofl.md` / `dist/LICENSE.txt`) |
 | Source | Releases of `quiple/galmuri` on GitHub, or the npm package `galmuri` (`dist/Galmuri14.woff2`, about 552 KB) |
 | Coverage | All 11,172 Hangul syllables and all 95 printable ASCII characters (read from the font's cmap, package version 2.40.3) |
-| Shipping | The game bundles the WOFF2 with the licence text next to it. A subset is allowed (no reserved name) but not needed at this size |
+| Shipping | The game bundles the WOFF2 and keeps the OFL notice file next to it in the game repo. The font stays under OFL 1.1; it does not become MIT with the rest of the repo. A subset is allowed (no reserved name) but not needed at this size |
 | Sizes | 15 u (everything) and 30 u (join button, "1등", room code, code field, "탈락", titles). Nothing else: other sizes blur a bitmap font |
 | Line | 18 u for 15 u text, 34 u for 30 u text |
 | Rendering | No smoothing; glyphs snap to device px |
@@ -310,7 +310,7 @@ The player's own streak appears only above their head (and in spectate and resul
 | Swipes | Turning is a swipe anywhere on the board. Panels in play do not take swipes away: only buttons capture touches |
 | Leaving a room | Press exit, then press it again within `EXIT_ARM_SECONDS`. One press never leaves. The same for solo → home |
 | Code field | 30 u text so mobile browsers do not zoom on focus; upper case, 6 characters, the keyboard's enter key submits |
-| Keyboard | Arrow keys or WASD turn, Space jumps (game design doc). Tab moves through menu buttons in reading order, Enter and Space press the focused one. Leaving a room has no key yet |
+| Keyboard | Arrow keys or WASD turn, Space jumps (game design doc). Tab moves through menu buttons in reading order, Enter and Space press the focused one. Leaving a room has no key of its own; the exit tool is in the Tab order |
 | Mouse | Every button works with a click; hover changes nothing |
 | Hint text | The controls line names swipe + button on touch devices and arrow keys + Space where a fine pointer and hover exist |
 | Browser gestures | No text selection, callout, pull-to-refresh or pinch zoom on the game surface; the code field stays selectable |
