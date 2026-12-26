@@ -324,9 +324,11 @@ function measure() {
 function mulberry(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const ME = 2;
-const HUMANS = { 2: 99, 1: 12, 4: 0, 9: 3 };
+const HUMANS = { 2: 98, 1: 12, 4: 0, 9: 3 }; // 사람과, 이번 판에 안고 들어온 연승
 // 결과에서 판이 비추는 캐릭터: 1등, 1등이 없으면 마지막에 함께 탈락한 쪽 가운데 목록의 맨 위
 const FIRST = state === "won" || state === "solo" ? ME : state === "aiwon" ? 5 : 1;
+// 화면에 보이는 연승. 결과는 판이 끝난 뒤의 수다: 1등은 1 늘고 나머지 사람은 0이 된다.
+const streakNow = (id) => (screen !== "result" ? HUMANS[id] : id === FIRST && state !== "nowinner" ? HUMANS[id] + 1 : 0);
 const FOLLOWED = state === "back" ? ME : state === "followai" ? 5 : 1; // 구경에서 따라가는 캐릭터
 const SPOTTED = screen === "watch" && state !== "out" ? FOLLOWED : ME; // 주소의 자리(me)에 서는 캐릭터. 방금 탈락한 동안은 내가 탈락한 자리다
 // 판을 받지 못한 화면: 구경의 "판을 받는 중"과, 판 없이 등수만 보는 결과
@@ -470,7 +472,7 @@ function drawBoard() {
   // 머리 위의 연승 수. 사람에게만 있고 늘 맨 위에 그린다. UI의 배율을 쓴다.
   if (playing) for (const r of world.runners) {
     if (!(r.id in HUMANS) || gone(r) || (solo && r.id !== ME)) continue;
-    const text = String(HUMANS[r.id]), k = fit.ui, w = (14 + text.length * 10) * k, h = 16 * k;
+    const text = String(streakNow(r.id)), k = fit.ui, w = (14 + text.length * 10) * k, h = 16 * k;
     const head = toScreen(r.x + 0.5, r.y);
     const left = head.x - Math.round(w / 2), top = head.y - 25 * z - k - h;
     g.fillStyle = NIGHT; g.fillRect(left, top, w, h);
@@ -558,7 +560,7 @@ const screens = {
     const compact = has("compact");
     const fresh = state === "joined" || state === "back"; // 탈락하지 않고 구경하는 사람: 내 결과가 없고 까닭이 보인다
     const mine = fresh ? "" : `<div class="panel" ${o("mine")}>${state === "out" ? `<div class="big t">탈락</div>` : ""}
-      <div class="row t"><span><span class="num">10</span>등</span><span><span class="num">999999</span>점</span>${streakOf(HUMANS[ME])}${compact ? `${icon("crash")}${portrait(1)}` : ""}</div>${compact ? "" : `<div class="row t">${CAUSE}</div>`}</div>`;
+      <div class="row t"><span><span class="num">10</span>등</span><span><span class="num">999999</span>점</span>${streakOf(streakNow(ME))}${compact ? `${icon("crash")}${portrait(1)}` : ""}</div>${compact ? "" : `<div class="row t">${CAUSE}</div>`}</div>`;
     const why = state === "joined" ? "판이 도는 중에 들어왔다" : state === "back" ? "끊겼다 돌아왔다" : "구경 중";
     const swap = `<span class="row t">${icon("prev")}${portrait(FOLLOWED)}${icon("next")}${compact ? "" : `<span class="for-touch">밀어서 바꾸기</span><span class="for-keys">방향키로 바꾸기</span>`}</span>`;
     const guide = state === "out" ? "" : `<div class="panel spect ${compact ? "row" : ""}" ${o("spect")}>${compact ? swap : ""}<div class="says"><span class="t">${why}</span><span class="t">다음 판부터 뛴다</span></div>${compact ? "" : swap}</div>`;
@@ -578,8 +580,8 @@ const screens = {
     const order = mineWon ? [me, ...others] : state === "aiwon" ? [others[1], others[3], others[4], others[0], others[2], ...others.slice(5), me] : state === "dropped" ? [...others.slice(0, 6), me, ...others.slice(6)] : [...others, me];
     const human = (id) => id in HUMANS && !(solo && id !== ME);
     // 1등 없음은 마지막까지 남은 쪽이 모두 같은 걸음에 탈락한 판이다. 견본은 둘이라 둘 다 2등이고 점수가 높은 쪽이 위다.
-    const rows = order.map(([id, name, score], i) => `<div class="line ${played && id === ME ? "me" : ""}"><span class="rank t num">${none && i < 2 ? 2 : i + 1}</span>${portrait(id)}<span class="name cut">${name}</span>${!two && human(id) ? `<span class="streak">${streakOf(HUMANS[id])}</span>` : ""}<span class="score t num">${score}</span></div>`);
-    const [first, winner, top] = order[0], streak = human(first) ? streakOf(HUMANS[first]) : "";
+    const rows = order.map(([id, name, score], i) => `<div class="line ${played && id === ME ? "me" : ""}"><span class="rank t num">${none && i < 2 ? 2 : i + 1}</span>${portrait(id)}<span class="name cut">${name}</span>${!two && human(id) ? `<span class="streak">${streakOf(streakNow(id))}</span>` : ""}<span class="score t num">${score}</span></div>`);
+    const [first, winner, top] = order[0], streak = human(first) ? streakOf(streakNow(first)) : "";
     const head = none ? (compact ? `<div class="row"><span class="t">1등 없음</span><span class="t cut">마지막에 함께 탈락했다</span></div>` : `<div class="big t">1등 없음</div><div class="t">마지막에 함께 탈락했다</div>`)
       : compact ? `<div class="row">${icon("crown")}<span class="t">1등</span>${portrait(first)}${winner ? `<span class="cut">${winner}</span>` : ""}<span class="t"><span class="num">${top}</span>점</span>${streak}${mineWon ? `<span class="t">안고 간다</span>` : ""}</div>`
       : `<div class="row">${icon("crown")}<span class="big t">1등</span>${portrait(first)}${winner ? `<span class="cut">${winner}</span>` : ""}</div><div class="row"><span class="t"><span class="num">${top}</span>점</span>${streak ? `<span class="row t" style="gap:0">${streak}연승</span>` : ""}</div>`;
