@@ -8,6 +8,7 @@ import { GRID_CELLS, RUNNERS } from "../src/tuning.ts";
 import type { Input } from "../src/values.ts";
 
 const UP = 0, RIGHT = 1, DOWN = 2;
+const LONGEST_TICKS = 1000;
 const at = (x: number, y: number) => (y + 1) * (GRID_CELLS + 2) + x + 1;
 
 // 지형지물도 AI도 없는 골목에 자리 0부터 세우고, 굳은 판을 toStep걸음까지 곧게 민다.
@@ -24,8 +25,14 @@ function open(places: [x: number, y: number, dir: Dir][], toStep = 0) {
     [r.x, r.y, r.dir] = place;
     round["cells"][at(r.x, r.y)] = r.id + 1;
   }
-  while (firm.steps < toStep) firm.tick({}, []);
+  run(firm, toStep);
   return firm;
+}
+function run(firm: FirmRound, toStep: number) {
+  for (let n = 0; firm.steps < toStep; n++) {
+    assert.ok(n < LONGEST_TICKS);
+    firm.tick({}, []);
+  }
 }
 // 앞선 판의 걸음마다 자리 0의 칸
 function foresee(firm: FirmRound, upToStep: number, inputs: Input[], starts: Record<number, Dir> = {}) {
@@ -50,7 +57,7 @@ test("고른 쪽은 첫 걸음 앞에서만 앞선 판에 먹는다", () => {
   const firm = open([[10, 60, UP], [50, 60, UP]]);
   assert.equal(foresee(firm, 0, [], { 0: DOWN }).round.runners[0]!.dir, DOWN);
   assert.deepEqual(foresee(firm, 1, [{ step: 1, move: "jump" }], { 0: RIGHT }).cells, [[11, 60]]);
-  while (firm.steps < 1) firm.tick({}, []);
+  run(firm, 1);
   assert.deepEqual(foresee(firm, 2, [], { 0: RIGHT }).cells, [[10, 58]]);
 });
 
@@ -72,8 +79,7 @@ test("걸음이 넘어가고 굳은 판이 따라와도 곧게 가는 자리는 
   for (let i = 1; i <= 100; i++) {
     const screen = i / 10;
     if (i % 10 === 5 && screen > 3) {
-      const { steps } = firm;
-      while (firm.steps === steps) firm.tick({}, []);
+      run(firm, firm.steps + 1);
       trails.settle(firm.round);
     }
     draw(trails, firm, screen);

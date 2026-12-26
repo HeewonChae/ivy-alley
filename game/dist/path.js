@@ -26,6 +26,8 @@ export class RoundPath {
     time;
     returned;
     pingAt = 0;
+    // look이 앞에 돌려준 걸음
+    shown = 0;
     sent = 0;
     checked = 0;
     checksum = 0;
@@ -80,7 +82,8 @@ export class RoundPath {
                 this.tally.leadMaxMs = Math.max(this.tally.leadMaxMs, this.clock.leadMs);
             }
         }
-        return Math.max(this.stepAt(now), 0);
+        this.shown = Math.max(this.stepAt(now), away ? 0 : this.shown);
+        return this.shown;
     }
     // 앞선 판을 다시 만든다. passed는 굳은 판 뒤의 걸음마다 그 걸음을 간 판을 받는다.
     foresee(upToStep, passed) {

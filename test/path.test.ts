@@ -291,6 +291,7 @@ test("재는 신호는 프레임을 그리는 동안에만 0.4~0.6초마다 보�
   const path = new RoundPath(room.windows[0]!, () => now);
   const tickTo = (step: number) => {
     while ((path.firm?.steps ?? -1) < step) {
+      assert.ok(room.now < LONGEST_TICKS);
       now += 100;
       room.windows[0]!.receive(room.close());
     }
@@ -336,7 +337,40 @@ test("화면은 지금의 박자보다 앞섬만큼 앞선 걸음을 그리고, 
   tick(40, (i) => (9 - (i % 10)) * 100);
   assert.ok(path.look(16600, 0, false) < 27.5);
   shows(path.look(16600, 0, true), 27.6 + lead());
+  // 가렸다 열 때만 앞에 그린 걸음보다 뒤로도 간다.
+  shows(path.look(16500, 0, false), 27.6 + lead());
+  shows(path.look(16500, 0, true), 27 + lead());
 });
+
+for (const ms of [500, 700, 900]) {
+  test(`박자가 ${ms}ms 멈췄다 한꺼번에 닿아도 화면의 걸음은 뒤로 가지 않는다`, () => {
+    const { room, path, tick, at } = listening();
+    tick(OPENS_AT + 30);
+    let shown = 0;
+    // 다음 박자가 닿기 앞까지 그린다.
+    const drawTo = (end: number) => {
+      for (let now = room.now * 100 + 5; now < end; now += 1000 / 60) {
+        at(now);
+        const step = path.look(now, 1 / 60, false);
+        assert.ok(step >= shown, `${now}ms에 ${shown}에서 ${step}`);
+        shown = step;
+      }
+    };
+    for (let i = 0; i < 20; i++) {
+      drawTo((room.now + 1) * 100);
+      tick(1);
+    }
+    const count = ms / 100;
+    drawTo((room.now + count) * 100);
+    tick(count, (i) => (count - 1 - i) * 100);
+    for (let i = 0; i < 20; i++) {
+      drawTo((room.now + 1) * 100);
+      tick(1);
+    }
+    // 멈춰 서지 않고 지금의 걸음을 따라온다.
+    assert.ok(Math.abs(shown - ((room.now - OPENS_AT - 20) * 6) / 10 - (path["clock"].leadMs * 6) / 1000) < 0.6, `${shown}`);
+  });
+}
 
 test("왕복은 보낸 값이 돌아온 박자마다 한 번씩만 잰다", () => {
   const { path, tick, at } = listening();
