@@ -34,9 +34,9 @@ Five screens, as in the game design doc. Rows are the states the mock can open (
 |---|---|---|
 | Home (`home`) | idle, loading art, joining a room, came by invite link, reason + solo, no room feature, typing a code | landscape and portrait |
 | Private room lobby (`lobby`) | host, guest, link copied, reconnecting | landscape and portrait |
-| Play (`play`) | countdown, running, notices + gain, jumps spent, solo, exit pressed once, reconnecting | landscape and portrait |
-| Spectate (`watch`) | just eliminated, following, joined mid-round, waiting for the board, reconnecting | landscape and portrait |
-| Result (`result`) | eliminated with a winner, I won, no winner, did not play, no board data, solo | landscape and portrait |
+| Play (`play`) | countdown, running, notices + gain, jumps spent, solo, solo where rooms do not exist, exit pressed once, reconnecting | landscape and portrait |
+| Spectate (`watch`) | just eliminated, following, following the last human, joined mid-round, came back after a drop, waiting for the board, reconnecting | landscape and portrait |
+| Result (`result`) | eliminated with a winner, I won, no winner, did not play, no board data, solo, reconnecting | landscape and portrait |
 
 Devices: phones held sideways, tablets and PCs. 16:9 landscape is the base, and the Forkomos listing says Mobile friendly, Landscape. The board fills the window whatever its shape, so portrait works too: the game never locks orientation and never asks the player to rotate.
 
@@ -210,7 +210,7 @@ Map panel with the alive count, notices, tools and streak marks as in play. No s
 | Thing | Place | Size |
 |---|---|---|
 | My result | Bottom band, left | Two lines: rank, score, streak / what I hit. "탈락" in 30 u above them for the first `SPECTATE_AFTER_SECONDS`. Short tier: one line, the cause as icons |
-| Spectate guide | Bottom band, right, also when there is no "my result" (someone who joined mid-round or came back). Stack tier: bottom left, under my result when there is one. Not shown for the first `SPECTATE_AFTER_SECONDS` after I am eliminated | Two lines: why I am watching and "다음 판부터 뛴다", 12 u apart / who I follow and how to switch. Short tier: one line, with the follow icons first. In both, "다음 판부터 뛴다" drops to a line of its own when the band is narrower than the text ("판이 도는 중에 들어왔다" under about 400 u) |
+| Spectate guide | Bottom band, right, also when there is no "my result" (someone who joined mid-round or came back). Stack tier: bottom left, under my result when there is one. Not shown for the first `SPECTATE_AFTER_SECONDS` after I am eliminated | Two lines: why I am watching ("구경 중", "판이 도는 중에 들어왔다" or "끊겼다 돌아왔다") and "다음 판부터 뛴다", 12 u apart / who I follow and how to switch. While only one human is alive the second line is the portrait alone. Short tier: one line, with the follow icons first. In both, "다음 판부터 뛴다" drops to a line of its own when the band is narrower than the text ("판이 도는 중에 들어왔다" under about 400 u) |
 | Notices (short tier) | In the top band, right of the map panel, side by side | `MAP` wide each |
 | Waiting for the board | Centred panel instead of the board | Up to 340 u wide |
 
@@ -293,7 +293,7 @@ Values are from the art style's palette; names are ours.
 | Licence | SIL Open Font License 1.1, "Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)", no Reserved Font Name (checked in the distributed `ofl.md` / `dist/LICENSE.txt`) |
 | Source | Releases of `quiple/galmuri` on GitHub, or the npm package `galmuri` (`dist/Galmuri14.woff2`, about 552 KB) |
 | Coverage | All 11,172 Hangul syllables and all 95 printable ASCII characters (read from the font's cmap, package version 2.40.3) |
-| Shipping | The game bundles the WOFF2 and keeps the OFL notice file next to it in the game repo. The font stays under OFL 1.1; it does not become MIT with the rest of the repo. A subset is allowed (no reserved name) but not needed at this size |
+| Shipping | The game bundles the WOFF2. Galmuri's licence text, copyright line included, sits unchanged in the same subfolder as the font. The top of the game repo holds no OFL file: two licence files there make GitHub report the licence as unknown, and the Forkomos deploy is then refused (`license_required`). The game repo's README says in one line that the font Galmuri14 is under SIL OFL 1.1. The font stays under OFL 1.1; it does not become MIT with the rest of the repo. A subset is allowed (no reserved name) but not needed at this size |
 | Sizes | 15 u (everything) and 30 u (join button, "1등", room code, code field, "탈락", titles). Nothing else: other sizes blur a bitmap font |
 | Line | 18 u for 15 u text, 34 u for 30 u text |
 | Rendering | No smoothing; glyphs snap to device px |
@@ -321,7 +321,7 @@ The mock uses the device's fonts (it may not load outside files); the layout che
 | Streak mark | `NIGHT` plate, 16 u tall and `14 + 10 × digits` u wide. `streak-small` 3 u from the left and top; the number in 15 u `PAPER` text, each digit in a 10 u cell, the first cell 12 u from the left, the 14 u tall digits 1 u from the top and bottom. Humans only, 0 included. Always drawn above everything on the board | — | Board | Code + `streak-small` icon |
 | Tool: sound | 28 u button, 16 u icon | On, off (icon changes), pressed, focused | Board | Button frame + 2 icons |
 | Tool: exit | 28 u button; "나가기" + icon, icon only below 560 u | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: `WARN` outline, "한 번 더" in `WARN` and the armed icon, in every tier. Stack tier: the text without the icon | Board, `SCRIM` | Button frame + 2 icons |
-| Tool: solo | Same place and build as exit; "혼자 하는 중" + icon | Same as exit. Armed shows the same "한 번 더" and the `exit-armed` icon. Disabled where rooms do not exist | Board | Button frame + 1 icon |
+| Tool: solo | Same place and build as exit; "혼자 하는 중" + icon | Same as exit. Armed shows the same "한 번 더" and the `exit-armed` icon. Where rooms do not exist it is disabled on play and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
 | List row | See Result | Normal, mine | Panel | Code + portraits and icons |
 | Time bar | 6 u tall, `ACTION` on `PAPER_SHADE`, shrinks in whole u | — | Panel | Code |
 | Reconnecting | `SCRIM` + panel: "다시 붙는 중…" in 30 u, "붙을 때까지 조작이 먹지 않는다" | — | Everything | Panel art |
