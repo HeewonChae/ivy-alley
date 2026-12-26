@@ -7,8 +7,8 @@
 | 무엇 | 내용 |
 |---|---|
 | 요청한 프로젝트 | 글로벌 개발팀(global-dev) 자체(희원님의 요청) |
-| 마친 차례 | 1 콘셉트, 2 시제품, 3 기획서 |
-| 다음 차례 | 3-1 화면 디자인 |
+| 마친 차례 | 1 콘셉트, 2 시제품, 3 기획서, 3-1 화면 디자인(시안에서 방에서 나가는 버튼을 고르시는 것이 남았다) |
+| 다음 차례 | 4 만들기 |
 | 그 뒤 | 서버의 박자가 Forkomos의 테스트 서버에 오르면 지금 그림으로 방에서 여럿이 뛰는 판을 만든다. 리소스의 묶음 2는 그 뒤에 낸다 |
 | Forkomos | 올리지 않았다 |
 
@@ -20,6 +20,8 @@
 |---|---|
 | 콘셉트 | `docs/design/2026-12-26-multiplayer-survival-concepts/`의 `ivy`. 인원, 화면, 순위표는 그 뒤의 말씀으로 바뀌었다(기획서의 "처음 말씀과 달라진 곳", `HeewonChae/global-dev#39`) |
 | 기획서 | `docs/design/2026-12-26-ivy-alley-design.md` |
+| 화면 지침 | `docs/design/DESIGN.md`(영어). 화면마다 무엇이 어디에 어떤 모양으로 놓이는지 |
+| 화면 시안 | `docs/design/2026-12-26-ivy-alley-screens/`. `python3 -m http.server <포트> --bind <주소> --directory docs/design/2026-12-26-ivy-alley-screens`로 띄워 화면과 상태를 고른다. 방에서 나가는 버튼은 같은 폴더의 `choices.json`으로 고르신다 |
 | 리소스 발주서 | `docs/design/2026-12-26-ivy-alley-resource-order.md` |
 | 시제품 | `prototype/`. 실행, 검사, 브라우저 점검은 그 폴더의 `README.md` |
 | 게임 레포, Forkomos의 게임 제목, 올릴 폴더, 라이선스 | `ivy-alley`, "Ivy Alley", `/game`, MIT로 정하셨다(아래 "정하신 것"). 레포는 아직 만들지 않았다 |
