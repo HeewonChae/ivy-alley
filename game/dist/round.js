@@ -41,6 +41,8 @@ export class Runner {
     crashes = 0;
     // 살아 있는 동안 null
     rank = null;
+    // 부딪힌 담의 주인(판의 차례). 구경할 상대만 가르고 판정에 걸리지 않아 합에 넣지 않는다.
+    crashedInto = null;
     constructor(id, seat, skill, hunts, start, dir) {
         this.id = id;
         this.seat = seat;
@@ -116,6 +118,7 @@ export class Round {
             const owner = this.runners[this.cells[next] - 1];
             if (!owner)
                 continue;
+            r.crashedInto = owner.id;
             hit.push(owner);
             if (!this.entered.includes(next))
                 continue;
