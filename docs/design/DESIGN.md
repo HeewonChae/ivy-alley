@@ -98,7 +98,7 @@ Three kinds of pixel are used in these docs; they are never called just "px".
 
 | Name | Meaning |
 |---|---|
-| point | One pixel of the source art. **How many u one point takes is still open**: the art is being redrawn with more points to a cell than the 24 it had. How far art is enlarged, and whether only by whole numbers, is decided with it. Until then this file gives every art size in u, and this row is the only place that speaks of the open point size |
+| point | One pixel of the source art. **How many points a cell takes is still open**: the art will be redrawn with more than the 24 it had, and the number is picked in `HeewonChae/ivy-alley#27`. Two things there are settled already. The size of a cell on screen and `u` stay as they are, whatever the number. Where a cell is 24 u, the points of the UI art are never coarser than the board's. How the art is fitted to the screen is in that issue too. Until the number is picked this file gives every art size in u, and this row is the only place that speaks of the open point size |
 | device px | One physical pixel: CSS px × `devicePixelRatio` (DPR) |
 | CSS px | The browser's layout unit |
 | u | The unit of layout: `UI_SCALE` device px. Every length below is in u. In the usual window a cell of the board is 24 u |
