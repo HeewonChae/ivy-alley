@@ -1,7 +1,7 @@
 {
   "title": "담쟁이 골목 — 방에서 나가는 버튼",
   "preview": "index.html?view=leave",
-  "width": 880, "height": 580, "phoneHeight": 980,
+  "width": 880, "height": 580, "phoneHeight": 1020,
   "items": [
     { "id": "leave", "label": "방에서 나가는 버튼을 둘까요?", "recommended": "corner",
       "why": "누르면 방에서 나가 처음 화면으로 갑니다. 점수와 연승은 없어지고, 달리는 중이면 탈락합니다. 시안에서 흰 점선으로 두른 것이 그 버튼입니다.",
