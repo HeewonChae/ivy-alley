@@ -1,17 +1,16 @@
 // 골목과 지도를 그린다. 바닥과 그림자를 깐 뒤 맵의 위 줄부터 아래 줄로 그려, 아래 줄에 선 것이 위 줄을 가린다.
 import { ahead, type Round, type Runner } from "./round.ts";
-import { lookOf, SHADOW, type Sprite, type Sprites, SUN } from "./sprites.ts";
+import { CELL, layer, lookOf, SHADOW, type Sprite, type Sprites, SUN } from "./sprites.ts";
 import { fallen, Trails, type Place, type Spot, type Step } from "./trails.ts";
 import {
-  COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, MAP_SHOWS_WALLS, VIEW_CELLS, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS,
+  COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, VIEW_CELLS, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS,
 } from "./tuning.ts";
 
-// 한 칸의 점. 화면에서는 이 점의 정수 배로만 커진다.
-const CELL = 24;
-// 골목 밖에 그려 두는 숲의 두께(칸)
+// 골목 밖에 그리는 숲의 두께(칸). 돌길 한 장의 크기와 같아, 맵과 숲을 한 격자로 깐다.
 const OUTSIDE_CELLS = 8;
-const SIZE = (GRID_CELLS + OUTSIDE_CELLS * 2) * CELL;
+const TILE = OUTSIDE_CELLS * CELL;
 const ALLEY = GRID_CELLS * CELL;
+const ALLEY_TILES = ALLEY / TILE;
 // 맵의 벽까지 한 겹 두른 한 줄
 const ROW = GRID_CELLS + 2;
 // 위쪽 끝에서는 집이 다 보이고 아래쪽 끝에서는 울타리의 윗부분이 보인다(칸).
@@ -22,7 +21,7 @@ const HOUSE_SHADOW = 17;
 
 // 땅에서는 이만큼 내려 그려, 바로 아래 칸의 담이 다리를 가려 그 뒤로 달리는 것으로 보이게 한다.
 const DROP = 5;
-// 담 하나의 그림(32점)보다 발이 높이 떠야 담 위를 걷는 것으로 보이지 않는다.
+// 담 하나의 그림(높이 32)보다 발이 높이 떠야 담 위를 걷는 것으로 보이지 않는다.
 const LIFT = 30;
 const WALL_EAVES = 9;
 // 담이 위 칸을 덮는 높이와, 발이 칸의 아래 끝에서 떨어진 만큼
@@ -57,35 +56,37 @@ export interface View {
   at: number;
 }
 
-// 칸의 가운데에서 그림의 기준점까지, 그리고 고리와 떠 있는 쪽의 그림자가 놓이는 발밑까지의 점
+// 칸의 가운데에서 그림의 기준점까지, 그리고 고리와 떠 있는 쪽의 그림자가 놓이는 발밑까지
 const bodyBelow = (up: number) => CELL / 2 + DROP * (1 - up) - LIFT * up;
 const footBelow = (up: number) => CELL / 2 - FOOT + DROP * (1 - up) - WALL_OVERLAP * up;
 const indexOf = (cell: Spot) => (cell.y + 1) * ROW + cell.x + 1;
-const layer = (width = 0, height = width) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
 
 export class Board {
   private readonly screen: CanvasRenderingContext2D;
   private readonly map: CanvasRenderingContext2D;
   private readonly jump: HTMLElement;
   private readonly sprites: Sprites;
-  // 담 하나가 가림막에 지는 그림자
-  private readonly blockShade = layer(CELL + Math.round(WALL_EAVES * SUN.x), CELL + Math.round(WALL_EAVES * SUN.y));
-  private readonly airShade = layer(AIR_SHADE.width, AIR_SHADE.height);
-  // 바닥, 집, 골목 밖의 숲
-  private readonly ground = layer(SIZE);
-  // 골목에 지는 그림자를 한 색으로 모은 가림막. 겹쳐도 짙어지지 않게 바닥에 한 번만 곱한다.
-  private readonly shade = layer(ALLEY);
-  // 가림막에 달리는 쪽의 그림자까지 더한 이번 프레임의 것
+  private readonly outside: Sprite;
+  // 칸을 꽉 채우고 선 것의 그림자
+  private readonly blockShade: Sprite;
+  private readonly airShade: Sprite;
+  // 칸에 선 것의 그림자를 한 색으로 모은 가림막. 화면보다 한 칸 넓어, 칸이 바뀌거나 화면이 한 칸을 넘어갈 때만 다시 그린다.
+  private readonly shade = layer();
+  // 가림막의 왼쪽 위에 있는 칸. 다시 그려야 하면 null
+  private shadeFrom: Spot | null = null;
+  // 가림막에 달리는 쪽의 그림자까지 더한 이번 프레임의 것. 겹쳐도 짙어지지 않게 바닥에 한 번만 곱한다.
   private readonly shadeNow = layer();
   // 칸마다 서 있는 담, 나무, 바위, 맵의 벽
   private cells: (Sprite | undefined)[] = [];
+  // 나무와 바위의 그림자. 여기에 없는 것은 blockShade가 진다.
+  private readonly thingShades = new Map<Sprite, Sprite>();
   private crosses: Spot[] = [];
   // 판이 열리면 있다.
   trails!: Trails;
-  // 앞선 판이 세워 바뀔 수 있는 담. 그림자도 가림막에 새기지 않고 프레임마다 얹는다.
+  // 앞선 판이 세워 바뀔 수 있는 담
   private unsettled: Spot[] = [];
-  // 그림의 점 하나가 차지하는 화면의 점
-  private zoom = 1;
+  // 배치하는 단위 하나가 차지하는 화면의 픽셀
+  private zoom = 0;
   // 좌우로 골목 밖을 이만큼(칸) 더 보인다. 구석에 겹친 지도, 글자, 버튼이 가장자리를 달리는 나를 가리지 않게 한다.
   private beside = 0;
   private eye: Spot = { x: 0, y: 0 };
@@ -102,15 +103,21 @@ export class Board {
     this.map = map.getContext("2d")!;
     this.jump = jump;
     this.sprites = sprites;
-    this.blockShade.fillStyle = SHADOW;
-    for (let z = 0; z <= WALL_EAVES; z++) this.blockShade.fillRect(Math.round(z * SUN.x), Math.round(z * SUN.y), CELL, CELL);
-    this.airShade.fillStyle = OUTLINE;
-    for (let y = 0; y < AIR_SHADE.height; y++) {
-      const half = Math.round((AIR_SHADE.width / 2) * Math.sqrt(1 - ((y + 0.5) / (AIR_SHADE.height / 2) - 1) ** 2));
-      this.airShade.fillRect(AIR_SHADE.width / 2 - half, y, half * 2, 1);
-    }
-    this.ground.translate(OUTSIDE_CELLS * CELL, OUTSIDE_CELLS * CELL);
-    this.pave();
+    this.outside = sprites.tiled("outside", OUTSIDE_CELLS);
+    const eaves = { x: Math.ceil(WALL_EAVES * SUN.x), y: Math.ceil(WALL_EAVES * SUN.y) };
+    this.blockShade = sprites.make(CELL + eaves.x, CELL + eaves.y, CELL / 2, CELL, (g, dots) => {
+      g.fillStyle = SHADOW;
+      for (let z = 0; z <= WALL_EAVES * dots; z++) g.fillRect(Math.round(z * SUN.x), Math.round(z * SUN.y), CELL * dots, CELL * dots);
+    });
+    this.airShade = sprites.make(AIR_SHADE.width, AIR_SHADE.height, AIR_SHADE.width / 2, AIR_SHADE.height / 2, (g, dots) => {
+      const across = (AIR_SHADE.width / 2) * dots;
+      const down = (AIR_SHADE.height / 2) * dots;
+      g.fillStyle = OUTLINE;
+      for (let y = 0; y < down * 2; y++) {
+        const half = Math.round(across * Math.sqrt(1 - ((y + 0.5) / down - 1) ** 2));
+        g.fillRect(across - half, y, half * 2, 1);
+      }
+    });
     this.fit();
   }
 
@@ -119,10 +126,18 @@ export class Board {
     const { canvas } = this.screen;
     const width = Math.round(canvas.clientWidth * devicePixelRatio);
     const height = Math.round(canvas.clientHeight * devicePixelRatio);
-    if (canvas.width === width && canvas.height === height) return;
+    if (this.zoom > 0 && canvas.width === width && canvas.height === height) return;
     canvas.width = width;
     canvas.height = height;
     this.zoom = Math.max(1, Math.round(Math.min(width, height) / (VIEW_CELLS * CELL)));
+    this.sprites.fit(this.zoom);
+    this.shadeNow.canvas.width = width;
+    this.shadeNow.canvas.height = height;
+    this.shadeNow.imageSmoothingEnabled = false;
+    this.shade.canvas.width = width + CELL * this.zoom;
+    this.shade.canvas.height = height + CELL * this.zoom;
+    this.shade.imageSmoothingEnabled = false;
+    this.shadeFrom = null;
     this.widen();
   }
 
@@ -133,17 +148,24 @@ export class Board {
     this.beside = Math.min((widest * devicePixelRatio) / this.zoom / CELL + 1, OUTSIDE_CELLS);
   }
 
-  private pave() {
-    const g = this.ground;
-    const outside = this.sprites.named("outside");
-    for (let y = -OUTSIDE_CELLS; y < GRID_CELLS + OUTSIDE_CELLS; y++) {
-      for (let x = -OUTSIDE_CELLS; x < GRID_CELLS + OUTSIDE_CELLS; x++) this.sprites.draw(g, outside, x * CELL, y * CELL);
-    }
+  // 바닥, 골목 밖의 숲, 집을 보이는 만큼만 깐다.
+  private pave(corner: Spot) {
+    const s = this.screen;
+    const { width, height } = s.canvas;
+    const tile = TILE * this.zoom;
     const stones = this.sprites.named("ground");
-    for (let y = 0; y < ALLEY; y += stones.h) for (let x = 0; x < ALLEY; x += stones.w) this.sprites.draw(g, stones, x, y);
+    const right = Math.min(Math.floor((width - corner.x) / tile), ALLEY_TILES);
+    const bottom = Math.min(Math.floor((height - corner.y) / tile), ALLEY_TILES);
+    for (let y = Math.max(Math.floor(-corner.y / tile), -1); y <= bottom; y++) {
+      for (let x = Math.max(Math.floor(-corner.x / tile), -1); x <= right; x++) {
+        const inside = x >= 0 && y >= 0 && x < ALLEY_TILES && y < ALLEY_TILES;
+        this.sprites.draw(s, inside ? stones : this.outside, x * TILE, y * TILE);
+      }
+    }
+    if (corner.y <= 0) return;
     for (let x = 0, i = 0; x < ALLEY; i++) {
       const house = this.sprites.named(HOUSES[i % HOUSES.length]!);
-      this.sprites.draw(g, house, x, 0);
+      this.sprites.draw(s, house, x, 0);
       x += house.w;
     }
   }
@@ -152,10 +174,8 @@ export class Board {
     this.cells = [];
     this.crosses = [];
     this.unsettled = [];
+    this.shadeFrom = null;
     this.trails = new Trails(round, me.id);
-    this.shade.clearRect(0, 0, ALLEY, ALLEY);
-    this.shade.fillStyle = SHADOW;
-    this.shade.fillRect(0, 0, ALLEY, HOUSE_SHADOW);
     for (let i = 0; i < GRID_CELLS; i++) {
       this.block({ x: -1, y: i }, "edge-left");
       this.block({ x: GRID_CELLS, y: i }, "edge-right");
@@ -168,8 +188,8 @@ export class Board {
     for (const thing of round.things) {
       // 마을 물건의 그림이 아직 없어 바위로 그린다.
       const name = thing.kind === "tree" ? "tree-1" : "rock-1";
-      this.cells[indexOf(thing)] = this.sprites.named(name);
-      this.sprites.drawShadow(this.shade, name, (thing.x + 0.5) * CELL, (thing.y + 1) * CELL);
+      this.block(thing, name);
+      this.thingShades.set(this.sprites.named(name), this.sprites.shadow(name));
     }
     // 감췄던 버튼이 다시 보이는 때다. 창의 크기가 그대로면 fit이 다시 재지 않는다.
     this.widen();
@@ -186,10 +206,10 @@ export class Board {
     const { steps, paths } = this.trails;
     for (const r of round.runners) {
       const path = paths[r.id]!;
-      if (!fallen(r)) this.settleWall(path, path.length - 3 - WALL_RISES_AFTER_CELLS, path.length, lookOf(r.id).wall);
+      if (!fallen(r)) this.wall(path, path.length - 3 - WALL_RISES_AFTER_CELLS, path.length, lookOf(r.id).wall);
       else if (path.length === steps) {
         // 이번 걸음에 탈락했다.
-        for (let i = 0; i < path.length; i++) this.settleWall(path, i, path.length, "faded");
+        for (let i = 0; i < path.length; i++) this.wall(path, i, path.length, "faded");
         this.crosses.push(path[path.length - 1]!);
       }
     }
@@ -214,10 +234,7 @@ export class Board {
   private lowerUnsettled() {
     for (const cell of this.unsettled) this.cells[indexOf(cell)] = undefined;
     this.unsettled = [];
-  }
-
-  private settleWall(path: Step[], i: number, standing: number, color: string) {
-    if (this.wall(path, i, standing, color)) this.castBlock(this.shade, path[i]!);
+    this.shadeFrom = null;
   }
 
   // 길의 i번째 칸에 담을 세운다. 조각은 앞에서부터 standing칸까지 선 담 가운데 이어지는 쪽으로 고른다.
@@ -234,14 +251,8 @@ export class Board {
     return true;
   }
 
-  // 칸을 꽉 채우고 선 것
   private block(cell: Spot, name: string) {
     this.cells[indexOf(cell)] = this.sprites.named(name);
-    this.castBlock(this.shade, cell);
-  }
-
-  private castBlock(g: CanvasRenderingContext2D, { x, y }: Spot) {
-    g.drawImage(this.blockShade.canvas, x * CELL, y * CELL);
   }
 
   draw({ ahead, firm, me, target, at }: View, seconds: number) {
@@ -261,7 +272,7 @@ export class Board {
     s.imageSmoothingEnabled = false;
     s.clearRect(0, 0, width, height);
     s.setTransform(this.zoom, 0, 0, this.zoom, corner.x, corner.y);
-    s.drawImage(this.ground.canvas, -OUTSIDE_CELLS * CELL, -OUTSIDE_CELLS * CELL);
+    this.pave(corner);
     this.castShade(running, at, corner);
     // 같은 줄에서도 아래에 있는 쪽이 앞이다.
     const standing = running.map((r) => ({ r, ...this.rowsOf(r, at), y: this.trails.place(r.id, at).y })).sort((a, b) => a.y - b.y);
@@ -312,26 +323,49 @@ export class Board {
     this.leadSpeed = { x: 0, y: 0 };
   }
 
+  // from칸부터 화면을 덮을 만큼
+  private castStanding(from: Spot) {
+    const g = this.shade;
+    const { width, height } = g.canvas;
+    const cell = CELL * this.zoom;
+    this.shadeFrom = from;
+    g.clearRect(0, 0, width, height);
+    g.save();
+    g.setTransform(this.zoom, 0, 0, this.zoom, -from.x * cell, -from.y * cell);
+    g.beginPath();
+    g.rect(0, 0, ALLEY, ALLEY);
+    g.clip();
+    g.fillStyle = SHADOW;
+    g.fillRect(0, 0, ALLEY, HOUSE_SHADOW);
+    const right = Math.min(from.x + Math.floor(width / cell), GRID_CELLS);
+    const bottom = Math.min(from.y + Math.floor(height / cell), GRID_CELLS);
+    // 그림자는 오른쪽으로 두 칸, 아래로 한 칸까지 뻗는다.
+    for (let y = Math.max(from.y - 1, -1); y <= bottom; y++) {
+      for (let x = Math.max(from.x - 2, -1); x <= right; x++) {
+        const sprite = this.cells[indexOf({ x, y })];
+        if (sprite) this.sprites.draw(g, this.thingShades.get(sprite) ?? this.blockShade, (x + 0.5) * CELL, (y + 1) * CELL);
+      }
+    }
+    g.restore();
+  }
+
   private castShade(running: Runner[], at: number, corner: Spot) {
     const s = this.screen;
     const g = this.shadeNow;
     const { width, height } = s.canvas;
-    if (g.canvas.width !== width || g.canvas.height !== height) {
-      g.canvas.width = width;
-      g.canvas.height = height;
-      g.imageSmoothingEnabled = false;
-    }
+    const cell = CELL * this.zoom;
+    const left = Math.floor(-corner.x / cell);
+    const top = Math.floor(-corner.y / cell);
+    if (this.shadeFrom?.x !== left || this.shadeFrom.y !== top) this.castStanding({ x: left, y: top });
     g.clearRect(0, 0, width, height);
-    g.setTransform(this.zoom, 0, 0, this.zoom, corner.x, corner.y);
-    g.drawImage(this.shade.canvas, 0, 0);
-    for (const cell of this.unsettled) this.castBlock(g, cell);
+    g.drawImage(this.shade.canvas, corner.x + left * cell, corner.y + top * cell);
     for (const r of running) {
       const spot = this.middle(r.id, at);
       const { x, y } = this.toScreen(spot);
       const { name, flipped } = this.pose(r, at);
       g.setTransform(this.zoom, 0, 0, this.zoom, x, y);
       g.globalAlpha = 1 - spot.up;
-      this.sprites.drawShadow(g, name, 0, CELL / 2 + DROP, flipped);
+      this.sprites.draw(g, this.sprites.shadow(name, flipped), 0, CELL / 2 + DROP);
       if (spot.up === 0) continue;
       // 떠 있는 쪽의 그림자는 담 위까지 따로 그린다. 바닥이 두 번 짙어지지 않게 그 자리를 비운다.
       g.globalAlpha = spot.up;
@@ -409,7 +443,7 @@ export class Board {
     return { x: at(spot.x, this.eye.x, width), y: at(spot.y, this.eye.y, height) };
   }
 
-  // spot을 (0, 0)으로 두고 그림의 점 단위로 그리게 한다.
+  // spot을 (0, 0)으로 두고 배치하는 단위로 그리게 한다.
   private around(spot: Spot, paint: (s: CanvasRenderingContext2D) => void) {
     const { x, y } = this.toScreen(spot);
     this.screen.save();
@@ -443,9 +477,8 @@ export class Board {
     const { name, flipped } = this.pose(r, at);
     const spot = this.middle(r.id, at);
     this.around(spot, (s) => {
-      s.translate(0, bodyBelow(spot.up));
       if (flipped) s.scale(-1, 1);
-      this.sprites.draw(s, this.sprites.named(name), 0, 0);
+      this.sprites.draw(s, this.sprites.named(name), 0, bodyBelow(spot.up));
     });
   }
 
@@ -486,7 +519,7 @@ export class Board {
 
   // 원점은 칸의 가운데다.
   private drawAirShade(g: CanvasRenderingContext2D, up: number) {
-    g.drawImage(this.airShade.canvas, -AIR_SHADE.width / 2, footBelow(up) - AIR_SHADE.height / 2);
+    this.sprites.draw(g, this.airShade, 0, footBelow(up));
   }
 
   // 담의 지붕에 맞춰 올려 그린다. 그래야 아래 칸의 담이 가리지 않는다.
@@ -517,12 +550,6 @@ export class Board {
     const { width } = m.canvas;
     m.fillStyle = MAP_GROUND;
     m.fillRect(0, 0, width, width);
-    if (MAP_SHOWS_WALLS) {
-      m.scale(width / ALLEY, width / ALLEY);
-      m.drawImage(this.ground.canvas, -OUTSIDE_CELLS * CELL, -OUTSIDE_CELLS * CELL);
-      this.cells.forEach((sprite, i) => this.sprites.draw(m, sprite!, ((i % ROW) - 0.5) * CELL, Math.floor(i / ROW) * CELL));
-      m.resetTransform();
-    }
     // 따라가는 쪽이 맨 위에 보이게 마지막에 그린다.
     for (const r of [...running].sort((a, b) => Number(a === watched) - Number(b === watched))) {
       const size = r === watched ? 38 : 22;

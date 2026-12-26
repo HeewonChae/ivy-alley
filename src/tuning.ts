@@ -53,7 +53,6 @@ export const SPECTATE_AFTER_SECONDS = 2;
 // 옮길 때 판을 이만큼에 걸쳐 가리고, 같은 만큼에 걸쳐 연다. 한 단계마다 COVER_STEP_SECONDS다.
 export const COVER_STEPS = 3;
 export const COVER_STEP_SECONDS = 0.05;
-export const MAP_SHOWS_WALLS = false;
 // 담이 보이는 때. 0이면 칸을 떠나기 시작할 때, 1이면 한 칸을 다 간 뒤. 부딪히는 때는 어느 쪽이든 같다.
 export const WALL_RISES_AFTER_CELLS: 0 | 1 = 0;
 
