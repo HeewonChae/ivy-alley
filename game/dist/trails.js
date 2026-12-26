@@ -17,7 +17,7 @@ export class Trails {
         this.me = me;
         this.paths = round.runners.map(({ x, y }) => [{ x, y, air: false }]);
         this.drawn = this.paths.map((_, id) => this.leg(id, 0));
-        this.shifts = this.paths.map(() => ({ x: 0, y: 0, since: 0 }));
+        this.shifts = this.paths.map(() => ({ x: 0, y: 0, up: 0, since: 0 }));
     }
     // 굳은 판이 한 걸음 갔다.
     settle(round) {
@@ -40,16 +40,17 @@ export class Trails {
         const step = Math.floor(at);
         const until = Math.min(at, this.drawnStep + 1);
         this.shifts.forEach((shift, id) => {
-            const { from, to } = this.drawn[id];
-            const now = this.spot(id, until);
-            const x = between(from.x, to.x, until - this.drawnStep) - now.x;
-            const y = between(from.y, to.y, until - this.drawnStep) - now.y;
+            const before = this.along(this.drawn[id], until - this.drawnStep);
+            const now = this.along(this.leg(id, Math.floor(until)), until - Math.floor(until));
+            const x = before.x - now.x;
+            const y = before.y - now.y;
+            const up = before.up - now.up;
             this.drawn[id] = this.leg(id, step);
             if (jumped)
-                shift.x = shift.y = 0;
-            else if (x !== 0 || y !== 0) {
+                shift.x = shift.y = shift.up = 0;
+            else if (x !== 0 || y !== 0 || up !== 0) {
                 const left = this.shiftLeft(id, at);
-                Object.assign(shift, { x: shift.x * left + x, y: shift.y * left + y, since: at });
+                Object.assign(shift, { x: shift.x * left + x, y: shift.y * left + y, up: shift.up * left + up, since: at });
                 if (id !== this.me)
                     this.corrections++;
             }
@@ -61,16 +62,20 @@ export class Trails {
         const last = path.length - 1;
         return { from: path[Math.max(Math.min(step - 1, last), 0)], to: path[Math.min(step, last)] };
     }
-    // 그릴 자리(칸)
     place(id, at) {
-        const { x, y } = this.spot(id, at);
-        const left = this.shiftLeft(id, at);
-        return { x: x + this.shifts[id].x * left, y: y + this.shifts[id].y * left };
-    }
-    spot(id, at) {
         const step = Math.floor(at);
-        const { from, to } = this.leg(id, step);
-        return { x: between(from.x, to.x, at - step), y: between(from.y, to.y, at - step) };
+        const place = this.along(this.leg(id, step), at - step);
+        const shift = this.shifts[id];
+        const left = this.shiftLeft(id, at);
+        place.x += shift.x * left;
+        place.y += shift.y * left;
+        place.up = Math.min(Math.max(place.up + shift.up * left, 0), 1);
+        return place;
+    }
+    // 뜨는 걸음의 앞쪽에서 빠르게 오르고 내려앉는 걸음의 뒤쪽에서 빠르게 내린다.
+    along({ from, to }, progress) {
+        const air = (from.air ? 1 - progress : 0) + (to.air ? progress : 0);
+        return { x: between(from.x, to.x, progress), y: between(from.y, to.y, progress), up: air * (2 - air) };
     }
     shiftLeft(id, at) {
         return Math.min(Math.max(1 - (at - this.shifts[id].since), 0), 1);

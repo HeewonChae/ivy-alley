@@ -4,6 +4,8 @@ import type { Round, Runner } from "./round.ts";
 export interface Spot { x: number; y: number }
 // 지나온 칸. air면 떠서 지난 칸이라 담이 서지 않는다.
 export interface Step extends Spot { air: boolean }
+// 그릴 자리. up은 떠오른 만큼이고, 땅이 0, 다 떠오른 때가 1이다.
+export interface Place extends Spot { up: number }
 // 걸음 하나를 가는 동안. 멈춰 있으면 from과 to가 같다.
 interface Leg { from: Step; to: Step }
 
@@ -22,13 +24,13 @@ export class Trails {
   private drawnStep = 0;
   private drawn: Leg[];
   // 고쳐지기 전의 자리가 새 자리에서 떨어진 만큼(칸)과 고친 때(걸음)
-  private readonly shifts: (Spot & { since: number })[];
+  private readonly shifts: (Place & { since: number })[];
 
   constructor(round: Round, me: number) {
     this.me = me;
     this.paths = round.runners.map(({ x, y }) => [{ x, y, air: false }]);
     this.drawn = this.paths.map((_, id) => this.leg(id, 0));
-    this.shifts = this.paths.map(() => ({ x: 0, y: 0, since: 0 }));
+    this.shifts = this.paths.map(() => ({ x: 0, y: 0, up: 0, since: 0 }));
   }
 
   // 굳은 판이 한 걸음 갔다.
@@ -52,15 +54,16 @@ export class Trails {
     const step = Math.floor(at);
     const until = Math.min(at, this.drawnStep + 1);
     this.shifts.forEach((shift, id) => {
-      const { from, to } = this.drawn[id]!;
-      const now = this.spot(id, until);
-      const x = between(from.x, to.x, until - this.drawnStep) - now.x;
-      const y = between(from.y, to.y, until - this.drawnStep) - now.y;
+      const before = this.along(this.drawn[id]!, until - this.drawnStep);
+      const now = this.along(this.leg(id, Math.floor(until)), until - Math.floor(until));
+      const x = before.x - now.x;
+      const y = before.y - now.y;
+      const up = before.up - now.up;
       this.drawn[id] = this.leg(id, step);
-      if (jumped) shift.x = shift.y = 0;
-      else if (x !== 0 || y !== 0) {
+      if (jumped) shift.x = shift.y = shift.up = 0;
+      else if (x !== 0 || y !== 0 || up !== 0) {
         const left = this.shiftLeft(id, at);
-        Object.assign(shift, { x: shift.x * left + x, y: shift.y * left + y, since: at });
+        Object.assign(shift, { x: shift.x * left + x, y: shift.y * left + y, up: shift.up * left + up, since: at });
         if (id !== this.me) this.corrections++;
       }
     });
@@ -73,17 +76,21 @@ export class Trails {
     return { from: path[Math.max(Math.min(step - 1, last), 0)]!, to: path[Math.min(step, last)]! };
   }
 
-  // 그릴 자리(칸)
-  place(id: number, at: number): Spot {
-    const { x, y } = this.spot(id, at);
+  place(id: number, at: number): Place {
+    const step = Math.floor(at);
+    const place = this.along(this.leg(id, step), at - step);
+    const shift = this.shifts[id]!;
     const left = this.shiftLeft(id, at);
-    return { x: x + this.shifts[id]!.x * left, y: y + this.shifts[id]!.y * left };
+    place.x += shift.x * left;
+    place.y += shift.y * left;
+    place.up = Math.min(Math.max(place.up + shift.up * left, 0), 1);
+    return place;
   }
 
-  private spot(id: number, at: number): Spot {
-    const step = Math.floor(at);
-    const { from, to } = this.leg(id, step);
-    return { x: between(from.x, to.x, at - step), y: between(from.y, to.y, at - step) };
+  // 뜨는 걸음의 앞쪽에서 빠르게 오르고 내려앉는 걸음의 뒤쪽에서 빠르게 내린다.
+  private along({ from, to }: Leg, progress: number): Place {
+    const air = (from.air ? 1 - progress : 0) + (to.air ? progress : 0);
+    return { x: between(from.x, to.x, progress), y: between(from.y, to.y, progress), up: air * (2 - air) };
   }
 
   private shiftLeft(id: number, at: number) {

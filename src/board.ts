@@ -1,7 +1,7 @@
 // 골목과 지도를 그린다. 바닥과 그림자를 깐 뒤 맵의 위 줄부터 아래 줄로 그려, 아래 줄에 선 것이 위 줄을 가린다.
 import { ahead, type Round, type Runner } from "./round.ts";
 import { lookOf, SHADOW, type Sprite, type Sprites, SUN } from "./sprites.ts";
-import { fallen, Trails, type Spot, type Step } from "./trails.ts";
+import { fallen, Trails, type Place, type Spot, type Step } from "./trails.ts";
 import { GRID_CELLS, MAP_SHOWS_WALLS, VIEW_CELLS, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS } from "./tuning.ts";
 
 // 한 칸의 점. 화면에서는 이 점의 정수 배로만 커진다.
@@ -18,11 +18,18 @@ const SEEN_BELOW_CELLS = 0.5;
 const HOUSES = ["house-ivy", "house-florist", "house-florist", "house-ivy"];
 const HOUSE_SHADOW = 17;
 
-const LIFT = 18;
+// 땅에서는 이만큼 내려 그려, 바로 아래 칸의 담이 다리를 가려 그 뒤로 달리는 것으로 보이게 한다.
+const DROP = 5;
+// 담 하나의 그림(32점)보다 발이 높이 떠야 담 위를 걷는 것으로 보이지 않는다.
+const LIFT = 30;
 const WALL_EAVES = 9;
 // 담이 위 칸을 덮는 높이와, 발이 칸의 아래 끝에서 떨어진 만큼
 const WALL_OVERLAP = 8;
 const FOOT = 3;
+// 나무와 바위가 위 칸을 덮는 높이
+const THING_OVERLAP = 12;
+// 떠 있는 쪽의 바로 밑에 지는 그림자
+const AIR_SHADE = { width: 22, height: 8, dark: 0.5 };
 // 코드로 그리는 표시(점, 화살표, X)의 굵은 픽셀 하나
 const MARK = 3;
 
@@ -40,6 +47,9 @@ export interface View {
   at: number;
 }
 
+// 칸의 가운데에서 그림의 기준점까지, 그리고 고리와 떠 있는 쪽의 그림자가 놓이는 발밑까지의 점
+const bodyBelow = (up: number) => CELL / 2 + DROP * (1 - up) - LIFT * up;
+const footBelow = (up: number) => CELL / 2 - FOOT + DROP * (1 - up) - WALL_OVERLAP * up;
 const indexOf = (cell: Spot) => (cell.y + 1) * ROW + cell.x + 1;
 const layer = (width = 0, height = width) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
 
@@ -49,6 +59,7 @@ export class Board {
   private readonly sprites: Sprites;
   // 담 하나가 가림막에 지는 그림자
   private readonly blockShade = layer(CELL + Math.round(WALL_EAVES * SUN.x), CELL + Math.round(WALL_EAVES * SUN.y));
+  private readonly airShade = layer(AIR_SHADE.width, AIR_SHADE.height);
   // 바닥, 집, 골목 밖의 숲
   private readonly ground = layer(SIZE);
   // 골목에 지는 그림자를 한 색으로 모은 가림막. 겹쳐도 짙어지지 않게 바닥에 한 번만 곱한다.
@@ -77,6 +88,11 @@ export class Board {
     this.sprites = sprites;
     this.blockShade.fillStyle = SHADOW;
     for (let z = 0; z <= WALL_EAVES; z++) this.blockShade.fillRect(Math.round(z * SUN.x), Math.round(z * SUN.y), CELL, CELL);
+    this.airShade.fillStyle = OUTLINE;
+    for (let y = 0; y < AIR_SHADE.height; y++) {
+      const half = Math.round((AIR_SHADE.width / 2) * Math.sqrt(1 - ((y + 0.5) / (AIR_SHADE.height / 2) - 1) ** 2));
+      this.airShade.fillRect(AIR_SHADE.width / 2 - half, y, half * 2, 1);
+    }
     this.ground.translate(OUTSIDE_CELLS * CELL, OUTSIDE_CELLS * CELL);
     this.pave();
     this.fit();
@@ -208,6 +224,8 @@ export class Board {
     this.moveLead(this.wantedLead(me), seconds);
     const spot = this.middle(id, at);
     this.follow(spot);
+    // 탈락한 자리의 고리는 X처럼 담의 지붕에 맞춘다.
+    if (fallen(firm.runners[id]!)) spot.up = 1;
     const s = this.screen;
     const { width, height } = s.canvas;
     const corner = this.toScreen({ x: 0, y: 0 });
@@ -217,6 +235,8 @@ export class Board {
     s.setTransform(this.zoom, 0, 0, this.zoom, corner.x, corner.y);
     s.drawImage(this.ground.canvas, -OUTSIDE_CELLS * CELL, -OUTSIDE_CELLS * CELL);
     this.castShade(running, at, corner);
+    // 같은 줄에서도 아래에 있는 쪽이 앞이다.
+    const standing = running.map((r) => ({ r, row: this.rowOf(r, at), y: this.trails.place(r.id, at).y })).sort((a, b) => a.y - b.y);
     const myRow = this.rowOf(me, at);
     const cell = CELL * this.zoom;
     const left = Math.max(Math.floor(-corner.x / cell), -1);
@@ -229,9 +249,13 @@ export class Board {
         if (sprite) this.sprites.draw(s, sprite, (x + 0.5) * CELL, (y + 1) * CELL);
       }
       for (const cross of this.crosses) if (cross.y === y) this.cross(cross);
-      if (y === myRow) this.ring(spot, -CELL);
-      if (y === myRow + 1) this.ring(spot, CELL / 2 - WALL_OVERLAP);
-      for (const r of running) if (this.rowOf(r, at) === y) this.runner(r, at);
+      for (const { r, row } of standing) if (row === y) this.shadeUnder(r, at);
+      if (y === myRow) this.ring(spot);
+      else if (y === myRow + 1 || y === myRow + 2) this.ringOver(spot, y);
+      for (const { r, row } of standing) {
+        if (row === y) this.runnerIn(r, at, y);
+        else if (row === y - 1) this.leaveWall(r, at, y);
+      }
     }
     s.resetTransform();
     if (at < 1) this.arrow(me);
@@ -252,11 +276,20 @@ export class Board {
     g.drawImage(this.shade.canvas, 0, 0);
     for (const cell of this.unsettled) this.castBlock(g, cell);
     for (const r of running) {
-      const { x, y } = this.toScreen(this.middle(r.id, at));
+      const spot = this.middle(r.id, at);
+      const { x, y } = this.toScreen(spot);
       const { name, flipped } = this.pose(r, at);
       g.setTransform(this.zoom, 0, 0, this.zoom, x, y);
-      this.sprites.drawShadow(g, name, 0, CELL / 2, flipped);
+      g.globalAlpha = 1 - spot.up;
+      this.sprites.drawShadow(g, name, 0, CELL / 2 + DROP, flipped);
+      if (spot.up === 0) continue;
+      // 떠 있는 쪽의 그림자는 담 위까지 따로 그린다. 바닥이 두 번 짙어지지 않게 그 자리를 비운다.
+      g.globalAlpha = spot.up;
+      g.globalCompositeOperation = "destination-out";
+      this.drawAirShade(g, spot.up);
+      g.globalCompositeOperation = "source-over";
     }
+    g.globalAlpha = 1;
     g.resetTransform();
     s.save();
     s.resetTransform();
@@ -265,25 +298,21 @@ export class Board {
     s.restore();
   }
 
-  // 멈춰 있으면 첫 장이다.
+  // 멈춰 있거나 떠 있으면 첫 장이다.
   private pose(r: Runner, at: number) {
     const { from, to } = this.trails.leg(r.id, Math.floor(at));
-    return this.sprites.running(r.id, r.dir, from === to ? 0 : at - 1);
+    return this.sprites.running(r.id, r.dir, from === to || from.air || to.air ? 0 : at - 1);
   }
 
-  // 달리는 쪽은 두 줄에 걸치면 아래 줄에 그린다. 그래서 위로 달려도 떠나는 칸에 방금 선 제 담보다 앞이다.
+  // 두 줄에 걸치면 아래 줄에 그린다. 그래서 위로 달려도 떠나는 칸에 방금 선 제 담보다 앞이고, 떠 있는 쪽의 그림자가 담 위에 진다.
   private rowOf(r: Runner, at: number) {
-    const step = Math.floor(at);
-    const { from, to } = this.trails.leg(r.id, step);
-    const before = this.trails.leg(r.id, step - 1).from;
-    // 곧장 위로 달리면 발이 그 담의 지붕을 벗어날 때까지 앞에 둔다. 칸마다 다리가 잠깐씩 가려지지 않게 한다.
-    const onRoof = to.y < from.y && before.y > from.y && (at - step) * CELL < WALL_OVERLAP - FOOT;
-    return Math.max(to.y, from.y) + (onRoof ? 1 : 0);
+    const { from, to } = this.trails.leg(r.id, Math.floor(at));
+    return Math.max(from.y, to.y);
   }
 
-  private middle(id: number, at: number): Spot {
-    const { x, y } = this.trails.place(id, at);
-    return { x: x + 0.5, y: y + 0.5 };
+  private middle(id: number, at: number): Place {
+    const { x, y, up } = this.trails.place(id, at);
+    return { x: x + 0.5, y: y + 0.5, up };
   }
 
   // 앞이 덜 보이는 짧은 쪽으로 달릴 때만 앞선다. 긴 쪽은 앞서지 않아도 앞이 넉넉하다.
@@ -335,28 +364,88 @@ export class Board {
     this.screen.restore();
   }
 
-  // 바로 아래 칸의 담이 덮는 앞쪽은 그 담 위에 다시 그린다. 고리가 나를 알아보는 표시라 늘 보여야 한다.
-  private ring(spot: Spot, top: number) {
-    this.around(spot, (s) => {
-      s.beginPath();
-      s.rect(-CELL, top, CELL * 2, CELL * 2);
-      s.clip();
-      this.sprites.draw(s, this.sprites.named("ring"), 0, CELL / 2 - FOOT);
-    });
+  private ring(spot: Place) {
+    this.around(spot, (s) => this.sprites.draw(s, this.sprites.named("ring"), 0, footBelow(spot.up)));
+  }
+
+  // row줄에 선 것이 고리를 덮은 곳은 그 위에 다시 그린다. 고리가 나를 알아보는 표시라 늘 보여야 한다.
+  private ringOver(spot: Place, row: number) {
+    const s = this.screen;
+    s.save();
+    s.beginPath();
+    this.outlineRow(spot, row);
+    s.clip();
+    this.ring(spot);
+    s.restore();
+  }
+
+  // row줄에서 spot의 둘레에 선 것의 자리
+  private outlineRow(spot: Place, row: number) {
+    const column = Math.floor(spot.x);
+    for (let x = column - 1; x <= column + 1; x++) {
+      const sprite = this.cells[indexOf({ x, y: row })];
+      if (sprite) this.screen.rect(x * CELL, (row + 1) * CELL - sprite.h, CELL, sprite.h);
+    }
+  }
+
+  // 아래로 뛰어오르는 쪽은 앞 칸에 선 것의 뒤에 있다가, 반을 건너 발이 그보다 높아지면 앞으로 나온다.
+  private runnerIn(r: Runner, at: number, row: number) {
+    const step = Math.floor(at);
+    const { from, to } = this.trails.leg(r.id, step);
+    if (from.air || !to.air || to.y <= from.y || at - step >= 0.5) return this.runner(r, at);
+    const s = this.screen;
+    const spot = this.middle(r.id, at);
+    s.save();
+    s.beginPath();
+    s.rect(0, 0, ALLEY, ALLEY);
+    this.outlineRow(spot, row);
+    s.clip("evenodd");
+    this.runner(r, at);
+    s.restore();
   }
 
   private runner(r: Runner, at: number) {
     const { name, flipped } = this.pose(r, at);
-    const sprite = this.sprites.named(name);
-    const step = Math.floor(at);
-    const progress = at - step;
-    const { from, to } = this.trails.leg(r.id, step);
-    const lift = LIFT * ((from.air ? 1 - progress : 0) + (to.air ? progress : 0));
-    this.around(this.middle(r.id, at), (s) => {
-      s.translate(0, CELL / 2 - lift);
+    const spot = this.middle(r.id, at);
+    this.around(spot, (s) => {
+      s.translate(0, bodyBelow(spot.up));
       if (flipped) s.scale(-1, 1);
-      this.sprites.draw(s, sprite, 0, 0);
+      this.sprites.draw(s, this.sprites.named(name), 0, 0);
     });
+  }
+
+  // 위로 온 쪽은 방금 떠난 row줄의 담보다 앞이다. 곧장 가면 발이 그 지붕을 벗어날 때까지 앞에 두고, 꺾으면 간 만큼씩 담 뒤로 넣는다.
+  private leaveWall(r: Runner, at: number, row: number) {
+    const step = Math.floor(at);
+    const { from, to } = this.trails.leg(r.id, step);
+    const before = this.trails.leg(r.id, step - 1).from;
+    if (before.y !== row || from.y !== row - 1) return;
+    const { x, y, up } = this.middle(r.id, at);
+    const roof = row * CELL - THING_OVERLAP;
+    const front = Math.round(y * CELL + bodyBelow(up) - (to.y === from.y ? (at - step) * CELL : 0));
+    if (front <= roof) return;
+    const s = this.screen;
+    s.save();
+    s.beginPath();
+    s.rect((x - 1) * CELL, roof, CELL * 2, front - roof);
+    s.clip();
+    this.runner(r, at);
+    s.restore();
+  }
+
+  // 떠 있는 쪽의 바로 밑에 그림자를 놓는다.
+  private shadeUnder(r: Runner, at: number) {
+    const spot = this.middle(r.id, at);
+    if (spot.up === 0) return;
+    this.around(spot, (s) => {
+      s.globalAlpha = AIR_SHADE.dark * spot.up;
+      this.drawAirShade(s, spot.up);
+    });
+  }
+
+  // 원점은 칸의 가운데다.
+  private drawAirShade(g: CanvasRenderingContext2D, up: number) {
+    g.drawImage(this.airShade.canvas, -AIR_SHADE.width / 2, footBelow(up) - AIR_SHADE.height / 2);
   }
 
   // 담의 지붕에 맞춰 올려 그린다. 그래야 아래 칸의 담이 가리지 않는다.
@@ -374,6 +463,7 @@ export class Board {
 
   private arrow(me: Runner) {
     this.around(this.middle(me.id, 0), (s) => {
+      s.translate(0, DROP);
       s.scale(MARK, MARK);
       s.rotate((me.dir * Math.PI) / 2);
       s.fillStyle = CREAM;
