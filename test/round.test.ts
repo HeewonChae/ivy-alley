@@ -249,7 +249,7 @@ test("담을 넘으면 세 칸을 떠서 담이 서지 않고, 떠 있는 동안
 });
 
 test("시작하자마자 넘을 수 있고, 넘은 걸음부터 쿨타임이 지난 걸음에야 다시 넘는다", () => {
-  assert.equal(JUMP_COOLDOWN_STEPS, JUMP_COOLDOWN_SECONDS * 6);
+  assert.equal(JUMP_COOLDOWN_STEPS, Math.round(JUMP_COOLDOWN_SECONDS * 6));
   const round = arrange([0, 1], [[36, 71, UP], [60, 71, UP]]);
   const runner = round.runners[0]!;
   const jumped: number[] = [];
@@ -283,9 +283,12 @@ test("갇힌 AI는 쿨타임이 끝난 걸음에 담을 넘는다", () => {
   }
 });
 
-test("사람이 하나에서 열까지 어느 때나 상 실력의 AI는 많아야 하나다", () => {
-  const strong = EVERYONE.map((_, i) => new Round(1, EVERYONE.slice(0, i + 1)).runners.filter((r) => r.skill?.mindsRivals).length);
+test("사람이 하나에서 열까지 상 실력의 AI는 많아야 하나이고, 상, 중, 하의 수가 기획서의 표와 같다", () => {
+  const [strong, middle, weak] = [6400, 200, 40].map((sightCells) =>
+    EVERYONE.map((_, i) => new Round(1, EVERYONE.slice(0, i + 1)).runners.filter((r) => r.skill?.sightCells === sightCells).length));
   assert.deepEqual(strong, [1, 1, 1, 1, 1, 1, 0, 0, 0, 0]);
+  assert.deepEqual(middle, [3, 3, 2, 2, 1, 1, 1, 1, 0, 0]);
+  assert.deepEqual(weak, [5, 4, 4, 3, 3, 2, 2, 1, 1, 0]);
 });
 
 test("사본을 밀어도 원본은 그대로이고, 같은 입력으로 밀면 끝까지 같다", () => {

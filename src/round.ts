@@ -10,7 +10,7 @@ export type Dir = 0 | 1 | 2 | 3; // 위, 오른쪽, 아래, 왼쪽
 export type Move = Dir | "jump";
 interface Point { x: number; y: number }
 
-export const JUMP_COOLDOWN_STEPS = JUMP_COOLDOWN_SECONDS * CELLS_PER_SECOND;
+export const JUMP_COOLDOWN_STEPS = Math.round(JUMP_COOLDOWN_SECONDS * CELLS_PER_SECOND);
 
 const ZONES_ACROSS = 4;
 const ZONES_DOWN = 3;

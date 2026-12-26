@@ -117,7 +117,7 @@ test("한 박자에 상태 값이 여러 번 덮여도 누른 것을 모두 먹�
 // 누른 뒤 방에 실린 입력의 걸음. 받지 않아 보내지 않았으면 null
 function press(room: FakeRoom, path: RoundPath, move: Move) {
   const before = room.sent.length;
-  path.ask(move);
+  assert.equal(path.ask(move), room.sent.length > before);
   return room.sent.length === before ? null : readState(room.sent.at(-1)!.value)!.inputs.map((input) => input.step);
 }
 
