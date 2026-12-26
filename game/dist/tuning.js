@@ -1,6 +1,7 @@
 // 조정 값. 게임의 느낌을 바꾸려면 이 파일만 고친다.
 // 골목과 달리기
 export const RUNNERS = 10;
+// 8의 배수
 export const GRID_CELLS = 72;
 export const CELLS_PER_SECOND = 6;
 // 담을 넘은 걸음부터 이만큼 지나야 다시 넘는다.
