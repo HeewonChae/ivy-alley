@@ -35,7 +35,8 @@ const MARK = 3;
 
 const OUTLINE = "#2b1d18";
 const CREAM = "#fff6dc";
-const MAP_GROUND = "#4d6a48";
+// 열 색이 모두 갈리는 바탕. 비치게 두면 검은 캐릭터가 묻힌다.
+const MAP_GROUND = "#0e120c";
 
 // 한 프레임에 그릴 것. 자리는 앞선 판에서, 탈락은 굳은 판에서 읽는다.
 export interface View {
@@ -482,16 +483,13 @@ export class Board {
       this.cells.forEach((sprite, i) => this.sprites.draw(m, sprite!, ((i % ROW) - 0.5) * CELL, Math.floor(i / ROW) * CELL));
       m.resetTransform();
     }
-    // 내가 맨 위에 보이게 뒤에서부터 그린다.
-    for (const r of [...running].reverse()) {
-      const mine = r === me;
-      const size = mine ? 30 : 22;
+    // 내가 맨 위에 보이게 마지막에 그린다.
+    for (const r of [...running].sort((a, b) => Number(a === me) - Number(b === me))) {
+      const size = r === me ? 38 : 22;
       const { x, y } = this.middle(r.id, at);
       const edge = (cell: number) => Math.min(Math.max((cell / GRID_CELLS) * width - size / 2, 0), width - size);
-      m.fillStyle = mine ? CREAM : OUTLINE;
-      m.fillRect(edge(x), edge(y), size, size);
       m.fillStyle = lookOf(r.id).color;
-      m.fillRect(edge(x) + 4, edge(y) + 4, size - 8, size - 8);
+      m.fillRect(edge(x), edge(y), size, size);
     }
   }
 }
