@@ -67,7 +67,7 @@ Forkomos opens the game in a frame before full screen. What each frame gives:
 | 4:3 on a desktop page | about 640×480 to 1024×768 CSS px | 400–640 × 300–480 u | Regular tier; narrow ones use the tight home and tight result |
 | 9:16 | 320–430 CSS px wide | portrait tier | Same as a phone held upright in full screen |
 
-Known limits inside the supported range. c = one cell in u (see Scale); the top band is 36 u tall.
+Known limits inside the supported range. c = one cell in u (see Scale); the top band is 36 u tall. Every width, height and overlap here and in "Clear zone" is counted from the size of a panel or chip. The 1 u outer line the game draws outside that size (see Components) is not counted: it reaches 1 u further than these figures, so in any window it can lap 1 u onto a wall cell at the map's edge or onto the edge of a streak mark.
 
 | Where | What is not kept | Windows it touches |
 |---|---|---|
@@ -178,7 +178,7 @@ Tiers are chosen from the layout space, never from the device type.
 | `CLEAR_AHEAD_CELLS`, `CLEAR_SIDE_CELLS` | 3 |
 | `CLEAR_BEHIND_CELLS` | 1 |
 
-Nothing in the UI covers my character, my streak mark, or the cells of the clear zone that lie inside the map and its one-cell wall. This holds because:
+Nothing in the UI covers my character, my streak mark, or the cells of the clear zone that lie inside the map and its one-cell wall (panels counted by their size, as said under "Known limits"). This holds because:
 
 - Things that stay on screen sit only in the left column (`EDGE + MAP` wide), the right column (`EDGE + 64 + 2 × JUMP_PAD` wide) and the top band (36 u tall at the tools, `EDGE + 24` u elsewhere).
 - The camera already shows extra space outside the map's side walls equal to the wider column plus one cell (prototype rule, capped at `VIEW_OUTSIDE_CELLS`), and 4 cells above the top row.
@@ -239,7 +239,7 @@ The board stays visible and centres the winner in the area the panels leave free
 |---|---|---|
 | Board behind | Empty alley under a `SCRIM` | Same |
 | Logo | Art, 192 × 72 u, left. On top when the window is portrait or under 480 u wide (the two side by side need 480 u) | The title in 30 u text instead of the art |
-| Controls line | Under the logo | Right of the title; hidden while a status line shows |
+| Controls line | Under the logo, up to 280 u wide: one line (the keyboard wording is 269 u). It wraps to two only where the window leaves it less: logo and card side by side under about 560 u | Right of the title, up to 140 u wide, wrapped; hidden while a status line shows |
 | Card | 248 u wide, right of the logo, or under it | `min(100%, 420)` u wide, under the title |
 | Status line (progress or reason) | First line of the card | Same |
 | Join | 52 u tall, 30 u text, full card width. "혼자 하기" sits right of it when shown | 46 u tall |
@@ -253,7 +253,7 @@ While art loads or a room is being joined, buttons are disabled and the status l
 | Thing | Regular | Short |
 |---|---|---|
 | Card | Centred in the area under the top band (from 40 u down), 300 u wide: label + head count ("10/10명"), code in 30 u, link + copy button, start (52 u, primary) or "방장이 시작하기를 기다리는 중…" | `min(100%, 420)` u wide, two columns: label and code left, link and copy right, start or waiting across the bottom |
-| Controls line | Under the card | Top left, above the card, ending 12 u before the tools at their widest |
+| Controls line | Under the card, one line (up to 280 u) | Top left, above the card, ending 12 u before the tools at their widest; wraps to two where that leaves it less than its text |
 | Exit | Tool corner, as in play | Same |
 | Copy feedback | The copy button turns into "복사됨" + check for `COPIED_SECONDS` = 2 s | Same |
 
@@ -313,15 +313,16 @@ The mock uses the device's fonts (it may not load outside files); the layout che
 | Button (`button`) | Paper frame, same build. 44 u tall, 10 u side padding. Also the 28 u tools (4 u side padding) | Normal, pressed, disabled (shared), focused | `PAPER`, board (tools) | Art: 2 frames |
 | Disabled button (`button-disabled`) | `SPENT` fill, no underside | One | `PAPER` | Art: 1 frame |
 | Field (`field`) | `FIELD` fill, 2 u outline, 3 u inner top shade. 44 u tall, 6 u side padding | Empty (placeholder in `MUTED`), filled, focused. Disabled: drawn with the `button-disabled` frame instead, placeholder in `INK` | `PAPER` | Art: 1 frame |
+| Shown code and link (lobby card) | Not the `field` frame: a flat `FIELD` rectangle with a 1 u `PAPER_SHADE` line inside its size, so it does not read as something to type in. Code: 36 u tall, 30 u text, letters 4 u apart, centred. Link: 44 u tall, 6 u side padding, one line, cut with "…" | — | `PAPER` | Code |
 | Jump button | Round, 64 × 64 u, not stretched. The jump icon is part of the art (rows 8–24). The game draws "담 넘기" (rows 25–41) and three 8 u pips 3 u apart (rows 44–52) | Ready, pressed, spent (grey, all pips empty). A pip is `PAPER` when left, `ACTION_DARK` when used | Board | Art: 3 pictures. Label and pips: code |
 | Chip | Flat `ACTION` rectangle 18 u tall with 4 u side padding, and a 1 u `ACTION_DARK` line outside that size | Gain, countdown | Board | Code |
 | Notice | Panel, `MAP` × 22 u: portrait of who went out, crash icon, then the owner's portrait or a cause icon (tree, rock, village thing, map wall, faded wall) or the exit icon (left the room) | One; removed after `NOTICE_SECONDS` | Board | Panel art + icons |
 | Map square | `MAP_GROUND` square. Others: 5 u squares, owner colour inside a 1 u `INK` line. Me (or the one I follow): 7 u, with a `PAPER` ring and `INK` line. No walls or obstacles | — | Panel | Code |
 | Alive count | Alive icon + "10/10" (alive in `VALUE`) | — | Map panel | Icon art + text |
-| Streak mark | `NIGHT` plate, 16 u tall and `14 + 10 × digits` u wide. `streak-small` 3 u from the left and top; the number in 15 u `PAPER` text, each digit in a 10 u cell, the first cell 12 u from the left, the 14 u tall digits 1 u from the top and bottom. Humans only, 0 included. Always drawn above everything on the board | — | Board | Code + `streak-small` icon |
+| Streak mark | `NIGHT` plate, 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top; the number in 15 u `PAPER` text, each digit in a 10 u cell, the first cell 12 u from the left, the 14 u tall digits 1 u from the top and bottom. Humans only, 0 included. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
 | Tool: sound | 28 u button, 16 u icon | On, off (icon changes), pressed, focused | Board | Button frame + 2 icons |
 | Tool: exit | 28 u button; "나가기" + icon, icon only below 560 u | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: `WARN` outline, "한 번 더" in `WARN` and the armed icon, in every tier. Stack tier: the text without the icon | Board, `SCRIM` | Button frame + 2 icons |
-| Tool: solo | Same place and build as exit; "혼자 하는 중" + icon | Same as exit. Armed shows the same "한 번 더" and the `exit-armed` icon. Where rooms do not exist it is disabled on play and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
+| Tool: solo | Same place and build as exit; "혼자 하는 중" + icon | Same as exit. Armed shows the same "한 번 더" and the `icon-exit-armed` icon. Where rooms do not exist it is disabled on play and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
 | List row | See Result | Normal, mine | Panel | Code + portraits and icons |
 | Time bar | 6 u tall, `ACTION` on `PAPER_SHADE`, shrinks in whole u | — | Panel | Code |
 | Reconnecting | `SCRIM` + panel: "다시 붙는 중…" in 30 u, "붙을 때까지 조작이 먹지 않는다" | — | Everything | Panel art |
@@ -330,7 +331,7 @@ The mock uses the device's fonts (it may not load outside files); the layout che
 | Logo | 192 × 72 points: Korean title "담쟁이 골목" with ivy and a tiled wall. Transparent ground; has to read on `SCRIM` | — | `SCRIM` | Art: 1 |
 | Cover | 1280 × 720 PNG (640 × 360 points at 2×): two characters with one gap between two walls of different colours, and the logo. Until it arrives the game ships a screenshot of play | — | Forkomos listing | Art: 1 |
 
-Icons (art, 16 × 16 points, one colour family each, no text, no frame): sound on, sound off, streak, crown (winner), alive, exit, exit armed, solo, copy, check, crash, warning, previous, next, and five causes (tree, rock, village thing, map wall, faded wall). Plus `streak-small`, 8 × 10 points. Portraits (art, 16 × 16 points): the head of each of the ten characters.
+Icons (art, 16 × 16 points, one colour family each, no text, no frame): sound on, sound off, streak, crown (winner), alive, exit, exit armed, solo, copy, check, crash, warning, previous, next, and five causes (tree, rock, village thing, map wall, faded wall). Plus `icon-streak-small`, 8 × 10 points. File names are the `icon-…` names in the order sheet ("묶음 5의 요소"). Portraits (art, 16 × 16 points): the head of each of the ten characters.
 
 Padding inside the panel's 3 u frame:
 
