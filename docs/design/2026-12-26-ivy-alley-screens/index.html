@@ -6,24 +6,20 @@
 <title>담쟁이 골목 화면 시안</title>
 <link rel="icon" href="data:,">
 <style>
-/* 값의 원본은 ../DESIGN.md다. 길이는 모두 UI의 점(--u)의 배수다. 글꼴은 시안에서 기기의 것을 쓴다(게임은 Galmuri14). */
+/* 값의 원본은 ../DESIGN.md다. 길이는 모두 u(--u)의 배수다. 글꼴은 시안에서 기기의 것을 쓴다(게임은 프리텐다드 SemiBold). 색과 틀의 그림(--ink, --frame-… 등)은 아래 스크립트의 COLORS와 FRAMES가 넣는다. */
 :root { --u: 1px; }
 body {
   --m: calc(8 * var(--u));
-  --ink: #4a2f45; --ink-deep: #2b1409; --night: #2b1d18; --paper: #fff4da; --paper-shade: #ecd3ae; --field: #fffdf4;
-  --wood: #b0703c; --wood-dark: #74433a; --action: #ee7a2c; --action-light: #ff9f47; --action-dark: #7c2f2a;
-  --value: #b93a26; --muted: #75655f; --spent: #c0ad92; --spent-dark: #8f7c6d; --warn: #8c1f38; --good: #35713f;
-  --mine: #ffe9a8; --streak: #ffdc5e; --scrim: rgba(43, 29, 24, 0.72); --map-ground: #e3cda9;
   --t: calc(var(--m) + env(safe-area-inset-top, 0px)); --r: calc(var(--m) + env(safe-area-inset-right, 0px));
   --b: calc(var(--m) + env(safe-area-inset-bottom, 0px)); --l: calc(var(--m) + env(safe-area-inset-left, 0px));
-  --map: calc(84 * var(--u)); --jump-pad: calc(8 * var(--u));
+  --map: calc(68 * var(--u)); --jump-pad: calc(8 * var(--u));
 }
-body.small { --m: calc(6 * var(--u)); --map: calc(68 * var(--u)); --jump-pad: calc(4 * var(--u)); }
+body.small { --m: calc(6 * var(--u)); --map: calc(60 * var(--u)); --jump-pad: calc(4 * var(--u)); }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
 body {
-  background: #1f3a2c; color: var(--ink);
-  font: calc(15 * var(--u)) / calc(18 * var(--u)) "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  background: var(--night); color: var(--ink); image-rendering: pixelated;
+  font: 600 calc(12 * var(--u)) / calc(16 * var(--u)) Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; font-variant-numeric: tabular-nums;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 #board { position: fixed; inset: 0; width: 100%; height: 100%; }
@@ -31,108 +27,123 @@ body {
 svg.px { display: block; flex: none; width: calc(16 * var(--u)); height: calc(16 * var(--u)); shape-rendering: crispEdges; }
 .t { white-space: nowrap; }
 .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.num { color: var(--value); font-variant-numeric: tabular-nums; }
-.big { font-size: calc(30 * var(--u)); line-height: calc(34 * var(--u)); }
+.num { color: var(--value); }
+.big { font-size: calc(24 * var(--u)); line-height: calc(24 * var(--u)); }
 .row { display: flex; align-items: center; gap: calc(4 * var(--u)); }
+.streak { display: flex; align-items: center; gap: calc(2 * var(--u)); }
 .for-keys { display: none; }
 body.keys .for-keys { display: inline; }
 body.keys .for-touch { display: none; }
 
+/* 판의 위쪽 가장자리만 기와를 8u마다 되풀이해 깐다. 바깥 줄 1u는 네 귀퉁이를 비운다. */
 .panel {
-  position: absolute; background: var(--paper); border: calc(3 * var(--u)) solid var(--wood);
-  box-shadow: 0 0 0 var(--u) var(--wood-dark), inset 0 var(--u) 0 var(--paper-shade); padding: calc(4 * var(--u)) calc(6 * var(--u));
+  position: absolute; padding: calc(9 * var(--u)) calc(11 * var(--u)) calc(8 * var(--u)); line-height: calc(18 * var(--u));
+  box-shadow: 0 var(--u) 0 var(--line), 0 calc(-1 * var(--u)) 0 var(--line), var(--u) 0 0 var(--line), calc(-1 * var(--u)) 0 0 var(--line);
+  background:
+    var(--frame-ivy-right) 100% 0 / calc(8 * var(--u)) calc(8 * var(--u)) no-repeat, var(--frame-ivy-left) 0 100% / calc(8 * var(--u)) calc(8 * var(--u)) no-repeat,
+    var(--frame-tile-end) 100% 0 / calc(8 * var(--u)) calc(5 * var(--u)) no-repeat, var(--frame-tile) 0 0 / calc(8 * var(--u)) calc(5 * var(--u)) repeat-x,
+    linear-gradient(var(--panel-edge) 0 0) 0 100% / 100% var(--u) no-repeat, linear-gradient(var(--paper-shade) 0 0) 0 100% / 100% calc(3 * var(--u)) no-repeat,
+    linear-gradient(var(--paper-shade) 0 0) 100% 0 / var(--u) 100% no-repeat, var(--paper);
 }
+/* 높이 30u 아래의 한 줄짜리 판. 폭은 늘 8의 배수 + 4다(스크립트가 맞춘다). */
+.panel.low {
+  height: calc(24 * var(--u)); padding: 0 calc(6 * var(--u)); display: flex; align-items: center; justify-content: center; line-height: calc(16 * var(--u));
+  background:
+    var(--frame-tile-low) 0 0 / calc(8 * var(--u)) calc(2 * var(--u)) repeat-x, linear-gradient(var(--panel-edge) 0 0) 0 100% / 100% var(--u) no-repeat,
+    linear-gradient(var(--paper-shade) 0 0) 100% 0 / var(--u) 100% no-repeat, var(--paper);
+}
+.btn, .tool, input.code { border: var(--u) solid transparent; border-image: var(--frame-button) 8 fill / calc(8 * var(--u)) stretch; background: none; box-shadow: none; }
+/* 글의 가운데는 (높이 - 3) / 2. 누르면 3u, 쓸 수 없으면 1u 내려간다. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: calc(4 * var(--u)); flex: none;
   min-height: calc(44 * var(--u)); padding: 0 calc(10 * var(--u)) calc(3 * var(--u));
-  border: calc(2 * var(--u)) solid var(--wood-dark); background: var(--paper); box-shadow: inset 0 calc(-3 * var(--u)) 0 var(--paper-shade);
   color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer; touch-action: none;
 }
-.btn.primary { border-color: var(--action-dark); background: var(--action); box-shadow: inset 0 calc(-3 * var(--u)) 0 #bb4a25, inset 0 calc(2 * var(--u)) 0 var(--action-light); color: var(--ink-deep); }
-.btn.join { min-height: calc(52 * var(--u)); font-size: calc(30 * var(--u)); line-height: calc(34 * var(--u)); }
-.btn:active, .btn.pressed { padding-bottom: 0; box-shadow: inset 0 calc(2 * var(--u)) 0 var(--paper-shade); }
-.btn.primary:active { box-shadow: inset 0 calc(2 * var(--u)) 0 #bb4a25; }
-.btn:disabled { border-color: var(--spent-dark); background: var(--spent); box-shadow: none; color: var(--ink); cursor: default; }
+.btn.primary { border-image-source: var(--frame-button-primary); color: var(--on-action); }
+.btn.join { min-height: calc(52 * var(--u)); font-size: calc(24 * var(--u)); line-height: calc(24 * var(--u)); }
+.btn:active { border-image-source: var(--frame-button-pressed); padding-top: calc(3 * var(--u)); padding-bottom: 0; }
+.btn.primary:active { border-image-source: var(--frame-button-primary-pressed); }
+.btn:disabled, .tool:disabled, input.code:disabled { border-image-source: var(--frame-button-disabled); color: var(--on-spent); cursor: default; }
+.btn:disabled { padding-top: 0; padding-bottom: var(--u); }
 .btn:focus-visible, input:focus-visible { outline: calc(2 * var(--u)) solid var(--ink); outline-offset: calc(2 * var(--u)); }
 
 /* 판 위에 겹치는 것 */
 .map { left: var(--l); top: var(--t); width: var(--map); height: var(--map); padding: 0; }
-.map canvas { position: absolute; left: calc(3 * var(--u)); top: calc(3 * var(--u)); width: calc(var(--map) - 12 * var(--u)); height: calc(var(--map) - 12 * var(--u)); background: var(--map-ground); }
+.map canvas { position: absolute; left: calc(6 * var(--u)); top: calc(6 * var(--u)); width: calc(var(--map) - 12 * var(--u)); height: calc(var(--map) - 12 * var(--u)); background: var(--map-ground); }
 .map.counted { height: calc(var(--map) + 20 * var(--u)); }
-.map .alive { position: absolute; left: 0; right: 0; bottom: 0; height: calc(22 * var(--u)); justify-content: center; gap: 0; }
+.map .alive { position: absolute; left: 0; right: 0; bottom: calc(6 * var(--u)); height: calc(16 * var(--u)); line-height: calc(16 * var(--u)); justify-content: center; gap: calc(2 * var(--u)); }
 .map.counted ~ .notices { top: calc(var(--t) + var(--map) + 24 * var(--u)); }
-.strip { left: calc(var(--l) + var(--map) + 4 * var(--u)); top: var(--t); height: calc(24 * var(--u)); display: flex; align-items: center; gap: calc(8 * var(--u)); padding: 0 calc(6 * var(--u)); }
-.gain { position: absolute; left: calc(100% + 9 * var(--u)); top: 0; padding: 0 calc(4 * var(--u)); background: var(--action); color: var(--ink-deep); box-shadow: 0 0 0 var(--u) var(--action-dark); }
+.strip { left: calc(var(--l) + var(--map) + 4 * var(--u)); top: var(--t); }
+.gain { position: absolute; left: calc(100% + 6 * var(--u)); top: calc(3 * var(--u)); height: calc(18 * var(--u)); padding: 0 calc(5 * var(--u)); line-height: calc(18 * var(--u)); background: var(--action); color: var(--on-action); box-shadow: 0 var(--u) 0 var(--action-dark), 0 calc(-1 * var(--u)) 0 var(--action-dark), var(--u) 0 0 var(--action-dark), calc(-1 * var(--u)) 0 0 var(--action-dark); }
 .notices { position: absolute; left: var(--l); top: calc(var(--t) + var(--map) + 4 * var(--u)); width: var(--map); display: flex; flex-direction: column; gap: calc(2 * var(--u)); }
-.notice { position: static; height: calc(22 * var(--u)); padding: 0; display: flex; align-items: center; justify-content: center; gap: calc(4 * var(--u)); }
+.notice.low { position: static; height: calc(22 * var(--u)); padding: 0; gap: calc(4 * var(--u)); }
 body.compact.s-watch .notices { left: calc(var(--l) + var(--map) + 4 * var(--u)); top: var(--t); width: auto; flex-direction: row; }
 body.compact.s-watch .notice { width: var(--map); }
 .corner { position: absolute; right: calc(8 * var(--u) + env(safe-area-inset-right, 0px)); top: calc(8 * var(--u) + env(safe-area-inset-top, 0px)); display: flex; flex-direction: row-reverse; gap: calc(16 * var(--u)); }
+.corner.column { flex-direction: column; align-items: flex-end; }
 .tool {
   position: relative; display: flex; align-items: center; justify-content: center; gap: calc(4 * var(--u)); min-width: calc(28 * var(--u)); height: calc(28 * var(--u));
-  padding: 0 calc(4 * var(--u)); border: calc(2 * var(--u)) solid var(--wood-dark); background: var(--paper); color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer; touch-action: none;
+  padding: 0 calc(5 * var(--u)) calc(2 * var(--u)); color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer; touch-action: none;
 }
-.tool::after { content: ""; position: absolute; inset: calc(-10 * var(--u)); }
-.tool.armed { border-color: var(--warn); color: var(--warn); }
-.tool:disabled { border-color: var(--spent-dark); background: var(--spent); cursor: default; }
+.tool:active { border-image-source: var(--frame-button-pressed); padding-top: calc(4 * var(--u)); padding-bottom: 0; }
+.tool:disabled { padding-top: 0; padding-bottom: 0; }
+.tool::after { content: ""; position: absolute; inset: calc(-9 * var(--u)); }
+.tool.armed { border-image-source: var(--frame-button-armed); color: var(--warn); }
 body.mark .exit { outline: calc(2 * var(--u)) dashed #fff; outline-offset: calc(3 * var(--u)); box-shadow: 0 0 0 calc(5 * var(--u)) var(--warn); }
-.jump {
-  position: absolute; right: calc(var(--r) + var(--jump-pad)); bottom: calc(var(--b) + var(--jump-pad)); width: calc(64 * var(--u)); height: calc(64 * var(--u));
-  display: flex; flex-direction: column; align-items: center; gap: calc(1 * var(--u)); padding: calc(5 * var(--u)) 0 0;
-  border: calc(3 * var(--u)) solid var(--action-dark); border-radius: 50%; background: var(--action);
-  box-shadow: inset 0 calc(3 * var(--u)) 0 var(--action-light), inset 0 calc(-4 * var(--u)) 0 #bb4a25; color: var(--ink-deep); font: inherit; cursor: pointer; touch-action: none;
-}
-.jump::after { content: ""; position: absolute; inset: calc(-3 * var(--u) - var(--jump-pad)); }
-.jump:active { box-shadow: inset 0 calc(3 * var(--u)) 0 #bb4a25; }
-.jump svg.px { width: calc(20 * var(--u)); height: calc(16 * var(--u)); }
-.jump .label { line-height: calc(16 * var(--u)); }
-.jump.spent { border-color: #5a5268; background: var(--spent); box-shadow: inset 0 calc(-4 * var(--u)) 0 var(--spent-dark); color: var(--ink); }
-.pips { display: flex; gap: calc(3 * var(--u)); margin-top: calc(2 * var(--u)); }
-.pips i { width: calc(8 * var(--u)); height: calc(8 * var(--u)); border: calc(2 * var(--u)) solid var(--ink-deep); background: var(--action-dark); }
-.pips i.on { background: var(--paper); }
-.jump.spent .pips i { border-color: var(--ink); background: var(--spent-dark); }
+/* 담 넘기. 다시 쓸 수 있을 때까지 "다 씀" 위로 "보통"이 아래에서 차오른다(--full은 찬 줄의 수). */
+.jump { position: absolute; right: calc(var(--r) + var(--jump-pad)); bottom: calc(var(--b) + var(--jump-pad)); width: calc(64 * var(--u)); height: calc(64 * var(--u)); padding: 0; border: 0; background: none; font: inherit; cursor: pointer; touch-action: none; }
+.jump::after { content: ""; position: absolute; inset: calc(-1 * var(--jump-pad)); }
+.jump span { position: absolute; inset: 0; padding-top: calc(26 * var(--u)); background: var(--frame-jump) 0 0 / 100% 100% no-repeat; color: var(--on-action); text-align: center; white-space: nowrap; }
+.jump .spent { background-image: var(--frame-jump-spent); color: var(--on-spent); }
+.jump .ready { clip-path: inset(calc((64 - var(--full)) * var(--u)) 0 0 0); }
+.jump .down, .jump.ready:active .ready { background-image: var(--frame-jump-pressed); padding-top: calc(29 * var(--u)); }
 .zone { position: absolute; left: var(--l); right: calc(var(--r) + 2 * var(--jump-pad) + 68 * var(--u)); bottom: var(--b); display: flex; justify-content: center; pointer-events: none; }
 .zone.top { left: calc(var(--l) + var(--map) + 4 * var(--u)); right: var(--r); bottom: auto; top: calc(46 * var(--u) + env(safe-area-inset-top, 0px)); }
-.guide { position: static; padding-top: 0; padding-bottom: 0; word-break: keep-all; }
+.guide { position: static; flex: none; white-space: nowrap; }
 .veil { position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center; }
 .veil .panel { position: static; text-align: center; }
 .band { position: absolute; left: var(--l); right: var(--r); bottom: var(--b); display: flex; justify-content: space-between; align-items: flex-end; gap: calc(4 * var(--u)); pointer-events: none; }
-.band .panel { position: static; min-width: 0; max-width: 100%; word-break: keep-all; }
+.band .panel { position: static; flex: none; max-width: 100%; }
+.band .panel .row { height: calc(18 * var(--u)); }
 .band .spect { margin-left: auto; }
-.says { display: flex; flex-wrap: wrap; column-gap: calc(12 * var(--u)); }
+.says { display: flex; column-gap: calc(12 * var(--u)); }
 body.stack .band { flex-direction: column; align-items: flex-start; }
 body.stack .band .spect { margin-left: 0; }
 
-/* 결과 */
-.list { padding: calc(3 * var(--u)) 0; }
-.list .win, .list .mine { padding: 0 calc(6 * var(--u)); word-break: keep-all; }
-.list .mine { display: flex; justify-content: space-between; gap: calc(12 * var(--u)); white-space: nowrap; }
-.rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(10, var(--row)); column-gap: calc(6 * var(--u)); }
-.line { display: flex; align-items: center; gap: calc(4 * var(--u)); padding: 0 calc(6 * var(--u)); min-width: 0; }
-.line.me { background: var(--mine); box-shadow: inset calc(3 * var(--u)) 0 0 var(--action); }
-.line .rank { flex: none; width: calc(30 * var(--u)); text-align: right; }
-.line .score { flex: none; width: calc(60 * var(--u)); text-align: right; }
-.line .streak { flex: none; margin-right: calc(6 * var(--u)); }
-.line .name { flex: 1; }
-.next { display: flex; align-items: center; gap: calc(6 * var(--u)); margin: calc(3 * var(--u)) calc(6 * var(--u)) 0; }
-.bar { flex: 1; height: calc(6 * var(--u)); background: var(--paper-shade); }
+/* 결과. 높이는 스크립트의 RESULT가 배치마다 정한다. */
+.list { padding: 0; line-height: calc(16 * var(--u)); }
+.list > * { position: absolute; left: calc(11 * var(--u)); right: calc(11 * var(--u)); display: flex; align-items: center; white-space: nowrap; }
+.list .first { gap: calc(4 * var(--u)); }
+.list .first .place { margin-right: calc(2 * var(--u)); }
+.list .first .end { display: flex; gap: calc(10 * var(--u)); margin-left: auto; padding-left: calc(2 * var(--u)); }
+.list .first .apart { margin-left: calc(6 * var(--u)); }
+.list .second { gap: calc(10 * var(--u)); }
+.list .rows { left: 0; right: 0; display: block; }
+.line { position: relative; display: flex; height: var(--row); line-height: var(--row); padding-right: calc(11 * var(--u)); }
+.line.me { background: linear-gradient(var(--action) 0 0) calc(3 * var(--u)) 0 / calc(3 * var(--u)) 100% no-repeat, linear-gradient(var(--mine) 0 0) calc(3 * var(--u)) 0 / calc(100% - 6 * var(--u)) 100% no-repeat; }
+.line .rank { flex: none; width: calc(32 * var(--u)); text-align: right; }
+.line svg.px { margin-top: var(--row-icon); }
+.line .rank + svg.px { margin-left: calc(6 * var(--u)); margin-right: calc(6 * var(--u)); }
+.line .name { flex: 1; margin-right: calc(4 * var(--u)); }
+.line .streak { flex: none; align-items: flex-start; }
+.line .score { flex: none; text-align: right; }
+.line .streak + .score { width: calc(7 * 0.6416em); }
+.list .mine { justify-content: space-between; gap: calc(10 * var(--u)); }
+.list .next { gap: calc(10 * var(--u)); }
+.list .next .icons { display: flex; gap: calc(2 * var(--u)); }
+.bar { flex: 1; height: calc(6 * var(--u)); margin-left: calc(-2 * var(--u)); background: var(--bar-track); }
 .bar i { display: block; width: 60%; height: 100%; background: var(--action); }
-body.r-tight .rows { grid-template-rows: repeat(5, var(--row)); grid-template-columns: 1fr 1fr; }
-body.r-tight .line { gap: calc(3 * var(--u)); padding: 0 calc(4 * var(--u)); }
-body.r-tight .line .rank { width: auto; min-width: calc(20 * var(--u)); }
-body.compact .list { padding: var(--u) 0; }
-body.compact .list .big { font-size: inherit; line-height: inherit; }
 
 /* 처음, 비밀방 대기 */
 .menu { position: absolute; inset: var(--t) var(--r) var(--b) var(--l); display: flex; align-items: center; justify-content: center; gap: calc(24 * var(--u)); background: none; }
 .shade { position: absolute; inset: 0; background: var(--scrim); }
-.brand { display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--u)); min-width: 0; color: var(--paper); text-align: center; }
-.logo { position: relative; width: calc(192 * var(--u)); height: calc(72 * var(--u)); display: grid; place-items: center; background: #c2a596; border: calc(3 * var(--u)) solid var(--night); color: var(--paper); font-size: calc(30 * var(--u)); line-height: 1; text-shadow: calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--night); }
+.brand { display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--u)); min-width: 0; color: var(--on-action); text-align: center; }
+.logo { position: relative; width: calc(192 * var(--u)); height: calc(72 * var(--u)); display: grid; place-items: center; background: #c2a596; border: calc(3 * var(--u)) solid var(--night); color: var(--on-action); font-size: calc(24 * var(--u)); line-height: 1; text-shadow: calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--night); }
 .logo::before { content: ""; position: absolute; inset: 0 0 auto 0; height: calc(22 * var(--u)); background: repeating-linear-gradient(90deg, #7d50c8 0 calc(8 * var(--u)), #553494 calc(8 * var(--u)) calc(10 * var(--u))); border-bottom: calc(3 * var(--u)) solid #34215f; }
 .logo::after { content: ""; position: absolute; inset: calc(6 * var(--u)) auto 0 0; width: calc(28 * var(--u)); background: radial-gradient(circle at 30% 30%, #84b954 0 30%, #35713f 31% 60%, transparent 61%) 0 0 / calc(14 * var(--u)) calc(14 * var(--u)); }
-.logo b { position: relative; margin: calc(22 * var(--u)) 0 0 calc(26 * var(--u)); font-weight: 400; white-space: nowrap; }
-.how { max-width: calc(280 * var(--u)); word-break: keep-all; }
-.card { position: static; display: flex; flex-direction: column; gap: calc(6 * var(--u)); width: calc(248 * var(--u)); flex: none; padding: calc(8 * var(--u)); }
+.logo b { position: relative; margin: calc(22 * var(--u)) 0 0 calc(26 * var(--u)); font-weight: inherit; white-space: nowrap; }
+.how { line-height: calc(18 * var(--u)); word-break: keep-all; }
+.card { position: static; display: flex; flex-direction: column; gap: calc(6 * var(--u)); width: calc(244 * var(--u)); flex: none; padding: calc(11 * var(--u)); }
 .card .btn { width: 100%; }
 .status { min-height: calc(18 * var(--u)); display: flex; align-items: flex-start; gap: calc(4 * var(--u)); word-break: keep-all; }
 .status.warn { color: var(--warn); }
@@ -140,17 +151,16 @@ body.compact .list .big { font-size: inherit; line-height: inherit; }
 .codes { display: flex; gap: calc(4 * var(--u)); }
 .codes .btn { width: auto; }
 input.code {
-  flex: 1; min-width: 0; height: calc(44 * var(--u)); padding: 0 calc(6 * var(--u)); border: calc(2 * var(--u)) solid var(--wood-dark); border-radius: 0;
-  background: var(--field); box-shadow: inset 0 calc(3 * var(--u)) 0 var(--paper-shade); color: var(--ink);
-  font: inherit; font-size: calc(30 * var(--u)); letter-spacing: calc(2 * var(--u)); text-transform: uppercase; user-select: text; -webkit-user-select: text; touch-action: manipulation;
+  flex: 1; min-width: 0; height: calc(44 * var(--u)); padding: 0 calc(9 * var(--u)); border-radius: 0; border-image-source: var(--frame-field); color: var(--ink);
+  font: inherit; font-size: calc(24 * var(--u)); letter-spacing: calc(2 * var(--u)); text-transform: uppercase; user-select: text; -webkit-user-select: text; touch-action: manipulation;
 }
-input.code::placeholder { font-size: calc(15 * var(--u)); letter-spacing: 0; color: var(--muted); }
-input.code:disabled { border-color: var(--spent-dark); background: var(--spent); box-shadow: none; opacity: 1; }
-input.code:disabled::placeholder { color: var(--ink); }
-.title { display: none; font-size: calc(30 * var(--u)); line-height: calc(34 * var(--u)); color: var(--paper); text-shadow: calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--night); white-space: nowrap; }
+input.code::placeholder { font-size: calc(12 * var(--u)); letter-spacing: 0; color: var(--muted); transform: translateY(calc(-4 * var(--u))); }
+input.code:disabled { opacity: 1; }
+input.code:disabled::placeholder { color: var(--on-spent); }
+.title { display: none; font-size: calc(24 * var(--u)); line-height: calc(24 * var(--u)); color: var(--on-action); text-shadow: calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--night); white-space: nowrap; }
 .joins { display: flex; gap: calc(4 * var(--u)); }
 .joins .btn:first-child { flex: 1; }
-.joins .btn { width: auto; padding-left: calc(4 * var(--u)); padding-right: calc(4 * var(--u)); }
+.joins .btn { width: auto; }
 .others { display: flex; flex-direction: column; gap: calc(6 * var(--u)); }
 body.portrait .menu, body.stack .menu { flex-direction: column; gap: calc(12 * var(--u)); }
 body.compact .menu, body.h-tight .menu { flex-direction: column; align-items: stretch; justify-content: center; gap: calc(4 * var(--u)); }
@@ -159,7 +169,7 @@ body.h-tight .logo { display: none; }
 body.h-tight .title { display: block; }
 body.h-tight .brand .how { max-width: calc(140 * var(--u)); }
 body.h-tight .brand.told .how { display: none; }
-body.h-tight .card:where(:not(.lobby)) { width: min(100%, calc(420 * var(--u))); align-self: center; gap: calc(4 * var(--u)); padding: calc(4 * var(--u)); }
+body.h-tight .card:where(:not(.lobby)) { width: min(100%, calc(420 * var(--u))); align-self: center; gap: calc(4 * var(--u)); padding: calc(7 * var(--u)); }
 body.h-tight .card:where(:not(.lobby)) .btn.join { min-height: calc(46 * var(--u)); }
 body.h-tight .others { flex-direction: row; gap: calc(4 * var(--u)); }
 body.h-tight .others > .btn { width: auto; flex: 1; }
@@ -169,21 +179,21 @@ body.h-tight .opener { display: inline-flex; }
 body.typing .codes { display: flex; }
 body.typing .menu { flex-direction: row; align-items: flex-start; justify-content: center; }
 body.typing .brand, body.typing .card > :not(.others), body.typing .others > .btn { display: none; }
-body.typing .card { width: min(100%, calc(320 * var(--u))); max-width: none; align-self: flex-start; }
+body.typing .card { width: min(100%, calc(316 * var(--u))); max-width: none; align-self: flex-start; }
 .keyboard { position: absolute; left: 0; right: 0; bottom: 0; height: 55%; background: #cfd3da; color: #333; display: grid; place-items: center; border-top: 1px solid #999; }
 
-.lobby { display: grid; grid-template-columns: 1fr; gap: calc(6 * var(--u)); width: calc(300 * var(--u)); align-self: center; }
+.lobby { display: grid; grid-template-columns: 1fr; gap: calc(6 * var(--u)); width: min(100%, calc(300 * var(--u))); align-self: center; }
 .lobby .head { display: flex; justify-content: space-between; }
-.lobby .codeword { font-size: calc(30 * var(--u)); line-height: calc(36 * var(--u)); letter-spacing: calc(4 * var(--u)); text-align: center; background: var(--field); box-shadow: inset 0 0 0 var(--u) var(--paper-shade); }
+.lobby .codeword { font-size: calc(24 * var(--u)); line-height: calc(36 * var(--u)); letter-spacing: calc(4 * var(--u)); text-align: center; background: var(--field); box-shadow: inset 0 0 0 var(--u) var(--paper-shade); }
 .lobby .link { display: flex; align-items: center; gap: calc(4 * var(--u)); min-width: 0; }
-.lobby .link .btn { width: auto; min-width: calc(110 * var(--u)); }
+.lobby .link .btn { width: auto; min-width: calc(87 * var(--u)); }
 .lobby .link .url { flex: 1; padding: 0 calc(6 * var(--u)); height: calc(44 * var(--u)); line-height: calc(44 * var(--u)); background: var(--field); box-shadow: inset 0 0 0 var(--u) var(--paper-shade); }
 .lobby .btn.done { color: var(--good); }
 .lobby .wait { min-height: calc(52 * var(--u)); display: grid; place-items: center; text-align: center; word-break: keep-all; background: var(--paper-shade); }
 .lobby .foot { display: flex; gap: calc(4 * var(--u)); }
 .lobby .foot .btn { width: auto; }
 .lobby .foot > :first-child { flex: 1; }
-body.compact .lobby { width: min(100%, calc(420 * var(--u))); grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: calc(8 * var(--u)); gap: calc(4 * var(--u)); padding: calc(4 * var(--u)) calc(6 * var(--u)); align-self: center; }
+body.compact .lobby { width: min(100%, calc(420 * var(--u))); grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: calc(8 * var(--u)); gap: calc(4 * var(--u)); padding: calc(7 * var(--u)) calc(9 * var(--u)); align-self: center; }
 body.compact .lobby .head { grid-column: 1 / -1; }
 body.compact .lobby .codeword { grid-column: 1; padding-left: calc(4 * var(--u)); }
 body.compact .lobby .link { grid-column: 2; }
@@ -191,10 +201,10 @@ body.compact .lobby .foot { grid-column: 1 / -1; }
 body.compact .lobby .wait, body.compact .lobby .btn.join { min-height: calc(44 * var(--u)); }
 .lobby-menu.banded { top: calc(40 * var(--u) + env(safe-area-inset-top, 0px)); }
 body.compact .lobby-menu.banded { top: var(--t); justify-content: flex-start; }
-.lobby-menu .how { color: var(--paper); text-align: center; align-self: center; }
+.lobby-menu .how { color: var(--on-action); text-align: center; align-self: center; }
 body.compact .lobby-menu .how { order: -1; align-self: flex-start; text-align: left; }
 body.compact .lobby-menu.banded .how { max-width: calc(100% - var(--tools)); min-height: calc(28 * var(--u)); }
-body.compact .waitbox .big { font-size: inherit; line-height: inherit; }
+body.compact .waitbox, body.compact .veil .panel, body.compact .band .panel:not(.low) { padding-top: calc(7 * var(--u)); padding-bottom: calc(7 * var(--u)); }
 .waitbox { position: static; align-self: center; text-align: center; max-width: min(100%, calc(340 * var(--u))); word-break: keep-all; }
 
 /* 시안을 고르는 도구. 게임의 화면이 아니다. */
@@ -225,16 +235,16 @@ const pick = (key, list) => (list.includes(q.get(key)) ? q.get(key) : list[0]);
 const SCREENS = {
   home: ["idle", "loading", "joining", "invite", "reason", "noroom", "code"],
   lobby: ["host", "guest", "copied", "reconnect"],
-  play: ["countdown", "run", "gain", "spent", "solo", "soloonly", "armed", "reconnect"],
-  watch: ["out", "follow", "followai", "joined", "back", "wait", "solo", "reconnect"],
+  play: ["countdown", "run", "gain", "pressed", "used", "half", "full", "solo", "soloonly", "armed", "reconnect"],
+  watch: ["out", "follow", "followai", "notices", "joined", "back", "wait", "solo", "reconnect"],
   result: ["lost", "won", "aiwon", "nowinner", "visitor", "late", "dropped", "solo", "sololost", "reconnect"],
 };
 const NAMES = {
   home: "처음", lobby: "비밀방 대기", play: "판", watch: "구경", result: "결과",
   idle: "보통", loading: "그림을 받는 중", joining: "방에 들어가는 중", invite: "초대 링크로 옴", reason: "방에 없는 까닭과 혼자 하기", noroom: "방 기능이 없는 곳", code: "코드를 적는 중(화면 자판)",
   host: "방장", guest: "방장이 아닌 사람", copied: "링크를 복사함", reconnect: "다시 붙는 중",
-  countdown: "출발 전", run: "달리기", gain: "알림과 오른 점수", spent: "담 넘기를 다 씀", solo: "혼자 하는 중", soloonly: "혼자 하는 중(방 기능이 없는 곳)", armed: "혼자 하는 중을 한 번 누름",
-  out: "방금 탈락", follow: "구경(사람을 따라감)", followai: "구경(사람이 모두 탈락해 AI를 따라감)", joined: "들어와서 구경", back: "끊겼다 돌아와 구경", wait: "판을 받는 중",
+  countdown: "출발 전", run: "달리기", gain: "알림과 오른 점수", pressed: "담 넘기를 누르는 동안", used: "담 넘기를 막 씀", half: "담 넘기가 반쯤 참", full: "담 넘기가 다 참(보통과 같다)", solo: "혼자 하는 중", soloonly: "혼자 하는 중(방 기능이 없는 곳)", armed: "혼자 하는 중을 한 번 누름",
+  out: "방금 탈락", follow: "구경(사람을 따라감)", followai: "구경(사람이 모두 탈락해 AI를 따라감)", notices: "구경(알림이 셋)", joined: "들어와서 구경", back: "끊겼다 돌아와 구경", wait: "판을 받는 중",
   lost: "탈락하고 사람이 1등", won: "내가 1등", aiwon: "탈락하고 AI가 1등", nowinner: "1등 없음(마지막까지 남은 쪽이 함께 탈락)", visitor: "뛰지 않은 사람", late: "늦게 온 사람(판 없이 등수만)", dropped: "끊겼다 돌아온 사람(판 없이 등수만)", sololost: "혼자 하다 탈락하고 AI가 1등",
 };
 const LEAVES = { none: "두지 않음(고르신 것)", corner: "모든 방 화면의 구석", between: "달리지 않을 때만" };
@@ -249,13 +259,64 @@ const solo = state === "solo" || state === "soloonly" || state === "armed" || st
 const armed = state === "armed" || q.has("armed");
 const input = q.get("input") ?? (matchMedia("(hover: hover) and (pointer: fine)").matches ? "keys" : "touch");
 
-// 색. 주인의 색은 리소스팀의 그림체 기준(colors.mjs의 OWNER_COLORS)에서 어두운 단, 가운데 단, 밝은 단을 가져왔다.
+// UI의 색(DESIGN.md의 "Color")과, 그림 파일 없이 점을 찍어 만드는 틀. 둘 다 CSS 변수로 넘긴다.
+const COLORS = {
+  INK: "#25423a", PAPER: "#f7f4ea", PAPER_SHADE: "#dcd8c8", FIELD: "#ffffff", LINE: "#1f3f36",
+  ACTION: "#3a7a40", ACTION_LIGHT: "#b9dc70", ACTION_DARK: "#1f3f36", ACTION_DOWN: "#28593b", ON_ACTION: "#fffdf4",
+  BUTTON: "#fffefa", BUTTON_DOWN: "#e3dfd0", BUTTON_LINE: "#4c6a5c", VALUE: "#2f7038", MUTED: "#667068",
+  SPENT: "#cfcbbc", SPENT_DARK: "#a19d8d", ON_SPENT: "#465249", WARN: "#a02a3c", GOOD: "#2f7038", MINE: "#d9ebba",
+  NIGHT: "#1f3f36", SCRIM: "rgba(31, 63, 54, 0.72)", MAP_GROUND: "#0e120c", BAR_TRACK: "#d3cfbe", PANEL_EDGE: "#b9b5a2",
+};
+const { INK, PAPER, ACTION_LIGHT, WARN, GOOD } = COLORS, GREENS = ["#2c6440", "#3d7c42", "#6fa552"];
+const canvasOf = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+const dots = (w, h, rects) => { const c = canvasOf(w, h), g = c.getContext("2d"); for (const [x, y, rw, rh, color] of rects) { g.fillStyle = color; g.fillRect(x, y, rw, rh); } return `url(${c.toDataURL()})`; };
+// 24×24점, 모서리 3점을 깎는다. 줄마다 한 색이라 옆으로 늘려도 같은 무늬다. top과 bottom은 위와 아래의 줄이다.
+const framed = (line, body, top = [], bottom = []) => dots(24, 24, Array.from({ length: 24 }, (_, y) => {
+  const cut = [3, 2, 1][Math.min(y, 23 - y)] ?? 0;
+  return [[cut, y, 24 - 2 * cut, 1, line], ...(y % 23 ? [[cut + 1, y, 22 - 2 * cut, 1, top[y - 1] ?? bottom[y - 23 + bottom.length] ?? body]] : [])];
+}).flat());
+// 기와 한 장(8점). shift만큼 밀어 깐다.
+const tile = (shift, low) => dots(8, low ? 2 : 5, [[0, 0, 8, 5, COLORS.PAPER_SHADE], ...[0, 8].flatMap((x) => (low
+  ? [[0, 0, 8, 1, GREENS[1]], [1, 0, 4, 1, GREENS[2]], [2, 0, 2, 1, ACTION_LIGHT], [6, 0, 2, 1, COLORS.LINE], [1, 1, 6, 1, GREENS[0]]]
+  : [[0, 0, 8, 3, GREENS[1]], [1, 0, 4, 3, GREENS[2]], [2, 0, 2, 2, ACTION_LIGHT], [6, 0, 1, 3, GREENS[0]], [7, 0, 1, 3, COLORS.LINE], [1, 3, 6, 1, GREENS[0]]]).map(([rx, ...rest]) => [rx + x - shift, ...rest]))]);
+// 둥근 64×64점: 바깥 줄, 볼록한 테, 안쪽 줄, 바탕. 그림은 위에서 8점, 누르면 3점 내려간다.
+function round(line, rim, shine, dark, body, light, picture, down = 0) {
+  const rects = [], at = (x, y, cy = 31.5) => Math.hypot(x - 31.5, y - cy);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const d = at(x, y);
+    if (d <= 31.9) rects.push([x, y, 1, 1, d > 30.9 || (d > 27.9 && d <= 28.9) ? line : d > 28.9 ? (x + y < 63 ? rim : dark) : at(x, y, 32) <= 26.6 ? body : y < 32 ? light : dark]);
+  }
+  for (let i = 0; i < 40; i++) { const a = ((i + 0.5) / 40) * Math.PI * 2; rects.push([Math.round(31.5 + Math.cos(a) * 29.6), Math.round(31.5 + Math.sin(a) * 29.6), 1, 1, i > 0 && i < 20 ? body : shine]); }
+  const [arrow, roof, stone, seam] = picture;
+  for (const [x, y, w, h, color] of [[2, 6, 2, 5, arrow], [3, 4, 3, 2, arrow], [5, 2, 4, 2, arrow], [7, 1, 7, 2, arrow], [12, 2, 4, 2, arrow], [15, 4, 3, 2, arrow], [16, 6, 2, 1, arrow], [13, 6, 8, 1, arrow], [14, 7, 6, 1, arrow], [15, 8, 4, 1, arrow], [16, 9, 2, 2, arrow], [6, 8, 7, 1, roof], [5, 9, 9, 2, roof], [6, 11, 8, 5, stone], [6, 13, 8, 1, seam], [9, 11, 1, 2, seam], [11, 14, 1, 2, seam]]) rects.push([x + 21, y + 8 + down, w, h, color]);
+  return dots(64, 64, rects);
+}
+const LIT = [COLORS.ON_ACTION, "#84b954", "#f3ead6", "#9cae86"];
+const FRAMES = {
+  tile: tile(0), tileEnd: tile(4), tileLow: tile(0, true),
+  ivyRight: dots(8, 8, [[2, 0, 6, 2, "#35713f"], [1, 1, 5, 3, "#549549"], [2, 1, 3, 2, "#84b954"], [2, 4, 6, 2, "#35713f"], [4, 3, 3, 3, "#ffffff"], [5, 4, 1, 1, "#f4b942"], [7, 2, 1, 5, "#23503f"], [4, 6, 3, 1, "#549549"], [5, 7, 3, 1, "#23503f"]]),
+  ivyLeft: dots(8, 8, [[0, 1, 1, 7, "#23503f"], [0, 3, 2, 5, "#549549"], [1, 4, 3, 4, "#35713f"], [2, 5, 3, 2, "#84b954"], [0, 6, 2, 2, "#84b954"], [4, 5, 2, 3, "#549549"], [6, 6, 1, 2, "#35713f"], [7, 7, 1, 1, "#23503f"], [3, 7, 2, 1, "#23503f"]]),
+  buttonPrimary: framed(COLORS.ACTION_DARK, COLORS.ACTION, [GREENS[2], ACTION_LIGHT, GREENS[2], "#55934a"], ["#336f3f", GREENS[0], "#235340", "#1d463a"]),
+  buttonPrimaryPressed: framed(COLORS.ACTION_DARK, COLORS.ACTION_DOWN, ["#1d463a", "#235340"], [GREENS[0]]),
+  button: framed(COLORS.BUTTON_LINE, COLORS.BUTTON, ["#ffffff"], ["#efebdd", COLORS.PAPER_SHADE, "#c4c0ae", "#aeaa97"]),
+  buttonArmed: framed(WARN, COLORS.BUTTON, ["#ffffff"], ["#efebdd", COLORS.PAPER_SHADE, "#c4c0ae", "#aeaa97"]),
+  buttonPressed: framed(COLORS.BUTTON_LINE, COLORS.BUTTON_DOWN, [COLORS.PANEL_EDGE, "#cfcbbb"], ["#f0ede0"]),
+  buttonDisabled: framed(COLORS.SPENT_DARK, COLORS.SPENT),
+  field: framed(COLORS.BUTTON_LINE, COLORS.FIELD, [COLORS.PANEL_EDGE, COLORS.PAPER_SHADE]),
+  jump: round(COLORS.ACTION_DARK, GREENS[2], ACTION_LIGHT, GREENS[0], COLORS.ACTION, "#55934a", LIT),
+  jumpPressed: round("#17322b", GREENS[1], GREENS[2], "#235340", COLORS.ACTION_DOWN, "#1d463a", LIT, 3),
+  jumpSpent: round("#74715f", "#e4e1d4", PAPER, "#a8a493", COLORS.SPENT, "#dedaca", ["#5d675f", "#7c8374", "#a8a493", COLORS.SPENT]),
+};
+const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c}`).toLowerCase();
+for (const [name, value] of Object.entries(COLORS)) document.documentElement.style.setProperty(`--${name.toLowerCase().replaceAll("_", "-")}`, value);
+for (const [name, value] of Object.entries(FRAMES)) document.documentElement.style.setProperty(`--frame-${kebab(name)}`, value);
+// 주인의 색은 리소스팀의 그림체 기준(colors.mjs의 OWNER_COLORS)에서 어두운 단, 가운데 단, 밝은 단을 가져왔다.
 const OWNERS = [
   ["#7c2f2a", "#ee7a2c", "#ffc77a"], ["#4f1430", "#cf3140", "#ff8d78"], ["#34215f", "#7d50c8", "#c7a6f5"], ["#1d2a66", "#3a70d2", "#95c3fb"], ["#8a2f62", "#ee82b0", "#ffd0dd"],
   ["#0f4650", "#1fa08c", "#8be4c2"], ["#91551c", "#f4c232", "#fff09c"], ["#8f7d96", "#f1e6da", "#ffffff"], ["#17131f", "#3b3549", "#877d92"], ["#2b6a98", "#7dcdec", "#d8f6fb"],
 ];
 const FADED = ["#80737a", "#beb0a0", "#e2d7c2"];
-const INK = "#4a2f45", NIGHT = "#2b1d18", PAPER = "#fff4da", SKIN = "#f7c9a0";
+const DARK = "#2b1d18", SKIN = "#f7c9a0"; // 판의 그림에만 쓰는 색
 // 모자(16×16점). 0 어두운 단, 1 가운데 단, 2 밝은 단
 const HATS = [
   [[3, 1, 3, 3, 1], [10, 1, 3, 3, 1], [3, 3, 10, 6, 1], [5, 5, 6, 3, 2]],
@@ -269,22 +330,23 @@ const HATS = [
   [[4, 0, 8, 6, 1], [2, 6, 12, 2, 1], [4, 5, 8, 1, 2]],
   [[6, 1, 4, 3, 2], [3, 4, 10, 4, 1], [3, 7, 10, 1, 2]],
 ];
-const face = (id) => [[4, 8, 8, 7, SKIN], [5, 11, 2, 2, NIGHT], [9, 11, 2, 2, NIGHT], ...HATS[id].map(([x, y, w, h, tone]) => [x, y, w, h, OWNERS[id][tone]])];
+const face = (id) => [[4, 8, 8, 7, SKIN], [5, 11, 2, 2, DARK], [9, 11, 2, 2, DARK], ...HATS[id].map(([x, y, w, h, tone]) => [x, y, w, h, OWNERS[id][tone]])];
 const has = (name) => document.body.classList.contains(name);
 const svg = (rects, w = 16, h = 16) => `<svg class="px" viewBox="0 0 ${w} ${h}">${rects.map(([x, y, rw, rh, c]) => `<rect x="${x}" y="${y}" width="${rw}" height="${rh}" fill="${c}"/>`).join("")}</svg>`;
 const portrait = (id) => svg(face(id));
+const FLAME = ["#ffe08a", "#e8703c", "#b8432c"], CROWN = ["#ffe27a", "#dba83e", "#9a6a22"], CRASH = ["#fff3d0", "#c2453c", "#8c2a33"], SOFT = "#5f8a75"; // 밝은 단, 가운데 단, 어두운 단
 const ICONS = {
-  flame: [[7, 1, 2, 3, "#f4c232"], [5, 4, 6, 4, "#f4c232"], [4, 7, 8, 6, "#ee7a2c"], [6, 9, 4, 4, "#fff09c"], [5, 13, 6, 1, "#ee7a2c"]],
-  crown: [[2, 4, 2, 7, "#f4c232"], [7, 2, 2, 9, "#f4c232"], [12, 4, 2, 7, "#f4c232"], [2, 8, 12, 5, "#f4c232"], [2, 12, 12, 2, "#cb8a20"]],
-  left: [[5, 2, 6, 5, INK], [3, 8, 10, 6, INK]],
-  on: [[2, 6, 3, 4, INK], [5, 4, 3, 8, INK], [10, 5, 1, 6, INK], [12, 3, 1, 10, INK]],
-  off: [[2, 6, 3, 4, INK], [5, 4, 3, 8, INK], [10, 5, 1, 1, "#8c1f38"], [11, 6, 1, 1, "#8c1f38"], [12, 7, 1, 2, "#8c1f38"], [11, 9, 1, 1, "#8c1f38"], [10, 10, 1, 1, "#8c1f38"], [13, 5, 1, 2, "#8c1f38"], [13, 9, 1, 2, "#8c1f38"]],
+  flame: [[8, 0, 1, 2, FLAME[1]], [7, 1, 3, 4, FLAME[1]], [5, 4, 6, 3, FLAME[1]], [3, 6, 11, 3, FLAME[1]], [1, 8, 13, 5, FLAME[1]], [2, 13, 12, 1, FLAME[1]], [4, 14, 8, 2, FLAME[1]], [14, 8, 1, 5, FLAME[2]], [12, 13, 2, 1, FLAME[2]], [6, 9, 3, 2, FLAME[0]], [4, 11, 9, 2, FLAME[0]], [5, 13, 7, 1, FLAME[0]]],
+  crown: [[1, 3, 2, 9, CROWN[1]], [7, 1, 2, 11, CROWN[1]], [13, 3, 2, 9, CROWN[1]], [4, 6, 8, 6, CROWN[1]], [3, 7, 10, 5, CROWN[1]], [2, 13, 13, 2, CROWN[1]], [3, 14, 12, 1, CROWN[2]], [1, 3, 1, 9, CROWN[0]], [7, 1, 1, 3, CROWN[0]], [2, 13, 12, 1, CROWN[0]], [14, 5, 1, 7, CROWN[2]]],
+  left: [[5, 1, 6, 6, INK], [6, 0, 4, 8, INK], [3, 9, 10, 6, INK], [2, 10, 12, 5, INK], [5, 1, 1, 3, SOFT], [3, 9, 6, 1, SOFT], [2, 10, 1, 2, SOFT]],
+  on: [[1, 5, 3, 6, INK], [4, 4, 1, 8, INK], [5, 3, 1, 10, INK], [6, 2, 2, 12, INK], [10, 5, 1, 6, SOFT], [12, 3, 1, 2, INK], [13, 5, 1, 6, INK], [12, 11, 1, 2, INK]],
+  off: [[1, 5, 3, 6, INK], [4, 4, 1, 8, INK], [5, 3, 1, 10, INK], [6, 2, 2, 12, INK], [10, 5, 1, 1, WARN], [11, 6, 1, 1, WARN], [12, 7, 1, 2, WARN], [11, 9, 1, 1, WARN], [10, 10, 1, 1, WARN], [13, 5, 1, 2, WARN], [13, 9, 1, 2, WARN]],
   exit: [[2, 2, 7, 12, INK], [4, 4, 3, 8, PAPER], [10, 7, 4, 2, INK], [12, 5, 2, 6, INK], [14, 7, 1, 2, INK]],
   solo: [[3, 2, 4, 4, INK], [2, 7, 6, 7, INK], [10, 7, 4, 2, INK], [12, 5, 2, 6, INK], [14, 7, 1, 2, INK]],
-  crash: [[7, 1, 2, 5, "#b93a26"], [7, 10, 2, 5, "#b93a26"], [1, 7, 5, 2, "#b93a26"], [10, 7, 5, 2, "#b93a26"], [3, 3, 2, 2, "#b93a26"], [11, 3, 2, 2, "#b93a26"], [3, 11, 2, 2, "#b93a26"], [11, 11, 2, 2, "#b93a26"]],
+  crash: [[7, 0, 2, 16, CRASH[1]], [0, 7, 16, 2, CRASH[1]], [2, 2, 2, 2, CRASH[1]], [12, 2, 2, 2, CRASH[1]], [2, 12, 2, 2, CRASH[1]], [12, 12, 2, 2, CRASH[2]], [3, 3, 10, 10, CRASH[1]], [6, 3, 4, 10, CRASH[0]], [5, 5, 6, 6, CRASH[0]], [4, 6, 8, 4, CRASH[0]], [11, 11, 2, 2, CRASH[2]]],
   copy: [[2, 2, 8, 9, INK], [3, 3, 6, 7, PAPER], [6, 5, 8, 9, INK], [7, 6, 6, 7, PAPER]],
-  check: [[2, 8, 2, 2, "#35713f"], [4, 10, 2, 2, "#35713f"], [6, 12, 2, 2, "#35713f"], [8, 10, 2, 2, "#35713f"], [10, 8, 2, 2, "#35713f"], [12, 6, 2, 2, "#35713f"], [14, 4, 1, 2, "#35713f"]],
-  warn: [[7, 1, 2, 2, "#8c1f38"], [6, 3, 4, 3, "#8c1f38"], [4, 6, 8, 4, "#8c1f38"], [2, 10, 12, 4, "#8c1f38"], [7, 5, 2, 5, PAPER], [7, 11, 2, 2, PAPER]],
+  check: [[2, 8, 2, 2, GOOD], [4, 10, 2, 2, GOOD], [6, 12, 2, 2, GOOD], [8, 10, 2, 2, GOOD], [10, 8, 2, 2, GOOD], [12, 6, 2, 2, GOOD], [14, 4, 1, 2, GOOD]],
+  warn: [[7, 1, 2, 2, WARN], [6, 3, 4, 3, WARN], [4, 6, 8, 4, WARN], [2, 10, 12, 4, WARN], [7, 5, 2, 5, PAPER], [7, 11, 2, 2, PAPER]],
   prev: [[9, 3, 2, 10, INK], [7, 5, 2, 6, INK], [5, 7, 2, 2, INK]],
   next: [[5, 3, 2, 10, INK], [7, 5, 2, 6, INK], [9, 7, 2, 2, INK]],
   tree: [[4, 1, 8, 4, "#43894a"], [2, 4, 12, 6, "#43894a"], [4, 3, 5, 3, "#6dad50"], [7, 10, 2, 5, "#74433a"]],
@@ -292,16 +354,36 @@ const ICONS = {
   thing: [[4, 2, 8, 12, "#a4683f"], [3, 5, 10, 2, "#33314a"], [3, 10, 10, 2, "#33314a"], [5, 3, 2, 10, "#c98f55"]],
   edge: [[2, 4, 3, 10, "#ecd9c0"], [7, 4, 3, 10, "#ecd9c0"], [12, 4, 3, 10, "#ecd9c0"], [1, 7, 14, 2, "#cbb3a4"], [2, 2, 3, 2, "#fff3dc"], [7, 2, 3, 2, "#fff3dc"], [12, 2, 3, 2, "#fff3dc"]],
   faded: [[1, 3, 14, 6, FADED[1]], [1, 9, 14, 5, "#b0a396"], [1, 8, 14, 1, FADED[0]], [4, 4, 3, 2, FADED[2]]],
-  jump: [[2, 9, 2, 3, "#2b1409"], [3, 6, 2, 3, "#2b1409"], [5, 4, 3, 2, "#2b1409"], [8, 3, 4, 2, "#2b1409"], [12, 4, 3, 2, "#2b1409"], [15, 6, 2, 3, "#2b1409"], [14, 9, 5, 2, "#2b1409"], [15, 11, 3, 2, "#2b1409"], [16, 13, 1, 1, "#2b1409"], [7, 9, 6, 3, "#fff4da"], [7, 12, 6, 4, "#c2a596"]],
 };
-const icon = (name) => (name === "jump" ? svg(ICONS.jump, 20, 16) : svg(ICONS[name]));
-const streakOf = (count) => `<span class="row" style="gap:0">${icon("flame")}<span class="num">${count}</span></span>`;
+const icon = (name) => svg(ICONS[name]);
+const streakOf = (count, unit = "") => `<span class="streak t">${icon("flame")}<span><span class="num">${count}</span>${unit}</span></span>`;
 
 // 배율. DESIGN.md의 "Scale".
 const CELL = 24, VIEW_CELLS = 15, GRID_CELLS = 72, VIEW_LEAD_CELLS = 2, VIEW_OUTSIDE_CELLS = 8, SEEN_ABOVE_CELLS = 4, SEEN_BELOW_CELLS = 0.5;
 const fit = {};
-// 결과의 가운데 판이 오를 수 있는 위 끝(u): 도구의 누르는 곳(가장 좁은 꼴) 왼쪽에서 끝나면 가장자리, 아니면 위 띠 아래.
-const lift = (w) => ((fit.wu - w) / 2 >= (solo || leave !== "none" ? 88 : 44) ? (has("small") ? 6 : 8) : 40);
+// 결과의 판(DESIGN.md "Result"). 위에서부터의 높이(u)이고, least는 그 배치를 쓰는 가장 낮은 자리다. 줄은 17~24u, 폭은 300u까지다.
+const RESULT = {
+  regular: { least: 344, top: 9, first: 24, gap1: 4, second: 16, gap2: 5, rows: 0, gap3: 5, mine: 16, gap4: 3, next: 14, foot: 8 },
+  tight: { least: 264, top: 7, first: 24, gap1: 1, second: 16, gap2: 4, rows: 0, gap3: 4, mine: 16, gap4: 1, next: 14, foot: 7 },
+  line: { least: 0, top: 7, first: 16, gap2: 2, rows: 0, gap3: 2, next: 14, foot: 6 },
+};
+const TWO_TOOLS = solo || leave !== "none"; // 소리 옆에 버튼이 하나 더 있는가
+const NO_MINE = state === "visitor" || state === "late" || state === "dropped"; // "내 결과"가 없는 사람
+function resultPanel() {
+  const W = Math.floor(fit.wu), H = Math.floor(fit.hu), c = fit.cell / fit.u, beside = Math.max(2 * c, 42), below = (49 / 24) * c + 25;
+  const under = W < 300 + 2 * beside && H - 2 * below >= RESULT.tight.least, room = H - 2 * (under ? below : 8);
+  const kind = Object.keys(RESULT).find((k) => room >= RESULT[k].least), { least, ...parts } = RESULT[kind], sum = () => Object.values(parts).reduce((a, b) => a + b);
+  const row = Math.max(17, Math.min(24, Math.floor((room - sum()) / 10)));
+  if (NO_MINE && kind !== "line") parts.mine = parts.gap4 = 0;
+  parts.rows = 10 * row;
+  const h = sum(), y = Math.round((H - h) / 2);
+  let w = Math.min(300, W - 16), x = Math.round((W - w) / 2);
+  if (y < 40 && x + w > W - 40) { w = Math.min(300, W - 48); x = W - 40 - w; } // 소리 버튼의 왼쪽에 세운다
+  // 판이 위 띠(40u)에 들면 옆 버튼을 좁히고, 그래도 닿으면 소리 버튼의 아래로 내린다.
+  const side = (W - 300) / 2, tools = y >= 40 ? {} : { bare: side < 150, alone: side < 109, column: TWO_TOOLS && side < 88 };
+  const at = {}; let down = 0; for (const [k, v] of Object.entries(parts)) { at[k] = [down, v]; down += v; }
+  return { kind, row, x, y, w, h, at, tools };
+}
 function measure() {
   const dpr = devicePixelRatio;
   const wd = Math.round(innerWidth * dpr), hd = Math.round(innerHeight * dpr);
@@ -315,9 +397,9 @@ function measure() {
   c.toggle("portrait", fit.hu > fit.wu);
   c.toggle("stack", fit.wu < 480);
   c.toggle("narrow", fit.wu < 560);
-  c.toggle("r-tight", fit.hu < lift(300) + 273 + (has("small") ? 6 : 8));
   c.toggle("h-tight", fit.hu < 270 || (fit.wu < 480 && fit.hu < 400));
   c.add(`s-${screen}`);
+  fit.result = resultPanel();
 }
 
 // 판. 가장 읽기 어려운 바탕이 되게 열 색의 담, 시든 담, 나무, 바위를 빽빽이 깐다.
@@ -337,7 +419,7 @@ const UNSEEN = (screen === "watch" && state === "wait") || (screen === "result" 
 const OUT = (() => {
   const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], early = [3, 6, 8], but = (...alive) => all.filter((id) => !alive.includes(id));
   if (screen === "play") return state === "countdown" ? [] : state === "gain" ? [...early, 5, 7, 9] : early;
-  if (screen === "watch") return { out: [ME], follow: [ME, 8, 6], followai: [ME, 8, 6, 3, 9, 4, 1], solo: [ME, 8, 6], joined: [], back: early, reconnect: [ME] }[state] ?? [];
+  if (screen === "watch") return { out: [ME], follow: [ME, 8, 6], followai: [ME, 8, 6, 3, 9, 4, 1], notices: [ME, 8, 6, 3], solo: [ME, 8, 6], joined: [], back: early, reconnect: [ME] }[state] ?? [];
   if (screen === "result") return state === "nowinner" ? all : but(FIRST);
   return [];
 })();
@@ -412,7 +494,7 @@ function drawBoard() {
   const here = toScreen(world.runners[0].x + 0.5, world.runners[0].y + 0.5);
   view.me = { x: here.x / fit.dpr, y: here.y / fit.dpr };
   view.marks = [];
-  if (UNSEEN) { g.fillStyle = "#1f3a2c"; g.fillRect(0, 0, fit.wd, fit.hd); return; }
+  if (UNSEEN) { g.fillStyle = COLORS.NIGHT; g.fillRect(0, 0, fit.wd, fit.hd); return; }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const px = x * CELL, py = y * CELL;
     if (x >= 0 && y >= 0 && x < GRID_CELLS && y < GRID_CELLS) {
@@ -427,7 +509,7 @@ function drawBoard() {
   const PLASTER = ["#f6e0ba", "#f2c49c", "#c3dabb", "#bed4da", "#ebb8ae"], ROOFS = ["#c25746", "#60739c", "#955a83", "#6b8a5a", "#d3893c"];
   for (let x = 0, i = 0; x < GRID_CELLS; i++) {
     const w = i % 2 ? 4 : 5, px = x * CELL;
-    box(px, -96, w * CELL, 96, PLASTER[i % 5]); box(px, -96, w * CELL, 40, ROOFS[i % 5]); box(px, -58, w * CELL, 3, NIGHT);
+    box(px, -96, w * CELL, 96, PLASTER[i % 5]); box(px, -96, w * CELL, 40, ROOFS[i % 5]); box(px, -58, w * CELL, 3, DARK);
     box(px + 10, -30, 16, 30, "#74433a"); box(px + 36, -40, 20, 16, "#8fc0cc"); box(px + w * CELL - 2, -96, 2, 96, "#9c8089");
     x += w;
   }
@@ -453,7 +535,7 @@ function drawBoard() {
   const mine = playing && screen === "play" || (screen === "result" && state !== "visitor");
   if (screen === "play" && state === "countdown") { // 출발 화살표. 바닥에 그려 서 있는 것에 가려진다.
     const a = toScreen(me.x + 0.5 + STEP[me.dir][0] * 1.2, me.y + 0.5 + STEP[me.dir][1] * 1.2);
-    g.save(); g.translate(a.x, a.y); g.rotate((me.dir * Math.PI) / 2); g.fillStyle = "#fffbe6"; g.strokeStyle = NIGHT; g.lineWidth = z;
+    g.save(); g.translate(a.x, a.y); g.rotate((me.dir * Math.PI) / 2); g.fillStyle = "#fffbe6"; g.strokeStyle = DARK; g.lineWidth = z;
     g.beginPath(); g.moveTo(0, -8 * z); g.lineTo(8 * z, 4 * z); g.lineTo(-8 * z, 4 * z); g.closePath(); g.fill(); g.stroke(); g.restore();
   }
   for (let y = y0; y <= y1; y++) {
@@ -475,10 +557,12 @@ function drawBoard() {
     const text = String(streakNow(r.id)), k = fit.ui, w = (14 + text.length * 10) * k, h = 16 * k;
     const head = toScreen(r.x + 0.5, r.y);
     const left = head.x - Math.round(w / 2), top = head.y - 25 * z - k - h;
-    g.fillStyle = NIGHT; g.fillRect(left, top, w, h);
-    g.fillStyle = "#f4c232"; g.fillRect(left + 4 * k, top + 3 * k, 6 * k, 10 * k); g.fillStyle = "#ee7a2c"; g.fillRect(left + 3 * k, top + 7 * k, 8 * k, 6 * k); g.fillStyle = "#fff09c"; g.fillRect(left + 5 * k, top + 8 * k, 4 * k, 5 * k);
-    g.fillStyle = PAPER; g.font = `${15 * k}px ${getComputedStyle(document.body).fontFamily}`; g.textBaseline = "alphabetic"; g.textAlign = "center";
-    [...text].forEach((digit, i) => g.fillText(digit, left + (17 + i * 10) * k, top + 15 * k));
+    g.fillStyle = COLORS.NIGHT; g.fillRect(left + k, top, w - 2 * k, h); g.fillRect(left, top + k, w, h - 2 * k);
+    for (const [x, y, fw, fh, color] of [[3, 0, 1, 2, FLAME[1]], [2, 1, 2, 3, FLAME[1]], [0, 3, 1, 5, FLAME[1]], [6, 3, 1, 2, FLAME[1]], [0, 4, 7, 4, FLAME[1]], [1, 8, 6, 2, FLAME[1]], [7, 5, 1, 3, FLAME[2]], [1, 6, 5, 2, FLAME[0]], [2, 8, 4, 1, FLAME[0]]]) { g.fillStyle = color; g.fillRect(left + (3 + x) * k, top + (3 + y) * k, fw * k, fh * k); }
+    // 숫자 한 칸은 0.6416em. 불꽃의 오른쪽에 남은 칸의 가운데에 놓고, 기준선은 가운데에서 0.36em 아래다.
+    const digitW = 12 * 0.6416, start = 12 + (text.length * (10 - digitW)) / 2;
+    g.fillStyle = COLORS.ON_ACTION; g.font = `600 ${12 * k}px ${getComputedStyle(document.body).fontFamily}`; g.textBaseline = "alphabetic"; g.textAlign = "center";
+    [...text].forEach((digit, i) => g.fillText(digit, left + (start + (i + 0.5) * digitW) * k, top + Math.round((8 + 0.36 * 12) * k)));
     view.marks.push({ id: r.id, x: left / fit.dpr, y: top / fit.dpr, w: w / fit.dpr, h: h / fit.dpr });
   }
 }
@@ -490,13 +574,10 @@ function drawMap() {
   canvas.width = canvas.height = size;
   const g = canvas.getContext("2d"), k = fit.ui;
   const followed = view.focus?.id ?? ME;
-  for (const r of [...world.runners].reverse()) {
+  for (const r of [...world.runners].sort((a, b) => (a.id === followed) - (b.id === followed))) {
     if (gone(r)) continue;
-    const big = r.id === followed, s = (big ? 7 : 5) * k;
-    const x = Math.min(Math.max(((r.x + 0.5) / GRID_CELLS) * size - s / 2, 0), size - s), y = Math.min(Math.max(((r.y + 0.5) / GRID_CELLS) * size - s / 2, 0), size - s);
-    g.fillStyle = big ? "#fffbe6" : INK; g.fillRect(Math.round(x), Math.round(y), s, s);
-    if (big) { g.fillStyle = INK; g.fillRect(Math.round(x) - k, Math.round(y) - k, s + 2 * k, k); g.fillRect(Math.round(x) - k, Math.round(y) + s, s + 2 * k, k); g.fillRect(Math.round(x) - k, Math.round(y), k, s); g.fillRect(Math.round(x) + s, Math.round(y), k, s); }
-    g.fillStyle = OWNERS[r.id][1]; g.fillRect(Math.round(x) + (big ? 2 : 1) * k, Math.round(y) + (big ? 2 : 1) * k, s - (big ? 4 : 2) * k, s - (big ? 4 : 2) * k);
+    const s = (r.id === followed ? 7 : 4) * k, at = (v) => Math.round(Math.min(Math.max(((v + 0.5) / GRID_CELLS) * size - s / 2, 0), size - s));
+    g.fillStyle = OWNERS[r.id][1]; g.fillRect(at(r.x), at(r.y), s, s);
   }
 }
 
@@ -507,22 +588,22 @@ const o = (name, extra = "") => `data-o="${name}" ${extra}`;
 const tools = (on = armed, tight = {}) => {
   const inRoom = screen !== "home" && !solo;
   const shown = solo || (inRoom && (leave === "corner" || (leave === "between" && screen !== "play" && screen !== "lobby")));
-  // 한 번 누른 동안은 버튼의 글이 알린다. 좁은 창에서는 그동안 소리 도구를 숨긴다.
-  const off = state === "soloonly", pressed = on && shown && !off, alone = pressed && (has("stack") || tight.alone);
+  // 한 번 누른 동안은 버튼의 글이 알린다. 좁은 창에서는 그동안 소리 도구를 숨긴다. 결과의 판에 닿아 소리의 아래로 내려온 것은 숨기지 않고 판 위로 겹쳐 넓어진다.
+  const off = state === "soloonly", pressed = on && shown && !off, alone = pressed && !tight.column && (has("stack") || tight.alone);
   const label = pressed ? "한 번 더" : has("narrow") || tight.bare ? "" : solo ? "혼자 하는 중" : "나가기";
   const exit = shown ? `<button class="tool exit ${pressed ? "armed" : ""}" type="button" ${off ? "disabled" : ""} ${o("exit")}>${label ? `<span class="t label">${label}</span>` : ""}${pressed ? "" : icon(solo ? "solo" : "exit")}</button>` : "";
   const sound = screen === "lobby" || alone ? "" : `<button class="tool" type="button" ${o("sound")}>${icon("on")}</button>`;
-  return `<div class="corner" ${o("corner")}>${sound}${exit}</div>`;
+  return `<div class="corner ${tight.column ? "column" : ""}" ${o("corner")}>${sound}${exit}</div>`;
 };
 const mapPanel = (counted) => `<div class="panel map ${counted ? "counted" : ""}" ${o("map", 'data-column="left"')}><canvas></canvas>${counted ? `<div class="alive row t">${icon("left")}<span><span class="num">${10 - OUT.length}</span>/10</span></div>` : ""}</div>`;
-const notices = (...list) => `<div class="notices" ${o("notices")}>${list.map(([who, what]) => `<div class="panel notice">${portrait(who)}${icon("crash")}${what}</div>`).join("")}</div>`;
+const notices = (...list) => `<div class="notices" ${o("notices")}>${list.slice(0, has("compact") || has("portrait") ? 2 : 3).map(([who, what]) => `<div class="panel low notice">${portrait(who)}${icon("crash")}${what}</div>`).join("")}</div>`;
 const veil = () => `<div class="veil" ${o("veil")}><div class="panel"><div class="big t">다시 붙는 중<span class="dots"></span></div><div class="t">붙을 때까지 조작이 먹지 않는다</div></div></div>`;
 const how = () => `<span class="for-touch">밀어서 꺾고, 버튼으로 담을 넘는다</span><span class="for-keys">방향키로 꺾고, 스페이스로 담을 넘는다</span>`;
 
 const screens = {
   home() {
     const busy = state === "loading" || state === "joining" || state === "invite";
-    const status = state === "loading" ? `<div class="status t">그림을 받는 중<span class="dots"></span></div>` : busy ? `<div class="status t">방에 들어가는 중<span class="dots"></span></div>`
+    const status = state === "loading" ? `<div class="status t"><span>그림을 받는 중<span class="dots"></span></span></div>` : busy ? `<div class="status t"><span>방에 들어가는 중<span class="dots"></span></span></div>`
       : state === "reason" ? `<div class="status warn" ${o("reason")}>${icon("warn")}<span>사이트가 새로 올라와 방이 닫혔다</span></div>` : "";
     const rooms = state !== "noroom" && state !== "invite";
     const join = `<div class="joins"><button class="btn primary join" type="button" ${busy ? "disabled" : ""} ${o("join")}>게임 참여</button>${state === "reason" ? `<button class="btn" type="button" ${o("solo")}>혼자 하기</button>` : ""}</div>`;
@@ -540,35 +621,35 @@ const screens = {
     const out = leave === "between" ? `<button class="btn exit" type="button" ${o("exit")}>나가기${icon("exit")}</button>` : "";
     return `<div class="shade"></div><div class="menu lobby-menu ${leave === "corner" ? "banded" : ""}" style="flex-direction:column;gap:calc(8*var(--u))">
       <div class="panel card lobby" ${o("card")}>
-        <div class="head"><span class="t">비밀방 코드</span><span class="t">${icon("left").replace('class="px"', 'class="px" style="display:inline-block;vertical-align:calc(-3*var(--u))"')} <span class="num">10</span>/10명</span></div>
+        <div class="head"><span class="t">비밀방 코드</span><span class="t">${icon("left").replace('class="px"', 'class="px" style="display:inline-block;vertical-align:calc(-4*var(--u))"')} <span class="num">10</span>/10명</span></div>
         <div class="codeword t" ${o("codeword")}>K7M2QX</div>
         <div class="link"><span class="url cut">forkomos.example/g/ivy-alley?room=K7M2QX</span><button class="btn ${state === "copied" ? "done" : ""}" type="button" ${o("copy")}>${state === "copied" ? `복사됨${icon("check")}` : `링크 복사${icon("copy")}`}</button></div>
         <div class="foot">${start}${out}</div>
       </div><p class="how" ${o("how")}>${how()}</p></div>${tools()}${state === "reconnect" ? veil() : ""}`;
   },
   play() {
-    const jumps = state === "spent" ? 0 : state === "countdown" ? 3 : 2;
-    const guide = state === "countdown" ? `<div class="zone"><div class="panel guide" ${o("guide")}>${how()}</div></div>` : "";
-    const many = has("compact") || has("portrait") ? 2 : 3;
-    return `${mapPanel(true)}<div class="panel strip" ${o("strip")}><span class="t"><span class="num">999999</span>점</span>${state === "gain" ? `<span class="gain t" ${o("gain")}>+10</span>` : state === "countdown" ? `<span class="gain t" ${o("count")}>출발 2</span>` : ""}</div>
-      ${state === "gain" ? notices(...[[5, portrait(ME)], [7, icon("tree")], [9, icon("exit")]].slice(0, many)) : ""}${tools()}
-      <button class="jump ${jumps ? "" : "spent"}" type="button" ${o("jump", 'data-column="right"')}>${icon("jump")}<span class="label t">담 넘기</span><span class="pips">${[0, 1, 2].map((i) => `<i class="${i < jumps ? "on" : ""}"></i>`).join("")}</span></button>
+    const guide = state === "countdown" ? `<div class="zone"><div class="panel low fit guide t" ${o("guide")}>${how()}</div></div>` : "";
+    const full = { used: 0, half: 32 }[state] ?? 64; // 담 넘기가 찬 줄의 수(64줄)
+    const jump = `<button class="jump ${full === 64 ? "ready" : "filling"}" type="button" style="--full:${full}" ${o("jump", 'data-column="right"')}>${full < 64 ? `<span class="spent">담 넘기</span>` : ""}${full ? `<span class="ready ${state === "pressed" ? "down" : ""}">담 넘기</span>` : ""}</button>`;
+    return `${mapPanel(true)}<div class="panel low fit strip" ${o("strip")}><span class="t"><span class="num">999999</span>점</span>${state === "gain" ? `<span class="gain t" ${o("gain")}>+10</span>` : state === "countdown" ? `<span class="gain t" ${o("count")}>출발 2</span>` : ""}</div>
+      ${state === "gain" ? notices([5, portrait(ME)], [7, icon("tree")], [9, icon("exit")]) : ""}${tools()}
+      ${jump}
       ${guide}${state === "reconnect" ? veil() : ""}`;
   },
   watch() {
     if (state === "wait") return `<div class="menu"><div class="panel waitbox" ${o("card")}><div class="big">다음 판을 기다리는 중</div><p>다음 판이 열리면 함께 출발한다</p><p>${how()}</p></div></div>${tools()}`;
     const compact = has("compact");
     const fresh = state === "joined" || state === "back"; // 탈락하지 않고 구경하는 사람: 내 결과가 없고 까닭이 보인다
-    const mine = fresh ? "" : `<div class="panel" ${o("mine")}>${state === "out" ? `<div class="big t">탈락</div>` : ""}
+    const mine = fresh ? "" : `<div class="panel ${compact && state !== "out" ? "low fit" : ""}" ${o("mine")}>${state === "out" ? `<div class="big t">탈락</div>` : ""}
       <div class="row t"><span><span class="num">10</span>등</span><span><span class="num">999999</span>점</span>${streakOf(streakNow(ME))}${compact ? `${icon("crash")}${portrait(1)}` : ""}</div>${compact ? "" : `<div class="row t">${CAUSE}</div>`}</div>`;
     const why = state === "joined" ? "판이 도는 중에 들어왔다" : state === "back" ? "끊겼다 돌아왔다" : "구경 중";
     const swap = `<span class="row t">${icon("prev")}${portrait(FOLLOWED)}${icon("next")}${compact ? "" : `<span class="for-touch">밀어서 바꾸기</span><span class="for-keys">방향키로 바꾸기</span>`}</span>`;
-    const guide = state === "out" ? "" : `<div class="panel spect ${compact ? "row" : ""}" ${o("spect")}>${compact ? swap : ""}<div class="says"><span class="t">${why}</span><span class="t">다음 판부터 뛴다</span></div>${compact ? "" : swap}</div>`;
+    const guide = state === "out" ? "" : `<div class="panel spect ${compact ? "low fit row" : ""}" ${o("spect")}>${compact ? swap : ""}<div class="says"><span class="t">${why}</span><span class="t">다음 판부터 뛴다</span></div>${compact ? "" : swap}</div>`;
     return `${mapPanel(true)}
-      ${state === "follow" || state === "solo" ? notices([8, icon("tree")], [6, portrait(1)]) : ""}${tools()}<div class="band">${mine}${guide}</div>${state === "reconnect" ? veil() : ""}`;
+      ${state === "follow" || state === "solo" ? notices([8, icon("tree")], [6, portrait(1)]) : state === "notices" ? notices([8, icon("tree")], [6, portrait(1)], [3, portrait(4)]) : ""}${tools()}<div class="band">${mine}${guide}</div>${state === "reconnect" ? veil() : ""}`;
   },
   result() {
-    const none = state === "nowinner", played = state !== "visitor" && state !== "late", told = played && state !== "dropped", compact = has("compact"), two = has("r-tight");
+    const none = state === "nowinner", played = state !== "visitor" && state !== "late", { kind, at } = fit.result, line = kind === "line";
     const mineWon = state === "won" || state === "solo";
     // 한 줄은 [캐릭터, 이름, 점수]. 사람은 머리 위에 연승 수가 있는 캐릭터(HUMANS)이고 나머지는 AI다. 혼자 하는 판은 나와 AI 아홉이다.
     const others = (solo ? [[1, "아지랑이"], [5, "산들바람"], [4, "도토리"], [7, "조약돌"], [0, "달맞이"], [9, "우물가"], [3, "이끼"], [6, "저녁놀"], [8, "기와"]]
@@ -580,16 +661,18 @@ const screens = {
     const order = mineWon ? [me, ...others] : state === "aiwon" ? [others[1], others[3], others[4], others[0], others[2], ...others.slice(5), me] : state === "dropped" ? [...others.slice(0, 6), me, ...others.slice(6)] : [...others, me];
     const human = (id) => id in HUMANS && !(solo && id !== ME);
     // 1등 없음은 마지막까지 남은 쪽이 모두 같은 걸음에 탈락한 판이다. 견본은 둘이라 둘 다 2등이고 점수가 높은 쪽이 위다.
-    const rows = order.map(([id, name, score], i) => `<div class="line ${played && id === ME ? "me" : ""}"><span class="rank t num">${none && i < 2 ? 2 : i + 1}</span>${portrait(id)}<span class="name cut">${name}</span>${!two && human(id) ? `<span class="streak">${streakOf(streakNow(id))}</span>` : ""}<span class="score t num">${score}</span></div>`);
-    const [first, winner, top] = order[0], streak = human(first) ? streakOf(streakNow(first)) : "";
-    const head = none ? (compact ? `<div class="row"><span class="t">1등 없음</span><span class="t cut">마지막에 함께 탈락했다</span></div>` : `<div class="big t">1등 없음</div><div class="t">마지막에 함께 탈락했다</div>`)
-      : compact ? `<div class="row">${icon("crown")}<span class="t">1등</span>${portrait(first)}${winner ? `<span class="cut">${winner}</span>` : ""}<span class="t"><span class="num">${top}</span>점</span>${streak}${mineWon ? `<span class="t">안고 간다</span>` : ""}</div>`
-      : `<div class="row">${icon("crown")}<span class="big t">1등</span>${portrait(first)}${winner ? `<span class="cut">${winner}</span>` : ""}</div><div class="row"><span class="t"><span class="num">${top}</span>점</span>${streak ? `<span class="row t" style="gap:0">${streak}연승</span>` : ""}</div>`;
+    const rows = order.map(([id, name, score], i) => `<div class="line ${played && id === ME ? "me" : ""}"><span class="rank t num">${none && i < 2 ? 2 : i + 1}</span>${portrait(id)}<span class="name cut">${name}</span>${human(id) ? streakOf(streakNow(id)) : ""}<span class="score t num">${score}</span></div>`);
+    const [first, winner, top] = order[0], streak = human(first) ? streakOf(streakNow(first), "연승") : "";
+    const part = (key, name, html) => `<div class="${name}" style="top:calc(${at[key][0]} * var(--u));height:calc(${at[key][1]} * var(--u))">${html}</div>`;
+    const topScore = `<span class="t"><span class="num">${top}</span>점</span>`, who = `${icon("crown")}<span class="t place ${line ? "" : "big"}">1등</span>${portrait(first)}${winner ? `<span class="cut">${winner}</span>` : ""}`;
+    const together = "마지막에 함께 탈락했다";
+    const head = none ? part("first", "first win", `<span class="t ${line ? "" : "big"}">1등 없음</span>${line ? `<span class="t apart">${together}</span>` : ""}`) + (line ? "" : part("second", "second win", together))
+      : part("first", "first win", `${who}${line ? `<span class="end">${streak}${topScore}</span>` : ""}`) + (line ? "" : part("second", "second win", topScore + streak));
     const best = `<span>내 최고 <span class="num">999999</span>점</span>`;
-    const mine = !told ? "" : compact ? `<span class="row t">${mineWon ? "" : `${icon("crash")}${portrait(1)}`}${best}</span>`
-      : `<div class="mine t" ${o("mine")}><span class="row">${mineWon ? "점수를 안고 간다" : CAUSE}</span>${best}</div>`;
-    const next = `<div class="next">${compact ? mine : ""}<span class="t">다음 판까지 <span class="num">3</span></span><div class="bar"><i></i></div></div>`;
-    const list = `<div class="panel list" ${o("list")}><div class="win" ${o("win")}>${head}</div><div class="rows">${rows.join("")}</div>${compact ? "" : mine}${next}</div>`;
+    const mine = NO_MINE || line ? "" : part("mine", "mine", `<span class="row">${mineWon ? "점수를 안고 간다" : CAUSE}</span>${best}`);
+    const short = NO_MINE || !line ? "" : `${mineWon ? "<span>안고 간다</span>" : `<span class="icons">${icon("crash")}${portrait(1)}</span>`}${best}`;
+    const next = part("next", "next", `${short}<span>다음 판까지 <span class="num">3</span></span><div class="bar"><i></i></div>`);
+    const list = `<div class="panel list r-${kind}" ${o("list")}>${head}${part("rows", "rows", rows.join(""))}${mine}${next}</div>`;
     return `${UNSEEN ? "" : mapPanel()}${state === "lost" || state === "reconnect" ? notices([4, icon("tree")], [5, portrait(1)]) : ""}${list}${tools()}${state === "reconnect" ? veil() : ""}`;
   },
 };
@@ -616,26 +699,23 @@ function render() {
   // 도구의 자리: 한 번 누른 동안의 넓이까지 비워 둔다.
   const widest = Math.max(...[false, true].map((on) => { ui.insertAdjacentHTML("beforeend", `<div style="position:absolute;visibility:hidden">${tools(on)}</div>`); const w = ui.lastChild.firstChild.getBoundingClientRect().width; ui.lastChild.remove(); return w; }));
   ui.style.setProperty("--tools", `${widest ? widest + 20 * fit.u : 0}px`);
+  // 낮은 판의 폭은 8의 배수 + 4라야 기와가 잘리지 않는다.
+  for (const e of ui.querySelectorAll(".fit")) e.style.width = `calc(${Math.ceil(e.getBoundingClientRect().width / fit.u / 8 - 0.01) * 8 + 4} * var(--u))`;
+  const near = (e, box) => { const a = e.getBoundingClientRect(), b = box.getBoundingClientRect(), g = 4 * fit.u; return a.left < b.right + g && b.left < a.right + g && a.top < b.bottom + g && b.top < a.bottom + g; };
+  // 구경: 아래 띠에 4u 안으로 닿는 알림의 자리는 쓰지 않는다.
+  for (const box of ui.querySelectorAll(".band .panel")) for (const e of ui.querySelectorAll(".notice")) if (near(e, box)) e.remove();
   const list = ui.querySelector(".list");
-  if (list && screen === "result") {
-    // 가운데 판(DESIGN.md "Result"): 1등이 설 띠를 남기며 줄을 키우고, 닿는 도구는 좁히고, 닿는 알림과 지도는 뺀다.
-    const two = c.contains("r-tight"), m = c.contains("small") ? 6 : 8, rows = two ? 5 : 10, fixed = c.contains("compact") ? 47 : 103;
-    const w = two ? Math.min(Math.floor(fit.wu) - 2 * m, 420) : 300, side = (fit.wu - w) / 2, cell = fit.cell / fit.u;
-    const under = (49 / 24) * cell + 25, keep = !two && side < Math.max(2 * cell, 42) && fit.hu >= 2 * under + fixed + 17 * rows ? under : 40;
-    const row = Math.max(17, Math.min(22, Math.floor((fit.hu - 2 * keep - fixed) / rows)));
-    ui.style.setProperty("--row", `calc(${row} * var(--u))`);
-    list.style.width = `calc(${w} * var(--u))`;
-    const h = list.getBoundingClientRect().height / fit.u, top = Math.max(lift(w), Math.round((fit.hu - h) / 2));
-    list.style.left = `calc(${Math.round(side)} * var(--u))`;
-    list.style.top = `calc(${top} * var(--u))`;
-    if (top < 40) ui.querySelector(".corner").outerHTML = tools(armed, { bare: side < 179, alone: side < 129 });
-    const near = (e) => { const a = e.getBoundingClientRect(), b = list.getBoundingClientRect(), g = 4 * fit.u; return a.left < b.right + g && b.left < a.right + g && a.top < b.bottom + g && b.top < a.bottom + g; };
+  if (list) {
+    const { row, x, y, w, h, tools: form } = fit.result;
+    for (const [k, v] of Object.entries({ left: x, top: y, width: w, height: h })) list.style[k] = `calc(${v} * var(--u))`;
+    list.style.setProperty("--row", `calc(${row} * var(--u))`);
+    list.style.setProperty("--row-icon", `calc(${Math.floor((row - 16) / 2)} * var(--u))`);
+    ui.querySelector(".corner").outerHTML = tools(armed, form);
+    const bar = ui.querySelector(".bar"); // 막대를 놓을 폭이 8u도 남지 않으면 뺀다
+    if (bar.getBoundingClientRect().width < 8 * fit.u) bar.remove();
     const map = ui.querySelector(".map"), told = ui.querySelector(".notices");
-    if (map && near(map)) { map.remove(); told?.remove(); } else if (told && near(told)) told.remove();
+    if (map && near(map, list)) { map.remove(); told?.remove(); } else if (told && near(told, list)) told.remove();
   }
-  // 낮은 비밀방 대기: 링크 칸이 45u보다 좁아지면 빼고 복사 버튼이 그 열을 쓴다.
-  const url = ui.querySelector("body.compact .lobby .url");
-  if (url && url.getBoundingClientRect().width < 45 * fit.u) { url.nextElementSibling.style.flex = "1"; url.remove(); }
   camera();
   drawBoard();
   if (screen === "play" && state === "countdown") { // 안내는 내가 없는 쪽에 둔다.
