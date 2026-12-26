@@ -37,7 +37,7 @@ Five screens, as in the game design doc. Rows are the states the mock can open (
 | Private room lobby (`lobby`) | host, guest, link copied, reconnecting | landscape and portrait |
 | Play (`play`) | countdown, running, notices + gain, jumps spent, solo, solo where rooms do not exist, solo pressed once, reconnecting | landscape and portrait |
 | Spectate (`watch`) | just eliminated, following a human, following an AI (every human is out), joined mid-round, came back after a drop, waiting for the board, solo, reconnecting | landscape and portrait |
-| Result (`result`) | eliminated and a human won, I won, eliminated and an AI won, no winner, did not play, no board data, solo (I won), solo and eliminated (an AI won), reconnecting | landscape and portrait |
+| Result (`result`) | eliminated and a human won, I won, eliminated and an AI won, no winner, did not play, came late (no board), came back after a drop (no board), solo (I won), solo and eliminated (an AI won), reconnecting | landscape and portrait |
 
 Devices: phones held sideways, tablets and PCs. 16:9 landscape is the base, and the Forkomos listing says Mobile friendly, Landscape. The board fills the window whatever its shape, so portrait works too: the game never locks orientation and never asks the player to rotate.
 
@@ -51,7 +51,7 @@ These are the game design doc's rules ("판이 보이는 범위와 배율"). Thi
 | Filling the window | The board fills the window. A larger window shows more of the map; there are no bars and no fractional stretch |
 | Aspect ratio | Short side: 15–16.7 cells at the checked sizes, 7.5 at the 320×180 DPR 1 floor, and 22.5 → 11.3 where the scale flips (959×539 → 960×540 at DPR 1). Long side: 26.7 cells at 16:9, up to 35 on longer phones, 21 at 4:3. The extra view on long screens is not cropped |
 | Follow | The camera follows me directly. Only while I run along the window's short side it leads by `VIEW_LEAD_CELLS` = 2, moving there over about `VIEW_LEAD_SECONDS` = 1 s. It moves in whole device px |
-| Map edges | Up and down the camera stops at the map's edge (at the top it shows the houses, 4 cells above the top row). Left and right it shows up to `VIEW_OUTSIDE_CELLS` = 8 cells outside the wall |
+| Map edges | Up and down the camera stops at the map's edge (at the top it shows the houses, 4 cells above the top row). Left and right it shows up to `VIEW_OUTSIDE_CELLS` = 8 cells outside the wall. Spectate shows more below the map and the result more on every side (see Spectate, Result) |
 | Portrait | Same rules; the long side is vertical |
 
 ### Supported window range
@@ -73,14 +73,14 @@ Forkomos opens the game in a frame before full screen. What each frame gives:
 | Frame | Typical size | Layout space | What changes |
 |---|---|---|---|
 | 16:9 on a phone held upright | 360–430 × 203–242 CSS px | 360–430 × 203–242 u, cell 12–16 u | Short tier (see Layout). Everything fits and stays pressable |
-| 4:3 on a desktop page | about 640×480 to 1024×768 CSS px | 400–640 × 300–480 u | Regular tier; narrow ones use the tight home. The result is in one column, except in a solo round in frames under 476 u wide and 321 u tall |
+| 4:3 on a desktop page | about 640×480 to 1024×768 CSS px | 360–719 × 270–539 u at DPR 1, 420–559 × 315–419 u at DPR 2 | Regular tier; narrow ones use the tight home. The result is in one column, except in frames from 720×540 to 775×581 CSS px at DPR 1 (360–387.5 u wide, 270–290.5 u tall), and in a solo round in frames under 476 u wide and 321 u tall |
 | 9:16 | 320–430 CSS px wide | portrait tier | Same as a phone held upright in full screen |
 
 Known limits inside the supported range. c = one cell in u (see Scale); the top band is 36 u tall. Every width, height and overlap here and in "Clear zone" is counted from the size of a panel or chip. The 1 u outer line the game draws outside that size (see Components) is not counted: it reaches 1 u further than these figures, so in any window it can lap 1 u onto a wall cell at the map's edge or onto the edge of a streak mark.
 
 | Where | What is not kept | Windows it touches |
 |---|---|---|
-| c < 24 (a UI point is larger than a board point) | While I run in the top row of the map the top band can cover my streak mark. c = 12: anything in the band covers it. c = 16: the mark's top is 30 u from the window top, so only what reaches lower covers it: the score strip and chip in the regular tier (32 u), and, in a solo round, the solo tool while it shows text in a window 480 u or wider (36 u) | c = 12: the 16:9 frame on 375 and 414 px wide DPR 2 phones. c = 16: layouts 270–299 u tall, or 480 u or wider in a solo round. No 16:9 phone frame |
+| c < 24 (a UI point is larger than a board point) | While I run in the top row of the map the top band can cover my streak mark. c = 12: anything in the band covers it. c = 16: the mark's top is 30 u from the window top, so only what reaches lower covers it: the score strip and chip in the regular tier (32 u), and, in a solo round, the solo tool while it shows text in a window 480 u or wider (36 u). Spectate has the same limit for the one I follow: at c = 12 the notices, which sit in the top band in the short tier, cover its streak mark while it runs in the top row | c = 12: the 16:9 frame on 375 and 414 px wide DPR 2 phones. c = 16: layouts 270–299 u tall, or 480 u or wider in a solo round. No 16:9 phone frame |
 | `Hu < 7c + 110` | While I run toward the bottom edge the top band can cover my streak mark | Layouts shorter than 278 u (c = 24), 222 u (c = 16) or 194 u (c = 12). Among phone frames the 203 u tall ones (360 px wide at DPR 3, 412 px wide at DPR 2.625), where the score strip covers the top 2 u of the mark |
 | `Hu < 7c + 76` | The top band reaches into the clear zone. At the 320×180 floor at DPR 1 it covers my character while I run toward the bottom edge | Layouts shorter than 244 u (c = 24) or 188 u (c = 16): windows near the floor, no phone frame |
 | `Hu < 7c + 100`, or `Hu < 3c + 176` where the countdown controls line wraps to two | The line reaches into the far edge of the clear zone. At the 320×180 floor it can cover my streak mark | One line: layouts shorter than 268 u (c = 24), 212 u (c = 16) or 184 u (c = 12). Two lines, which happens only in layouts narrower than about 371 u with the keyboard wording and 341 u with the touch wording: shorter than 224 u (c = 16) or 212 u (c = 12). Among phone frames the 203 u tall ones, and only with the keyboard wording (it wraps to two there; the touch wording fits on one) |
@@ -230,7 +230,8 @@ Map panel with the alive count, notices, tools and streak marks as in play; in a
 | My result | Bottom band, left | Two lines: rank, score, streak / what I hit. "탈락" in 30 u above them for the first `SPECTATE_AFTER_SECONDS`. Short tier: one line, the cause as icons |
 | Spectate guide | Bottom band, right, also when there is no "my result" (someone who joined mid-round or came back). Stack tier: bottom left, under my result when there is one. Not shown for the first `SPECTATE_AFTER_SECONDS` after I am eliminated | Two lines: why I am watching ("구경 중", "판이 도는 중에 들어왔다" or "끊겼다 돌아왔다") and "다음 판부터 뛴다", 12 u apart / the portrait of the one I follow between the two switch icons, and how to switch. Short tier: one line, with the follow icons first. In both, "다음 판부터 뛴다" drops to a line of its own when the band is narrower than the text ("판이 도는 중에 들어왔다" under about 400 u) |
 | Notices (short tier) | In the top band, right of the map panel, side by side | `MAP` wide each |
-| Waiting for the board | Centred panel instead of the board | Up to 340 u wide |
+| Board under the bottom band | The camera's lower limit is counted from the top of the bottom band, not from the bottom of the window: below the map it shows as much more as the band is tall, so the bottom row of the map stops above "my result" and the guide, and the one I follow is not behind them. Only this limit moves: the camera's values and its limits at the top and the sides stay as they are, and play keeps its own limit | The band's height: its tallest panel, or all of them where they stack, plus `EDGE`. For example, with `EDGE` at 8 u: 58 u with two-line panels, 92 u with "탈락", 112 u where two panels stack. In the short tier: 38 u with one one-line panel, 74 u with two stacked |
+| Waiting for the board | Centred panel on a plain ground instead of the board. It is also what shows, with no time on it, after a round that was thrown away without a result, until the next round opens (game design doc, "여럿이 하는 판") | Up to 340 u wide |
 
 ### Result
 
@@ -245,6 +246,7 @@ One panel in the centre of the window holds the winner, the list, my result and 
 | Place | Centred across the window, and down it too, except that its top never rises above T. A window too low to centre it has it start at T and fill downwards: at the 320 × 180 floor it is 132 u tall in the 134 u left above `EDGE` |
 | Tools | Where they are in play. While the panel's top is above 40 u the solo tool takes a narrower form wherever the wider one would reach over the panel: no label where `(Wu − width) / 2 < 179`, and while armed it stands alone (the sound tool hides, as in the stack tier) where that is under 129. Where the panel stays at 40 u a tool's 44 u touch target reaches 4 u below the panel's top edge; there the tool takes the press |
 | Map panel (no alive count), notices | Where they are in play, each shown only while the panel stays 4 u or more away from it. When the panel comes closer than that to the notices they go; when it comes closer than that to the map, both go |
+| Without a board | Someone who came late, or who dropped mid-round and came back, gets the ranks but not the board (game design doc, "결과"). The panel is sized and placed by the same rules, on the plain ground of spectate's "waiting for the board". There is no winner's character, no map and no notices; the tools stay |
 
 | Part | `Hu ≥ 270` | Short tier |
 |---|---|---|
@@ -259,17 +261,19 @@ The winner's character. The camera shows the winner, human or AI, in the strip t
 | Order | Strip | Used when |
 |---|---|---|
 | 1 | Right of the panel, full window height | It is 2 cells wide or more, and never under 42 u (the 34 u streak mark with 4 u on each side): `Wu ≥ 300 + 4c` in one column and `Wu ≥ 420 + 4c` in two, with 84 in place of 4c where c < 24. At c = 24 that is 396 u and 516 u |
-| 2 | Under the panel, full window width | Strip 1 is too narrow and this one is `49/24 × c + 25` u tall or more: the character with its mark (`49/24 × c + 17` u) and 4 u above and below, 74 u at c = 24. In one column the rows shrink to leave it (see Row height), so it is there from `Hu ≥ 323 + 49/12 × c`: 421 u at c = 24. Two columns never have it |
+| 2 | Under the panel, full window width | Strip 1 is too narrow and this one is `49/24 × c + 25` u tall or more: the character with its mark (`49/24 × c + 17` u) and 4 u above and below, 74 u at c = 24. The panel's top is a whole number of u, which can leave the strip half a u short, so `49/24 × c + 24.5` u is enough. In one column the rows shrink to leave it (see Row height), so it is there from `Hu ≥ 323 + 49/12 × c`: 421 u at c = 24. In two columns the rows do not shrink for it, and it is there only at c = 12 in layouts 255–269 u tall (the panel is 157 u tall there and leaves 49–56 u under it) |
 | 3 | None: the window centre, behind the panel | Neither is large enough |
 
-- No checked full-screen size is in case 3, but a full-screen window of an unusual size can be: 1024×576 at DPR 1 is 512 × 288 u, 1 u short of one column and 4 u too narrow for strip 1 in two. Case 3 is every 16:9 phone frame, other two-column layouts narrower than `420 + 4c` u (516 u at c = 24, 504 u at c < 24), and one-column layouts both narrower than `300 + 4c` u and shorter than `323 + 49/12 × c` u (396 u and 421 u at c = 24).
+- No checked full-screen size is in case 3, but a full-screen window of an unusual size can be: 1024×576 at DPR 1 is 512 × 288 u, 1 u short of one column and 4 u too narrow for strip 1 in two. Case 3 is every 16:9 phone frame, other two-column layouts narrower than `420 + 4c` u (516 u at c = 24, 504 u at c < 24) except the ones strip 2 serves (c = 12, 255–269 u tall), and one-column layouts both narrower than `300 + 4c` u and shorter than `323 + 49/12 × c` u (396 u and 421 u at c = 24). With c < 24 that width is 384 u and no one-column layout is that narrow: one column there needs 388 u.
 - A solo round in a layout 388–475 u wide and 289–320 u tall is in two columns where a room's result is in one: the solo tool keeps the panel under 40 u. The winner is behind the panel there. That is the 4:3 frame at 800×600 and a 1280×960 window, full screen or not; no checked size.
 - On this screen the camera is not held at the map's edges (the limits in "How much of the board shows" are for play and spectate): it shows as much of the outside of the map as it takes to put the winner in the strip, wherever on the map the winner stands.
 - What the 4 u rule gives, to within 1 u of rounding: in one column the map shows from 492 u wide, or from 515 u tall (479 u where `Wu < 360`); in two columns from 612 u wide (576 u in the short tier). The notices show wherever the map does, except in one-column layouts narrower than 492 u and shorter than 615 u (579 u where `Wu < 360`). Among the checked sizes the map and the notices are gone at 1440×900, 1280×1024, 1180×820 and the three portrait tablet sizes, and show at the rest.
 - Names are cut with "…" at the end; the full name is never wrapped. In one column a human's name has 118 u beside a two-digit streak (10 u more or less for each digit) and an AI's name 164 u, in every window, so a four-character Korean name (the longest an AI has, 60 u) is always whole. In two columns every name has `width / 2 − 119` u: 91 u in a 420 u panel, whole four-character Korean names from 358 u, and about two Korean characters at the floor width.
 - My row has the `MINE` background and a 3 u `ACTION` bar on its left.
 - Every row has a rank. With no winner, those who were left all went out in the same step and share a rank by rule 13 of the game design doc (two share rank 2, three share rank 3); the one with the higher score is on top, and the list goes on from the next rank.
-- People who did not play see no highlighted row and no "my result". With no board data the panel holds only "다음 판을 기다리는 중" and the time, centred.
+- Whose row is highlighted and who has "my result" (game design doc, "결과"): someone who did not run that round has neither; someone who dropped mid-round and came back has the highlighted row but no "my result". Without "my result" its line is not drawn and the panel is 18 u shorter; in the short tier the last line then holds only the time. F in the row height rule stays the same.
+- A name the screen does not know (game design doc, "결과": someone who ran and then left the room) is left empty, and nothing is written in its place. A list row keeps its rank, portrait, streak and score where they are, with the name cell blank. The winner line simply has no name, so in the short tier the score follows the portrait.
+- A round thrown away without a result has no result screen: spectate's "waiting for the board" shows instead (see Spectate).
 
 ### Home
 
@@ -415,6 +419,7 @@ Pixel art moves in steps, never on smooth curves. One step is `STEP_MS` = 50 ms.
 | Solo tool armed | Outline and text change at once, the icon goes and the tool becomes 69 u wide; it reverts by itself | `EXIT_ARM_SECONDS` |
 | Countdown controls line changes side | Never while it is visible; the side is chosen when the countdown starts | — |
 | Spectate target changes, by me or because the one I follow went out | Board covered with `NIGHT`, then shown again (game design doc) | 3 steps each way |
+| Spectate's lower limit moves (I go out near the bottom of the map, or the band changes height) | The board moves to the new limit the way the camera's lead does, in whole device px, never in one jump | About `VIEW_LEAD_SECONDS` |
 | Result appears | The panel appears at once; the time bar shrinks in whole u | `RESULT_SECONDS` |
 | Reconnecting | Scrim and panel appear at once; the "…" cycles | 1 dot per 6 steps |
 
