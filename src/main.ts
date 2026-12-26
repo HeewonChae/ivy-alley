@@ -104,7 +104,7 @@ function play(room: RoomLike, board: Board) {
   });
 }
 
-const board = new Board(byId("board") as HTMLCanvasElement, byId("map") as HTMLCanvasElement, await Sprites.load());
+const board = new Board(byId("board") as HTMLCanvasElement, byId("map") as HTMLCanvasElement, jumpButton, await Sprites.load());
 if (window.forkomos) {
   const opened = await window.forkomos.rooms.match({ ticks: true });
   if (opened.ok) play(opened.room, board);

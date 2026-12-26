@@ -59,6 +59,7 @@ const layer = (width = 0, height = width) => Object.assign(document.createElemen
 export class Board {
   private readonly screen: CanvasRenderingContext2D;
   private readonly map: CanvasRenderingContext2D;
+  private readonly jump: HTMLElement;
   private readonly sprites: Sprites;
   // 담 하나가 가림막에 지는 그림자
   private readonly blockShade = layer(CELL + Math.round(WALL_EAVES * SUN.x), CELL + Math.round(WALL_EAVES * SUN.y));
@@ -85,9 +86,10 @@ export class Board {
   private lead: Spot = { x: 0, y: 0 };
   private leadSpeed: Spot = { x: 0, y: 0 };
 
-  constructor(canvas: HTMLCanvasElement, map: HTMLCanvasElement, sprites: Sprites) {
+  constructor(canvas: HTMLCanvasElement, map: HTMLCanvasElement, jump: HTMLElement, sprites: Sprites) {
     this.screen = canvas.getContext("2d")!;
     this.map = map.getContext("2d")!;
+    this.jump = jump;
     this.sprites = sprites;
     this.blockShade.fillStyle = SHADOW;
     for (let z = 0; z <= WALL_EAVES; z++) this.blockShade.fillRect(Math.round(z * SUN.x), Math.round(z * SUN.y), CELL, CELL);
@@ -110,7 +112,9 @@ export class Board {
     canvas.width = width;
     canvas.height = height;
     this.zoom = Math.max(1, Math.round(Math.min(width, height) / (VIEW_CELLS * CELL)));
-    const covered = (this.map.canvas.getBoundingClientRect().right * devicePixelRatio) / this.zoom / CELL;
+    // 왼쪽 끝은 지도가, 오른쪽 끝은 버튼이 덮는다. 넓은 쪽에 맞춘다.
+    const widest = Math.max(this.map.canvas.getBoundingClientRect().right, canvas.clientWidth - this.jump.getBoundingClientRect().left);
+    const covered = (widest * devicePixelRatio) / this.zoom / CELL;
     this.beside = Math.min(covered + 1, OUTSIDE_CELLS);
   }
 

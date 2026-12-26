@@ -91,7 +91,7 @@ function play(room, board) {
         drawn: path.firm ? path.ahead.runners.map(({ id, x, y, dir, cooldown, rank }) => ({ ...board.trails.place(id, at), cell: [x, y], dir, cooldown, rank })) : [],
     });
 }
-const board = new Board(byId("board"), byId("map"), await Sprites.load());
+const board = new Board(byId("board"), byId("map"), jumpButton, await Sprites.load());
 if (window.forkomos) {
     const opened = await window.forkomos.rooms.match({ ticks: true });
     if (opened.ok)
