@@ -58,14 +58,22 @@ These are the game design doc's rules ("판이 보이는 범위와 배율"). Thi
 
 The layout is defined for a layout space of **320 × 180 u or larger** in either orientation (u is defined in Scale). Below that the game still runs but nothing here is promised.
 
-Checked sizes (CSS px, DPR): 667×375 (2), 844×390 (3), 915×412 (2.625), 375×667 (2), 390×844 (3), 1024×768 (2), 1280×720 (1), 1280×800 (1), 1920×1080 (1).
+Checked sizes (CSS px, DPR), all of them full screen:
+
+| Kind | Sizes |
+|---|---|
+| Phone, landscape | 667×375 (2), 844×390 (3), 915×412 (2.625), 932×430 (3) |
+| Phone, portrait | 375×667 (2), 390×844 (3) |
+| Tablet, landscape | 1024×768 (2), 1180×820 (2) |
+| Tablet, portrait | 820×1180 (2), 810×1080 (2), 1024×1366 (2) |
+| PC | 1280×720 (1), 1280×800 (1), 1920×1080 (1), 1440×900 (1), 1600×900 (1), 1280×1024 (1), and the browser window of a 13-inch laptop, 1470×840 (2) |
 
 Forkomos opens the game in a frame before full screen. What each frame gives:
 
 | Frame | Typical size | Layout space | What changes |
 |---|---|---|---|
 | 16:9 on a phone held upright | 360–430 × 203–242 CSS px | 360–430 × 203–242 u, cell 12–16 u | Short tier (see Layout). Everything fits and stays pressable |
-| 4:3 on a desktop page | about 640×480 to 1024×768 CSS px | 400–640 × 300–480 u | Regular tier; narrow ones use the tight home, and those under 353 u tall the two-column result |
+| 4:3 on a desktop page | about 640×480 to 1024×768 CSS px | 400–640 × 300–480 u | Regular tier; narrow ones use the tight home. The result is in one column, except in a solo round in frames under 476 u wide and 321 u tall |
 | 9:16 | 320–430 CSS px wide | portrait tier | Same as a phone held upright in full screen |
 
 Known limits inside the supported range. c = one cell in u (see Scale); the top band is 36 u tall. Every width, height and overlap here and in "Clear zone" is counted from the size of a panel or chip. The 1 u outer line the game draws outside that size (see Components) is not counted: it reaches 1 u further than these figures, so in any window it can lap 1 u onto a wall cell at the map's edge or onto the edge of a streak mark.
@@ -76,7 +84,7 @@ Known limits inside the supported range. c = one cell in u (see Scale); the top 
 | `Hu < 7c + 110` | While I run toward the bottom edge the top band can cover my streak mark | Layouts shorter than 278 u (c = 24), 222 u (c = 16) or 194 u (c = 12). Among phone frames the 203 u tall ones (360 px wide at DPR 3, 412 px wide at DPR 2.625), where the score strip covers the top 2 u of the mark |
 | `Hu < 7c + 76` | The top band reaches into the clear zone. At the 320×180 floor at DPR 1 it covers my character while I run toward the bottom edge | Layouts shorter than 244 u (c = 24) or 188 u (c = 16): windows near the floor, no phone frame |
 | `Hu < 7c + 100`, or `Hu < 3c + 176` where the countdown controls line wraps to two | The line reaches into the far edge of the clear zone. At the 320×180 floor it can cover my streak mark | One line: layouts shorter than 268 u (c = 24), 212 u (c = 16) or 184 u (c = 12). Two lines, which happens only in layouts narrower than about 371 u with the keyboard wording and 341 u with the touch wording: shorter than 224 u (c = 16) or 212 u (c = 12). Among phone frames the 203 u tall ones, and only with the keyboard wording (it wraps to two there; the touch wording fits on one) |
-| Result (see Layout) | The list has no streak column where it is in two columns. The map and the notices give way where the centred panel reaches them. The winner's character is behind the panel where no strip beside or under it is large enough | Layouts under 353 u tall (streak column). The windows for the other two are listed under Result |
+| Result (see Layout) | The list has no streak column where it is in two columns. The map and the notices give way where the centred panel reaches them. The winner's character is behind the panel where no strip beside or under it is large enough | No checked full-screen size loses the streak column or the winner's character. Two columns: layouts under 289 u tall, or under 321 u where the panel cannot go up beside the tools. The windows for the other two are listed under Result |
 
 ## Scale
 
@@ -116,6 +124,15 @@ Computed, not measured on devices (`cell` = one board cell; jump art is 64 u, th
 | 1280×720 (1) | 2 | 2 | 2 | 640×360 | 48 / 24 | 128 | 88 | 30 |
 | 1280×800 (1) | 2 | 2 | 2 | 640×400 | 48 / 24 | 128 | 88 | 30 |
 | 1920×1080 (1) | 3 | 3 | 3 | 640×360 | 72 / 24 | 192 | 132 | 45 |
+| 932×430 (3) | 4 | 4 | 1.333 | 699×322.5 | 32 / 24 | 85.3 | 58.7 | 20 |
+| 1180×820 (2) | 5 | 5 | 2.5 | 472×328 | 60 / 24 | 160 | 110 | 37.5 |
+| 820×1180 (2) | 5 | 5 | 2.5 | 328×472 | 60 / 24 | 160 | 110 | 37.5 |
+| 810×1080 (2) | 5 | 5 | 2.5 | 324×432 | 60 / 24 | 160 | 110 | 37.5 |
+| 1024×1366 (2) | 6 | 6 | 3 | 341.3×455.3 | 72 / 24 | 192 | 132 | 45 |
+| 1440×900 (1) | 3 | 3 | 3 | 480×300 | 72 / 24 | 192 | 132 | 45 |
+| 1600×900 (1) | 3 | 3 | 3 | 533.3×300 | 72 / 24 | 192 | 132 | 45 |
+| 1280×1024 (1) | 3 | 3 | 3 | 426.7×341.3 | 72 / 24 | 192 | 132 | 45 |
+| 1470×840 (2) | 5 | 5 | 2.5 | 588×336 | 60 / 24 | 160 | 110 | 37.5 |
 | 3840×2160 (1) | 6 | 6 | 6 | 640×360 | 144 / 24 | 384 | 264 | 90 |
 | 2560×1080 (1) | 3 | 3 | 3 | 853.3×360 | 72 / 24 | 192 | 132 | 45 |
 | 768×1024 (2) | 4 | 4 | 2 | 384×512 | 48 / 24 | 128 | 88 | 30 |
@@ -168,7 +185,7 @@ Tiers are chosen from the layout space, never from the device type.
 | Stack | `Wu < 480` | Bottom band panels stack. While the solo tool is armed the sound tool hides |
 | No labels | `Wu < 560` | The solo tool shows the icon only (armed, it shows its text instead) |
 | Tight home | `Hu < 270`, or `Wu < 480` and `Hu < 400` | Home uses the tight variant |
-| Result columns | one: `Hu ≥ 353`. two: the rest | See Result |
+| Result columns | one: `Hu ≥ T + 273 + EDGE`, T being the panel's top limit (289 u or 321 u in the regular tier). two: the rest | See Result |
 
 `EDGE` is the margin from every window edge, added to the safe-area inset of that edge. The tool corner always uses 8 u so its touch targets stay inside the window. A panel's 1 u outer line lies outside its size (see Components), so it sits at `EDGE − 1`.
 
@@ -221,11 +238,12 @@ One panel in the centre of the window holds the winner, the list, my result and 
 
 | Topic | Rule |
 |---|---|
-| Columns | One column of ten rows where `Hu ≥ 353`, otherwise two columns of five |
+| Columns | One column of ten rows where `Hu ≥ T + 273 + EDGE`, otherwise two columns of five. 273 u is one column of 17 u rows and T is the top limit of a 300 u wide panel: in the regular tier one column starts at 289 u tall where the panel clears the tools and at 321 u where it does not |
 | Width | One column: 300 u. Two columns: `min(Wu − 2 × EDGE, 420)` u |
-| Row height | `clamp(17, floor((Hu − 80 − F) / rows), 22)` u: as tall as the window allows with 40 u above and below the panel, and never under 17 u. F is what the panel holds besides the rows: 103 u, or 47 u in the short tier. 353 u is the lowest window that holds one column of 17 u rows |
-| Place | Centred across the window, and down it too, except that its top never rises above 40 u (4 u under the tools). A window too low to centre it has it start at 40 u and fill downwards: at the 320 × 180 floor it is 132 u tall in the 134 u left above `EDGE` |
-| Tools | Where they are in play. Their 44 u touch targets reach 6 u below the panel's top edge; there the tool takes the press |
+| Top limit T | `EDGE` where the panel ends left of the tools' touch targets, 40 u (4 u under the tools) where it does not. The targets take 44 u from the right edge for the sound tool alone and 88 u in a solo round, so the panel clears them when `(Wu − width) / 2` is that much or more: a 300 u panel from 388 u wide, from 476 u in a solo round |
+| Row height | `clamp(17, floor((Hu − 2K − F) / rows), 22)` u: as tall as the window allows with K kept above and below the panel, and never under 17 u. K is 40 u. In one column where strip 1 for the winner's character (below) is too narrow, K is the height of strip 2 instead, as long as the window holds it (`Hu ≥ 2K + 273`). F is what the panel holds besides the rows: 103 u, or 47 u in the short tier |
+| Place | Centred across the window, and down it too, except that its top never rises above T. A window too low to centre it has it start at T and fill downwards: at the 320 × 180 floor it is 132 u tall in the 134 u left above `EDGE` |
+| Tools | Where they are in play. While the panel's top is above 40 u the solo tool takes a narrower form wherever the wider one would reach over the panel: no label where `(Wu − width) / 2 < 179`, and while armed it stands alone (the sound tool hides, as in the stack tier) where that is under 129. Where the panel stays at 40 u a tool's 44 u touch target reaches 4 u below the panel's top edge; there the tool takes the press |
 | Map panel (no alive count), notices | Where they are in play, each shown only while the panel stays 4 u or more away from it. When the panel comes closer than that to the notices they go; when it comes closer than that to the map, both go |
 
 | Part | One column | Two columns, `Hu ≥ 270` | Short tier |
@@ -240,12 +258,13 @@ The winner's character. The camera shows the winner (with no winner, the survivi
 
 | Order | Strip | Used when |
 |---|---|---|
-| 1 | Right of the panel, full window height | It is 2 cells wide or more: `Wu ≥ 300 + 4c` in one column, `Wu ≥ 420 + 4c` in two |
-| 2 | Under the panel, full window width | Strip 1 is too narrow and this one is `3c + 20` u tall or more: one-column layouts from about `363 + 6c` u tall (507 u at c = 24) |
+| 1 | Right of the panel, full window height | It is 2 cells wide or more, and never under 42 u (the 34 u streak mark with 4 u on each side): `Wu ≥ 300 + 4c` in one column and `Wu ≥ 420 + 4c` in two, with 84 in place of 4c where c < 24 |
+| 2 | Under the panel, full window width | Strip 1 is too narrow and this one is `49/24 × c + 25` u tall or more: the character with its mark (`49/24 × c + 17` u) and 4 u above and below, 74 u at c = 24. In one column the rows shrink to leave it (see Row height), so it is there from `Hu ≥ 323 + 49/12 × c`: 421 u at c = 24 |
 | 3 | None: the window centre, behind the panel | Neither is large enough |
 
-- Case 3 is every 16:9 phone frame, two-column layouts narrower than `420 + 4c` u (516 u at c = 24, 484 u at c = 16, 468 u at c = 12, so also the 4:3 frames under 353 u tall), and one-column layouts both narrower than `300 + 4c` u and shorter than about `363 + 6c` u (396 u and 507 u at c = 24). None of the checked full-screen sizes is among them.
-- On this screen the camera is not held at the map's edges (the limits in "How much of the board shows" are for play and spectate): it shows as much of the outside of the map as it takes to put the winner in the strip, wherever on the map the winner stands. Below the map's bottom row it shows 6.5 cells at most.
+- No checked full-screen size is in case 3. Case 3 is every 16:9 phone frame, other two-column layouts narrower than `420 + 4c` u (516 u at c = 24, 504 u at c < 24), and one-column layouts both narrower than `300 + 4c` u and shorter than `323 + 49/12 × c` u (396 u and 421 u at c = 24).
+- A solo round in a layout 388–475 u wide and 289–320 u tall is in two columns where a room's result is in one: the solo tool keeps the panel under 40 u. The winner is behind the panel there. That is the 4:3 frame at 800×600 and a 1280×960 window; no checked size.
+- On this screen the camera is not held at the map's edges (the limits in "How much of the board shows" are for play and spectate): it shows as much of the outside of the map as it takes to put the winner in the strip, wherever on the map the winner stands.
 - What the 4 u rule gives, to within 1 u of rounding: in one column the map shows from 492 u wide, or from 515 u tall (479 u where `Wu < 360`); in two columns from 612 u wide (576 u in the short tier). The notices show wherever the map does, except in one-column layouts narrower than 492 u and shorter than 615 u (579 u where `Wu < 360`).
 - Names are cut with "…" at the end; the full name is never wrapped. In two columns at the floor width a name keeps about two Korean characters.
 - My row has the `MINE` background and a 3 u `ACTION` bar on its left.
@@ -341,7 +360,7 @@ The mock uses the device's fonts (it may not load outside files); the layout che
 | Alive count | Alive icon + "10/10" (alive in `VALUE`). The lobby's head count is the same icon before "10/10명" | — | Map panel, lobby card | Icon art + text |
 | Streak mark | `NIGHT` plate, 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top; the number in 15 u `PAPER` text, each digit in a 10 u cell, the first cell 12 u from the left, the 14 u tall digits 1 u from the top and bottom. Humans only, 0 included. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
 | Tool: sound | 28 u button, 16 u icon | On, off (icon changes), pressed, focused | Board | Button frame + 2 icons |
-| Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: `WARN` outline and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
+| Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u and beside a raised result panel (see Result) | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: `WARN` outline and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
 | List row | See Result | Normal, mine | Panel | Code + portraits and icons |
 | Time bar | 6 u tall, `ACTION` on `PAPER_SHADE`, shrinks in whole u | — | Panel | Code |
 | Reconnecting | `SCRIM` + panel: "다시 붙는 중…" in 30 u, "붙을 때까지 조작이 먹지 않는다" | — | Everything | Panel art |
