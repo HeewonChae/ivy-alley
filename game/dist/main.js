@@ -2,7 +2,7 @@ import { Board } from "./board.js";
 import { listen } from "./controls.js";
 import { RoundPath } from "./path.js";
 import { Sprites } from "./sprites.js";
-import { CELLS_PER_SECOND, JUMPS_PER_ROUND } from "./tuning.js";
+import { AWAY_SECONDS, JUMPS_PER_ROUND } from "./tuning.js";
 const byId = (id) => document.getElementById(id);
 const jumpButton = byId("jump");
 // 글이 비면 자리도 비운다.
@@ -27,58 +27,71 @@ function sayBeforeRound({ late, secondsToOpen }) {
     else
         say(`${secondsToOpen}초 뒤에 판이 열린다`, "그 전에 다른 창에서도 열면 같은 판에 선다");
 }
-function sayInRound(path, me) {
-    const { round, steps } = path.firm;
-    if (round.ended)
-        say(me.rank === 1 ? "1등!" : "판이 끝났다", `${me.rank}등. 이 게임의 창을 모두 닫고 다시 열면 새 판이 열린다`);
-    else if (me.rank !== null)
+function sayInRound(path) {
+    const { round } = path.firm;
+    const { rank } = path.me;
+    const { pressed, onTime } = path.tally;
+    if (round.ended) {
+        say(rank === 1 ? "1등!" : "판이 끝났다", `${rank}등. 꺾기와 담 넘기 ${pressed}번 가운데 ${onTime}번 제때\n이 게임의 창을 모두 닫고 다시 열면 새 판이 열린다`);
+    }
+    else if (rank !== null)
         say("탈락", "판이 끝날 때까지 이어진다");
-    else if (steps === 0)
+    else if (path.aheadSteps === 0)
         say("곧 출발", "방향키나 밀기로 꺾고, 스페이스나 버튼으로 담을 넘는다");
     else
         say("");
 }
+function logRound({ tally, roundTripMs }, corrections) {
+    const { pressed, onTime, frames, leadSumMs, leadMaxMs, longestTickMs } = tally;
+    console.log(`판 누름 ${pressed}, 제때 ${onTime}, 왕복 ${roundTripMs?.toFixed(0)}ms, 앞섬 평균 ${(leadSumMs / frames).toFixed(0)}ms, 앞섬 가장 큼 ${leadMaxMs.toFixed(0)}ms, `
+        + `남을 고쳐 그림 ${corrections}, 한 박자 가장 김 ${longestTickMs.toFixed(1)}ms`);
+}
 // 방의 알림을 놓치지 않게, 방을 받은 그 자리에서 부른다.
 function play(room, board) {
     const path = new RoundPath(room);
-    // 판이 열리기 전에는 null
-    let running = null;
-    let steps = 0;
-    let steppedAt = 0;
+    // 화면의 걸음(실수)
+    let at = 0;
+    let before = 0;
     listen(jumpButton, (move) => path.ask(move));
     sayBeforeRound(path);
     room.on("tick", () => {
         const { firm } = path;
         if (!firm)
             return sayBeforeRound(path);
-        const { round } = firm;
-        if (!running) {
-            board.open(round, path.me);
+        if (before === 0) {
+            board.open(firm.round, path.me);
+            before = performance.now();
             requestAnimationFrame(frame);
         }
-        else if (firm.steps > steps) {
-            steps = firm.steps;
-            steppedAt = performance.now();
-            board.step(running);
+        else if (firm.steps > board.trails.steps) {
+            board.settle(firm.round);
+            if (firm.round.ended)
+                logRound(path, board.trails.corrections);
         }
-        else
-            return;
-        running = round.runners.filter((r) => r.rank === null || r.rank === 1);
-        sayInRound(path, path.me);
-        showJumps(path.me.jumps);
     });
-    let before = performance.now();
     function frame(now) {
-        const progress = steps === 0 ? 1 : Math.min(Math.max(((now - steppedAt) / 1000) * CELLS_PER_SECOND, 0), 1);
-        board.draw(path.firm.round, path.me, progress, (now - before) / 1000);
+        const seconds = Math.max(now - before, 0) / 1000;
         before = now;
+        const away = seconds > AWAY_SECONDS;
+        at = path.look(now, seconds, away);
+        const { round, steps } = path.firm;
+        const step = Math.max(Math.floor(at), steps);
+        if (path.stale || step !== path.aheadSteps || away) {
+            board.foresee(round, at, away, (passed) => path.foresee(step, passed));
+            sayInRound(path);
+            showJumps(path.ahead.runners[path.me.id].jumps);
+        }
+        board.draw({ ahead: path.ahead, firm: round, me: path.me.id, at }, seconds);
         requestAnimationFrame(frame);
     }
     window.render_game_to_text = () => JSON.stringify({
         me: room.me,
-        steps,
+        steps: path.firm?.steps ?? 0,
         ended: path.firm?.round.ended ?? false,
         runners: path.firm?.round.runners.map(({ seat, x, y, dir, inAir, jumps, rank }) => ({ seat, x, y, dir, inAir, jumps, rank })) ?? [],
+        // 화면이 그리는 앞선 판
+        at,
+        drawn: path.firm ? path.ahead.runners.map(({ id, x, y, dir, jumps, rank }) => ({ ...board.trails.place(id, at), cell: [x, y], dir, jumps, rank })) : [],
     });
 }
 const board = new Board(byId("board"), byId("map"), await Sprites.load());

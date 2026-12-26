@@ -1,0 +1,92 @@
+// 지나온 길과 화면의 자리. 굳은 판이 간 길 뒤에 앞선 판의 길을 이어 두고, 길이 고쳐지면 새 자리로 옮겨 가게 한다.
+import type { Round, Runner } from "./round.ts";
+
+export interface Spot { x: number; y: number }
+// 지나온 칸. air면 떠서 지난 칸이라 담이 서지 않는다.
+export interface Step extends Spot { air: boolean }
+// 걸음 하나를 가는 동안. 멈춰 있으면 from과 to가 같다.
+interface Leg { from: Step; to: Step }
+
+export const fallen = (r: Runner) => r.rank !== null && r.rank > 1;
+const between = (from: number, to: number, progress: number) => from + (to - from) * progress;
+
+export class Trails {
+  // 판의 차례마다, k번째가 걸음 k에 들어선 칸이다.
+  readonly paths: Step[][];
+  // 굳은 판이 민 걸음의 수. 길에서 이 걸음까지는 바뀌지 않는다.
+  steps = 0;
+  // 남을 고쳐 그린 수
+  corrections = 0;
+  private readonly me: number;
+  // 마지막으로 그린 걸음과 그때의 길
+  private drawnStep = 0;
+  private drawn: Leg[];
+  // 고쳐지기 전의 자리가 새 자리에서 떨어진 만큼(칸)과 고친 때(걸음)
+  private readonly shifts: (Spot & { since: number })[];
+
+  constructor(round: Round, me: number) {
+    this.me = me;
+    this.paths = round.runners.map(({ x, y }) => [{ x, y, air: false }]);
+    this.drawn = this.paths.map((_, id) => this.leg(id, 0));
+    this.shifts = this.paths.map(() => ({ x: 0, y: 0, since: 0 }));
+  }
+
+  // 굳은 판이 한 걸음 갔다.
+  settle(round: Round) {
+    this.forget();
+    this.steps++;
+    this.extend(round);
+  }
+
+  // 앞선 판의 길을 버린다.
+  forget() {
+    for (const path of this.paths) path.length = Math.min(path.length, this.steps + 1);
+  }
+
+  extend(round: Round) {
+    for (const r of round.runners) if (!fallen(r)) this.paths[r.id]!.push({ x: r.x, y: r.y, air: r.inAir });
+  }
+
+  // 길을 다시 이은 뒤에 부른다. 이미 그린 데까지의 자리가 달라졌으면 한 걸음에 걸쳐 옮긴다. at은 화면의 걸음(실수)이다.
+  correct(at: number, jumped: boolean) {
+    const step = Math.floor(at);
+    const until = Math.min(at, this.drawnStep + 1);
+    this.shifts.forEach((shift, id) => {
+      const { from, to } = this.drawn[id]!;
+      const now = this.spot(id, until);
+      const x = between(from.x, to.x, until - this.drawnStep) - now.x;
+      const y = between(from.y, to.y, until - this.drawnStep) - now.y;
+      this.drawn[id] = this.leg(id, step);
+      if (jumped) shift.x = shift.y = 0;
+      else if (x !== 0 || y !== 0) {
+        const left = this.shiftLeft(id, at);
+        Object.assign(shift, { x: shift.x * left + x, y: shift.y * left + y, since: at });
+        if (id !== this.me) this.corrections++;
+      }
+    });
+    this.drawnStep = step;
+  }
+
+  leg(id: number, step: number): Leg {
+    const path = this.paths[id]!;
+    const last = path.length - 1;
+    return { from: path[Math.max(Math.min(step - 1, last), 0)]!, to: path[Math.min(step, last)]! };
+  }
+
+  // 그릴 자리(칸)
+  place(id: number, at: number): Spot {
+    const { x, y } = this.spot(id, at);
+    const left = this.shiftLeft(id, at);
+    return { x: x + this.shifts[id]!.x * left, y: y + this.shifts[id]!.y * left };
+  }
+
+  private spot(id: number, at: number): Spot {
+    const step = Math.floor(at);
+    const { from, to } = this.leg(id, step);
+    return { x: between(from.x, to.x, at - step), y: between(from.y, to.y, at - step) };
+  }
+
+  private shiftLeft(id: number, at: number) {
+    return Math.min(Math.max(1 - (at - this.shifts[id]!.since), 0), 1);
+  }
+}

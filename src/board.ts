@@ -1,6 +1,7 @@
 // 골목과 지도를 그린다. 바닥과 그림자를 깐 뒤 맵의 위 줄부터 아래 줄로 그려, 아래 줄에 선 것이 위 줄을 가린다.
 import { ahead, type Round, type Runner } from "./round.ts";
 import { lookOf, SHADOW, type Sprite, type Sprites, SUN } from "./sprites.ts";
+import { fallen, Trails, type Spot, type Step } from "./trails.ts";
 import { GRID_CELLS, MAP_SHOWS_WALLS, VIEW_CELLS, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS } from "./tuning.ts";
 
 // 한 칸의 점. 화면에서는 이 점의 정수 배로만 커진다.
@@ -29,18 +30,25 @@ const OUTLINE = "#2b1d18";
 const CREAM = "#fff6dc";
 const MAP_GROUND = "#4d6a48";
 
-interface Spot { x: number; y: number }
-// 지나온 칸. air면 떠서 지난 칸이라 담이 서지 않는다.
-interface Step extends Spot { air: boolean }
+// 한 프레임에 그릴 것. 자리는 앞선 판에서, 탈락은 굳은 판에서 읽는다.
+export interface View {
+  ahead: Round;
+  firm: Round;
+  // 판에서 내 차례
+  me: number;
+  // 화면의 걸음(실수). 소수 부분이 그 걸음의 칸을 얼마나 왔는가다.
+  at: number;
+}
 
 const indexOf = (cell: Spot) => (cell.y + 1) * ROW + cell.x + 1;
-const fallen = (r: Runner) => r.rank !== null && r.rank > 1;
 const layer = (width = 0, height = width) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
 
 export class Board {
   private readonly screen: CanvasRenderingContext2D;
   private readonly map: CanvasRenderingContext2D;
   private readonly sprites: Sprites;
+  // 담 하나가 가림막에 지는 그림자
+  private readonly blockShade = layer(CELL + Math.round(WALL_EAVES * SUN.x), CELL + Math.round(WALL_EAVES * SUN.y));
   // 바닥, 집, 골목 밖의 숲
   private readonly ground = layer(SIZE);
   // 골목에 지는 그림자를 한 색으로 모은 가림막. 겹쳐도 짙어지지 않게 바닥에 한 번만 곱한다.
@@ -50,8 +58,10 @@ export class Board {
   // 칸마다 서 있는 담, 나무, 바위, 맵의 벽
   private cells: (Sprite | undefined)[] = [];
   private crosses: Spot[] = [];
-  // 판의 차례마다 지나온 길
-  private paths: Step[][] = [];
+  // 판이 열리면 있다.
+  trails!: Trails;
+  // 앞선 판이 세워 바뀔 수 있는 담. 그림자도 가림막에 새기지 않고 프레임마다 얹는다.
+  private unsettled: Spot[] = [];
   // 그림의 점 하나가 차지하는 화면의 점
   private zoom = 1;
   // 좌우로 골목 밖을 이만큼(칸) 더 보인다. 구석에 겹친 지도, 글자, 버튼이 가장자리를 달리는 나를 가리지 않게 한다.
@@ -65,6 +75,8 @@ export class Board {
     this.screen = canvas.getContext("2d")!;
     this.map = map.getContext("2d")!;
     this.sprites = sprites;
+    this.blockShade.fillStyle = SHADOW;
+    for (let z = 0; z <= WALL_EAVES; z++) this.blockShade.fillRect(Math.round(z * SUN.x), Math.round(z * SUN.y), CELL, CELL);
     this.ground.translate(OUTSIDE_CELLS * CELL, OUTSIDE_CELLS * CELL);
     this.pave();
     this.fit();
@@ -101,7 +113,8 @@ export class Board {
   open(round: Round, me: Runner) {
     this.cells = [];
     this.crosses = [];
-    this.paths = round.runners.map(({ x, y }) => [{ x, y, air: false }]);
+    this.unsettled = [];
+    this.trails = new Trails(round, me.id);
     this.shade.clearRect(0, 0, ALLEY, ALLEY);
     this.shade.fillStyle = SHADOW;
     this.shade.fillRect(0, 0, ALLEY, HOUSE_SHADOW);
@@ -124,62 +137,87 @@ export class Board {
     this.leadSpeed = { x: 0, y: 0 };
   }
 
-  // 모두가 한 칸 간 뒤에 부른다. running은 그 걸음 앞에 살아 있던 쪽이다.
-  step(running: Runner[]) {
-    for (const r of running) {
-      const path = this.paths[r.id]!;
-      if (fallen(r)) {
-        for (let i = 0; i < path.length; i++) this.wall(path, i, path.length, "faded");
-        this.crosses.push(this.head(r));
-        continue;
+  // 굳은 판이 한 걸음 갈 때마다 부른다.
+  settle(round: Round) {
+    this.lowerUnsettled();
+    this.trails.settle(round);
+    const { steps, paths } = this.trails;
+    for (const r of round.runners) {
+      const path = paths[r.id]!;
+      if (!fallen(r)) this.settleWall(path, path.length - 3 - WALL_RISES_AFTER_CELLS, path.length, lookOf(r.id).wall);
+      else if (path.length === steps) {
+        // 이번 걸음에 탈락했다.
+        for (let i = 0; i < path.length; i++) this.settleWall(path, i, path.length, "faded");
+        this.crosses.push(path[path.length - 1]!);
       }
-      path.push({ x: r.x, y: r.y, air: r.inAir });
-      const standing = path.length - 1 - WALL_RISES_AFTER_CELLS;
-      for (const i of [standing - 2, standing - 1]) this.wall(path, i, standing, lookOf(r.id).wall);
     }
   }
 
-  private head(r: Runner) {
-    return this.paths[r.id]!.at(-1)!;
+  // 앞선 판의 길을 다시 잇는다. foresee는 굳은 판 뒤의 걸음마다 그 걸음을 간 판을 넘긴다.
+  foresee(firm: Round, at: number, jumped: boolean, foresee: (passed: (round: Round) => void) => void) {
+    this.lowerUnsettled();
+    this.trails.forget();
+    foresee((round) => this.trails.extend(round));
+    this.trails.correct(at, jumped);
+    for (const r of firm.runners) {
+      if (fallen(r)) continue;
+      const path = this.trails.paths[r.id]!;
+      const standing = path.length - 1 - WALL_RISES_AFTER_CELLS;
+      for (let i = Math.max(this.trails.steps - 1 - WALL_RISES_AFTER_CELLS, 0); i < standing; i++) {
+        if (this.wall(path, i, standing, lookOf(r.id).wall)) this.unsettled.push(path[i]!);
+      }
+    }
+  }
+
+  private lowerUnsettled() {
+    for (const cell of this.unsettled) this.cells[indexOf(cell)] = undefined;
+    this.unsettled = [];
+  }
+
+  private settleWall(path: Step[], i: number, standing: number, color: string) {
+    if (this.wall(path, i, standing, color)) this.castBlock(this.shade, path[i]!);
   }
 
   // 길의 i번째 칸에 담을 세운다. 조각은 앞에서부터 standing칸까지 선 담 가운데 이어지는 쪽으로 고른다.
   private wall(path: Step[], i: number, standing: number, color: string) {
     const cell = path[i];
-    if (!cell || cell.air) return;
+    if (!cell || cell.air) return false;
     let links = 0;
     for (const j of [i - 1, i + 1]) {
       const near = path[j];
       if (!near || near.air || j >= standing) continue;
       links += near.y < cell.y ? 1 : near.x > cell.x ? 2 : near.y > cell.y ? 4 : 8;
     }
-    this.block(cell, `wall-${color}-${links}`);
+    this.cells[indexOf(cell)] = this.sprites.named(`wall-${color}-${links}`);
+    return true;
   }
 
   // 칸을 꽉 채우고 선 것
   private block(cell: Spot, name: string) {
     this.cells[indexOf(cell)] = this.sprites.named(name);
-    for (let z = 0; z <= WALL_EAVES; z++) {
-      this.shade.fillRect(cell.x * CELL + Math.round(z * SUN.x), cell.y * CELL + Math.round(z * SUN.y), CELL, CELL);
-    }
+    this.castBlock(this.shade, cell);
   }
 
-  // progress: 이번 칸을 얼마나 왔는가(0~1). 1이면 멈춰 있다.
-  draw(round: Round, me: Runner, progress: number, seconds: number) {
+  private castBlock(g: CanvasRenderingContext2D, { x, y }: Spot) {
+    g.drawImage(this.blockShade.canvas, x * CELL, y * CELL);
+  }
+
+  draw({ ahead, firm, me: id, at }: View, seconds: number) {
     this.fit();
+    const me = ahead.runners[id]!;
     this.moveLead(this.wantedLead(me), seconds);
-    const spot = this.middle(me, progress);
+    const spot = this.middle(id, at);
     this.follow(spot);
     const s = this.screen;
     const { width, height } = s.canvas;
     const corner = this.toScreen({ x: 0, y: 0 });
-    const running = round.runners.filter((r) => !fallen(r));
+    const running = ahead.runners.filter((r) => !fallen(firm.runners[r.id]!));
     s.imageSmoothingEnabled = false;
     s.clearRect(0, 0, width, height);
     s.setTransform(this.zoom, 0, 0, this.zoom, corner.x, corner.y);
     s.drawImage(this.ground.canvas, -OUTSIDE_CELLS * CELL, -OUTSIDE_CELLS * CELL);
-    this.castShade(running, progress, corner);
-    const myRow = this.rowOf(me, progress);
+    this.castShade(running, at, corner);
+    const myRow = this.rowOf(me, at);
     const cell = CELL * this.zoom;
     const left = Math.max(Math.floor(-corner.x / cell), -1);
     const right = Math.min(Math.floor((width - corner.x) / cell), GRID_CELLS);
@@ -193,14 +231,14 @@ export class Board {
       for (const cross of this.crosses) if (cross.y === y) this.cross(cross);
       if (y === myRow) this.ring(spot, -CELL);
       if (y === myRow + 1) this.ring(spot, CELL / 2 - WALL_OVERLAP);
-      for (const r of running) if (this.rowOf(r, progress) === y) this.runner(r, progress);
+      for (const r of running) if (this.rowOf(r, at) === y) this.runner(r, at);
     }
     s.resetTransform();
-    if (this.paths[me.id]!.length === 1) this.arrow(me);
-    this.drawMap(running, me, progress);
+    if (at < 1) this.arrow(me);
+    this.drawMap(running, me, at);
   }
 
-  private castShade(running: Runner[], progress: number, corner: Spot) {
+  private castShade(running: Runner[], at: number, corner: Spot) {
     const s = this.screen;
     const g = this.shadeNow;
     const { width, height } = s.canvas;
@@ -212,9 +250,10 @@ export class Board {
     g.clearRect(0, 0, width, height);
     g.setTransform(this.zoom, 0, 0, this.zoom, corner.x, corner.y);
     g.drawImage(this.shade.canvas, 0, 0);
+    for (const cell of this.unsettled) this.castBlock(g, cell);
     for (const r of running) {
-      const { x, y } = this.toScreen(this.middle(r, progress));
-      const { name, flipped } = this.pose(r, progress);
+      const { x, y } = this.toScreen(this.middle(r.id, at));
+      const { name, flipped } = this.pose(r, at);
       g.setTransform(this.zoom, 0, 0, this.zoom, x, y);
       this.sprites.drawShadow(g, name, 0, CELL / 2, flipped);
     }
@@ -227,24 +266,24 @@ export class Board {
   }
 
   // 멈춰 있으면 첫 장이다.
-  private pose(r: Runner, progress: number) {
-    const steps = this.paths[r.id]!.length - 1;
-    return this.sprites.running(r.id, r.dir, steps > 0 && progress < 1 ? steps - 1 + progress : 0);
+  private pose(r: Runner, at: number) {
+    const { from, to } = this.trails.leg(r.id, Math.floor(at));
+    return this.sprites.running(r.id, r.dir, from === to ? 0 : at - 1);
   }
 
   // 달리는 쪽은 두 줄에 걸치면 아래 줄에 그린다. 그래서 위로 달려도 떠나는 칸에 방금 선 제 담보다 앞이다.
-  private rowOf(r: Runner, progress: number) {
-    const [to, from, before] = this.paths[r.id]!.slice(-3).reverse();
-    if (!from || fallen(r)) return to!.y;
+  private rowOf(r: Runner, at: number) {
+    const step = Math.floor(at);
+    const { from, to } = this.trails.leg(r.id, step);
+    const before = this.trails.leg(r.id, step - 1).from;
     // 곧장 위로 달리면 발이 그 담의 지붕을 벗어날 때까지 앞에 둔다. 칸마다 다리가 잠깐씩 가려지지 않게 한다.
-    const onRoof = to!.y < from.y && before && before.y > from.y && progress * CELL < WALL_OVERLAP - FOOT;
-    return Math.max(to!.y, from.y) + (onRoof ? 1 : 0);
+    const onRoof = to.y < from.y && before.y > from.y && (at - step) * CELL < WALL_OVERLAP - FOOT;
+    return Math.max(to.y, from.y) + (onRoof ? 1 : 0);
   }
 
-  private middle(r: Runner, progress: number): Spot {
-    const to = this.head(r);
-    const from = fallen(r) ? to : (this.paths[r.id]!.at(-2) ?? to);
-    return { x: from.x + (to.x - from.x) * progress + 0.5, y: from.y + (to.y - from.y) * progress + 0.5 };
+  private middle(id: number, at: number): Spot {
+    const { x, y } = this.trails.place(id, at);
+    return { x: x + 0.5, y: y + 0.5 };
   }
 
   // 앞이 덜 보이는 짧은 쪽으로 달릴 때만 앞선다. 긴 쪽은 앞서지 않아도 앞이 넉넉하다.
@@ -306,13 +345,14 @@ export class Board {
     });
   }
 
-  private runner(r: Runner, progress: number) {
-    const { name, flipped } = this.pose(r, progress);
+  private runner(r: Runner, at: number) {
+    const { name, flipped } = this.pose(r, at);
     const sprite = this.sprites.named(name);
-    const to = this.head(r);
-    const from = this.paths[r.id]!.at(-2) ?? to;
+    const step = Math.floor(at);
+    const progress = at - step;
+    const { from, to } = this.trails.leg(r.id, step);
     const lift = LIFT * ((from.air ? 1 - progress : 0) + (to.air ? progress : 0));
-    this.around(this.middle(r, progress), (s) => {
+    this.around(this.middle(r.id, at), (s) => {
       s.translate(0, CELL / 2 - lift);
       if (flipped) s.scale(-1, 1);
       this.sprites.draw(s, sprite, 0, 0);
@@ -333,7 +373,7 @@ export class Board {
   }
 
   private arrow(me: Runner) {
-    this.around(this.middle(me, 1), (s) => {
+    this.around(this.middle(me.id, 0), (s) => {
       s.scale(MARK, MARK);
       s.rotate((me.dir * Math.PI) / 2);
       s.fillStyle = CREAM;
@@ -341,7 +381,7 @@ export class Board {
     });
   }
 
-  private drawMap(running: Runner[], me: Runner, progress: number) {
+  private drawMap(running: Runner[], me: Runner, at: number) {
     const m = this.map;
     const { width } = m.canvas;
     m.fillStyle = MAP_GROUND;
@@ -356,12 +396,12 @@ export class Board {
     for (const r of [...running].reverse()) {
       const mine = r === me;
       const size = mine ? 30 : 22;
-      const { x, y } = this.middle(r, progress);
-      const at = (cell: number) => Math.min(Math.max((cell / GRID_CELLS) * width - size / 2, 0), width - size);
+      const { x, y } = this.middle(r.id, at);
+      const edge = (cell: number) => Math.min(Math.max((cell / GRID_CELLS) * width - size / 2, 0), width - size);
       m.fillStyle = mine ? CREAM : OUTLINE;
-      m.fillRect(at(x), at(y), size, size);
+      m.fillRect(edge(x), edge(y), size, size);
       m.fillStyle = lookOf(r.id).color;
-      m.fillRect(at(x) + 4, at(y) + 4, size - 8, size - 8);
+      m.fillRect(edge(x) + 4, edge(y) + 4, size - 8, size - 8);
     }
   }
 }

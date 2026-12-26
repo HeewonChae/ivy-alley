@@ -2,10 +2,25 @@
 import { Round } from "./round.js";
 import { CELLS_PER_SECOND, COUNTDOWN_SECONDS, TICKS_PER_SECOND } from "./tuning.js";
 import { readState, roundByteOf, STATE_KEY } from "./values.js";
-const COUNTDOWN_TICKS = COUNTDOWN_SECONDS * TICKS_PER_SECOND;
+export const COUNTDOWN_TICKS = COUNTDOWN_SECONDS * TICKS_PER_SECOND;
 function seedOf(roomSeed, number) {
     const mixed = Math.imul(roomSeed ^ number, 0x9e3779b1);
     return (mixed ^ (mixed >>> 15)) >>> 0;
+}
+// 이 걸음에 먹을 입력을 자리마다 하나씩 고른다. next는 그 자리가 다음에 먹을 것이고, 먹으면 ate로 알린다.
+export function movesAt(round, step, next, ate) {
+    const moves = [];
+    for (const { seat, rank, airLeft, dir } of round.runners) {
+        if (seat === null || rank !== null || airLeft > 0)
+            continue;
+        const input = next(seat);
+        if (!input || input.step > step)
+            continue;
+        ate(seat);
+        if (input.move === "jump" || input.move % 2 !== dir % 2)
+            moves[seat] = input.move;
+    }
+    return moves;
 }
 export class FirmRound {
     round;
@@ -33,19 +48,20 @@ export class FirmRound {
         if (due <= this.steps)
             return;
         this.steps++;
-        const moves = [];
-        for (const { seat, rank, airLeft, dir } of this.round.runners) {
-            if (seat === null || rank !== null || airLeft > 0)
+        const waiting = this.waiting(states);
+        const moves = movesAt(this.round, this.steps, (seat) => waiting[seat][0], (seat) => (this.eaten[seat] = this.eatenBy(seat) + 1));
+        this.round.step(moves, gone);
+    }
+    // 자리마다 닿았지만 아직 먹지 않은 입력
+    waiting(states) {
+        const waiting = {};
+        for (const { seat } of this.round.runners) {
+            if (seat === null)
                 continue;
             const state = this.stateOf(states, seat);
-            const input = state?.inputs[(this.eatenBy(seat) - state.first) & 255];
-            if (!input || input.step > this.steps)
-                continue;
-            this.eaten[seat] = this.eatenBy(seat) + 1;
-            if (input.move === "jump" || input.move % 2 !== dir % 2)
-                moves[seat] = input.move;
+            waiting[seat] = state ? state.inputs.slice((this.eatenBy(seat) - state.first) & 255) : [];
         }
-        this.round.step(moves, gone);
+        return waiting;
     }
     turnAtStart(states) {
         for (const r of this.round.runners)

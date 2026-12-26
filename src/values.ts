@@ -4,7 +4,7 @@ import type { Dir, Move } from "./round.ts";
 export const STATE_KEY = 0;
 export const HEADER_KEY = 1;
 
-const INPUTS_KEPT = 8;
+export const INPUTS_KEPT = 8;
 const STATE_HEAD = 10;
 const START_AS_IS = 255;
 const JUMP = 4;
