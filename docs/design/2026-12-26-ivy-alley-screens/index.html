@@ -104,8 +104,9 @@ body.stack .band { flex-direction: column; align-items: flex-start; }
 body.stack .band .spect { margin-left: 0; }
 
 /* 결과 */
-.win { left: calc(var(--l) + var(--map) + 4 * var(--u)); top: var(--t); min-height: var(--map); display: flex; flex-direction: column; justify-content: center; word-break: keep-all; }
-.list { right: var(--r); bottom: var(--b); padding: calc(3 * var(--u)) 0; }
+.list { padding: calc(3 * var(--u)) 0; }
+.list .win, .list .mine { padding: 0 calc(6 * var(--u)); word-break: keep-all; }
+.list .mine { display: flex; justify-content: space-between; gap: calc(12 * var(--u)); white-space: nowrap; }
 .rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(10, var(--row)); column-gap: calc(6 * var(--u)); }
 .line { display: flex; align-items: center; gap: calc(4 * var(--u)); padding: 0 calc(6 * var(--u)); min-width: 0; }
 .line.me { background: var(--mine); box-shadow: inset calc(3 * var(--u)) 0 0 var(--action); }
@@ -116,14 +117,11 @@ body.stack .band .spect { margin-left: 0; }
 .next { display: flex; align-items: center; gap: calc(6 * var(--u)); margin: calc(3 * var(--u)) calc(6 * var(--u)) 0; }
 .bar { flex: 1; height: calc(6 * var(--u)); background: var(--paper-shade); }
 .bar i { display: block; width: 60%; height: 100%; background: var(--action); }
-.mine { left: var(--l); bottom: var(--b); }
 body.r-tight .rows { grid-template-rows: repeat(5, var(--row)); grid-template-columns: 1fr 1fr; }
-body.r-tight .list { left: var(--l); }
-body.r-tight .win { left: var(--l); min-height: 0; padding-top: var(--u); padding-bottom: var(--u); }
 body.r-tight .line { gap: calc(3 * var(--u)); padding: 0 calc(4 * var(--u)); }
 body.r-tight .line .rank { width: auto; min-width: calc(20 * var(--u)); }
-body.r-tall .list { left: var(--l); }
-body.r-tall .mine { bottom: calc(var(--b) + var(--list-h) + 6 * var(--u)); }
+body.compact .list { padding: var(--u) 0; }
+body.compact .list .big { font-size: inherit; line-height: inherit; }
 
 /* 처음, 비밀방 대기 */
 .menu { position: absolute; inset: var(--t) var(--r) var(--b) var(--l); display: flex; align-items: center; justify-content: center; gap: calc(24 * var(--u)); background: none; }
@@ -178,25 +176,26 @@ body.typing .card { width: min(100%, calc(320 * var(--u))); max-width: none; ali
 .lobby .head { display: flex; justify-content: space-between; }
 .lobby .codeword { font-size: calc(30 * var(--u)); line-height: calc(36 * var(--u)); letter-spacing: calc(4 * var(--u)); text-align: center; background: var(--field); box-shadow: inset 0 0 0 var(--u) var(--paper-shade); }
 .lobby .link { display: flex; align-items: center; gap: calc(4 * var(--u)); min-width: 0; }
-.lobby .link .btn { width: auto; }
+.lobby .link .btn { width: auto; min-width: calc(110 * var(--u)); }
 .lobby .link .url { flex: 1; padding: 0 calc(6 * var(--u)); height: calc(44 * var(--u)); line-height: calc(44 * var(--u)); background: var(--field); box-shadow: inset 0 0 0 var(--u) var(--paper-shade); }
 .lobby .btn.done { color: var(--good); }
 .lobby .wait { min-height: calc(52 * var(--u)); display: grid; place-items: center; text-align: center; word-break: keep-all; background: var(--paper-shade); }
 .lobby .foot { display: flex; gap: calc(4 * var(--u)); }
 .lobby .foot .btn { width: auto; }
 .lobby .foot > :first-child { flex: 1; }
-body.compact .lobby { width: min(100%, calc(420 * var(--u))); grid-template-columns: 1fr 1fr; align-items: start; column-gap: calc(8 * var(--u)); gap: calc(4 * var(--u)); padding: calc(4 * var(--u)) calc(6 * var(--u)); align-self: center; }
-body.compact .lobby .head { grid-column: 1; }
-body.compact .lobby .codeword { grid-column: 1; }
-body.compact .lobby .link { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+body.compact .lobby { width: min(100%, calc(420 * var(--u))); grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: calc(8 * var(--u)); gap: calc(4 * var(--u)); padding: calc(4 * var(--u)) calc(6 * var(--u)); align-self: center; }
+body.compact .lobby .head { grid-column: 1 / -1; }
+body.compact .lobby .codeword { grid-column: 1; padding-left: calc(4 * var(--u)); }
+body.compact .lobby .link { grid-column: 2; }
 body.compact .lobby .foot { grid-column: 1 / -1; }
 body.compact .lobby .wait, body.compact .lobby .btn.join { min-height: calc(44 * var(--u)); }
-.lobby-menu { top: calc(40 * var(--u) + env(safe-area-inset-top, 0px)); }
-body.compact .lobby-menu { top: var(--t); justify-content: flex-start; }
+.lobby-menu.banded { top: calc(40 * var(--u) + env(safe-area-inset-top, 0px)); }
+body.compact .lobby-menu.banded { top: var(--t); justify-content: flex-start; }
 .lobby-menu .how { color: var(--paper); text-align: center; align-self: center; }
-body.compact .lobby-menu .how { order: -1; align-self: flex-start; max-width: calc(100% - var(--tools)); min-height: calc(28 * var(--u)); text-align: left; }
+body.compact .lobby-menu .how { order: -1; align-self: flex-start; text-align: left; }
+body.compact .lobby-menu.banded .how { max-width: calc(100% - var(--tools)); min-height: calc(28 * var(--u)); }
 body.compact .waitbox .big { font-size: inherit; line-height: inherit; }
-.waitbox { position: static; text-align: center; max-width: min(100%, calc(340 * var(--u))); word-break: keep-all; }
+.waitbox { position: static; align-self: center; text-align: center; max-width: min(100%, calc(340 * var(--u))); word-break: keep-all; }
 
 /* 시안을 고르는 도구. 게임의 화면이 아니다. */
 #pick { position: fixed; left: 0; top: 50%; z-index: 5; width: 6px; height: 96px; margin-top: -48px; padding: 0; border: 0; background: #fff4da; box-shadow: inset -2px 0 0 #2b1d18; cursor: pointer; }
@@ -234,11 +233,11 @@ const NAMES = {
   home: "처음", lobby: "비밀방 대기", play: "판", watch: "구경", result: "결과",
   idle: "보통", loading: "그림을 받는 중", joining: "방에 들어가는 중", invite: "초대 링크로 옴", reason: "방에 없는 까닭과 혼자 하기", noroom: "방 기능이 없는 곳", code: "코드를 적는 중(화면 자판)",
   host: "방장", guest: "방장이 아닌 사람", copied: "링크를 복사함", reconnect: "다시 붙는 중",
-  countdown: "출발 전", run: "달리기", gain: "알림과 오른 점수", spent: "담 넘기를 다 씀", solo: "혼자 하는 중", soloonly: "혼자 하는 중(방 기능이 없는 곳)", armed: "나가기를 한 번 누름",
+  countdown: "출발 전", run: "달리기", gain: "알림과 오른 점수", spent: "담 넘기를 다 씀", solo: "혼자 하는 중", soloonly: "혼자 하는 중(방 기능이 없는 곳)", armed: "혼자 하는 중을 한 번 누름",
   out: "방금 탈락", follow: "구경", last: "구경(바꿀 사람이 없음)", joined: "들어와서 구경", back: "끊겼다 돌아와 구경", wait: "판을 받는 중",
   lost: "탈락하고 1등이 있음", won: "내가 1등", nowinner: "1등 없음", visitor: "뛰지 않은 사람", nodata: "판을 받지 못함",
 };
-const LEAVES = { corner: "모든 방 화면의 구석", between: "달리지 않을 때만", none: "두지 않음" };
+const LEAVES = { none: "두지 않음(고르신 것)", corner: "모든 방 화면의 구석", between: "달리지 않을 때만" };
 const SPOTS = { mid: [36, 36], tl: [0, 0], t: [36, 0], tr: [71, 0], l: [0, 36], r: [71, 36], bl: [0, 71], b: [36, 71], br: [71, 71] };
 const DIRS = ["up", "right", "down", "left"];
 const screen = pick("screen", Object.keys(SCREENS));
@@ -246,7 +245,7 @@ const state = pick("state", SCREENS[screen]);
 const leave = pick("leave", Object.keys(LEAVES));
 const spot = pick("me", Object.keys(SPOTS));
 const dir = DIRS.indexOf(pick("dir", DIRS));
-const solo = state === "solo" || state === "soloonly";
+const solo = state === "solo" || state === "soloonly" || state === "armed";
 const armed = state === "armed" || q.has("armed");
 const input = q.get("input") ?? (matchMedia("(hover: hover) and (pointer: fine)").matches ? "keys" : "touch");
 
@@ -282,7 +281,6 @@ const ICONS = {
   off: [[2, 6, 3, 4, INK], [5, 4, 3, 8, INK], [10, 5, 1, 1, "#8c1f38"], [11, 6, 1, 1, "#8c1f38"], [12, 7, 1, 2, "#8c1f38"], [11, 9, 1, 1, "#8c1f38"], [10, 10, 1, 1, "#8c1f38"], [13, 5, 1, 2, "#8c1f38"], [13, 9, 1, 2, "#8c1f38"]],
   exit: [[2, 2, 7, 12, INK], [4, 4, 3, 8, PAPER], [10, 7, 4, 2, INK], [12, 5, 2, 6, INK], [14, 7, 1, 2, INK]],
   solo: [[3, 2, 4, 4, INK], [2, 7, 6, 7, INK], [10, 7, 4, 2, INK], [12, 5, 2, 6, INK], [14, 7, 1, 2, INK]],
-  exitWarn: [[2, 2, 7, 12, "#8c1f38"], [4, 4, 3, 8, PAPER], [10, 7, 4, 2, "#8c1f38"], [12, 5, 2, 6, "#8c1f38"], [14, 7, 1, 2, "#8c1f38"]],
   crash: [[7, 1, 2, 5, "#b93a26"], [7, 10, 2, 5, "#b93a26"], [1, 7, 5, 2, "#b93a26"], [10, 7, 5, 2, "#b93a26"], [3, 3, 2, 2, "#b93a26"], [11, 3, 2, 2, "#b93a26"], [3, 11, 2, 2, "#b93a26"], [11, 11, 2, 2, "#b93a26"]],
   copy: [[2, 2, 8, 9, INK], [3, 3, 6, 7, PAPER], [6, 5, 8, 9, INK], [7, 6, 6, 7, PAPER]],
   check: [[2, 8, 2, 2, "#35713f"], [4, 10, 2, 2, "#35713f"], [6, 12, 2, 2, "#35713f"], [8, 10, 2, 2, "#35713f"], [10, 8, 2, 2, "#35713f"], [12, 6, 2, 2, "#35713f"], [14, 4, 1, 2, "#35713f"]],
@@ -315,9 +313,7 @@ function measure() {
   c.toggle("portrait", fit.hu > fit.wu);
   c.toggle("stack", fit.wu < 480);
   c.toggle("narrow", fit.wu < 560);
-  const tight = fit.hu < 270 || (fit.wu < 480 && fit.hu < 416);
-  c.toggle("r-tight", tight);
-  c.toggle("r-tall", !tight && fit.wu < 480);
+  c.toggle("r-tight", fit.hu < 353);
   c.toggle("h-tight", fit.hu < 270 || (fit.wu < 480 && fit.hu < 400));
   c.add(`s-${screen}`);
 }
@@ -381,13 +377,12 @@ function camera() {
   view.focus = target;
   let cx = target.x + 0.5 + lead[0], cy = target.y + 0.5 + lead[1];
   if (screen === "result" && state !== "nodata") {
-    // 1등은 목록과 지도가 가리지 않는 자리의 가운데에 선다.
+    // 1등은 가운데 판의 오른쪽에 남는 자리, 그것이 좁으면 아래에 남는 자리에 선다. 둘 다 없으면 판 뒤다.
     const list = document.querySelector(".list")?.getBoundingClientRect();
-    const win = document.querySelector(".win")?.getBoundingClientRect();
-    if (list && win) {
-      const free = has("r-tall") || has("r-tight")
-        ? { x: innerWidth / 2, y: (win.bottom + list.top) / 2 } : { x: list.left / 2, y: (win.bottom + innerHeight) / 2 };
-      cx -= (free.x - innerWidth / 2) / fit.cell; cy -= (free.y - innerHeight / 2) / fit.cell;
+    if (list) {
+      const side = innerWidth - list.right, below = innerHeight - list.bottom, tall = ((25 / 24) * fit.cell + 17 * fit.u) / 2;
+      const free = side >= 2 * fit.cell ? { x: (list.right + innerWidth) / 2, y: innerHeight / 2 } : below >= 3 * fit.cell + 20 * fit.u ? { x: innerWidth / 2, y: (list.bottom + innerHeight) / 2 } : null;
+      if (free) { cx -= (free.x - innerWidth / 2) / fit.cell; cy -= (free.y + tall - innerHeight / 2) / fit.cell; }
     }
   }
   view.eye = { x: kept(cx, half.x, beside, beside), y: kept(cy, half.y, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS) };
@@ -502,10 +497,10 @@ const o = (name, extra = "") => `data-o="${name}" ${extra}`;
 const tools = (on = armed) => {
   const inRoom = screen !== "home" && !solo;
   const shown = solo || (inRoom && (leave === "corner" || (leave === "between" && screen !== "play" && screen !== "lobby")));
-  // 한 번 누른 동안은 버튼 자신이 알린다. 좁은 창에서는 글만 남기고 소리 도구를 숨긴다.
+  // 한 번 누른 동안은 버튼의 글이 알린다. 좁은 창에서는 그동안 소리 도구를 숨긴다.
   const off = state === "soloonly", pressed = on && shown && !off, alone = pressed && has("stack");
   const label = pressed ? "한 번 더" : has("narrow") ? "" : solo ? "혼자 하는 중" : "나가기";
-  const exit = shown ? `<button class="tool exit ${pressed ? "armed" : ""}" type="button" ${off ? "disabled" : ""} ${o("exit")}>${label ? `<span class="t label">${label}</span>` : ""}${alone ? "" : icon(pressed ? "exitWarn" : solo ? "solo" : "exit")}</button>` : "";
+  const exit = shown ? `<button class="tool exit ${pressed ? "armed" : ""}" type="button" ${off ? "disabled" : ""} ${o("exit")}>${label ? `<span class="t label">${label}</span>` : ""}${pressed ? "" : icon(solo ? "solo" : "exit")}</button>` : "";
   const sound = screen === "lobby" || alone ? "" : `<button class="tool" type="button" ${o("sound")}>${icon("on")}</button>`;
   return `<div class="corner" ${o("corner")}>${sound}${exit}</div>`;
 };
@@ -533,7 +528,7 @@ const screens = {
     const host = state !== "guest";
     const start = host ? `<button class="btn primary join" type="button" ${o("start")}>시작</button>` : `<div class="wait" ${o("wait")}><span>방장이 시작하기를 기다리는 중<span class="dots"></span></span></div>`;
     const out = leave === "between" ? `<button class="btn exit" type="button" ${o("exit")}>나가기${icon("exit")}</button>` : "";
-    return `<div class="shade"></div><div class="menu lobby-menu" style="flex-direction:column;gap:calc(8*var(--u))">
+    return `<div class="shade"></div><div class="menu lobby-menu ${leave === "corner" ? "banded" : ""}" style="flex-direction:column;gap:calc(8*var(--u))">
       <div class="panel card lobby" ${o("card")}>
         <div class="head"><span class="t">비밀방 코드</span><span class="t">${icon("left").replace('class="px"', 'class="px" style="display:inline-block;vertical-align:calc(-3*var(--u))"')} <span class="num">10</span>/10명</span></div>
         <div class="codeword t" ${o("codeword")}>K7M2QX</div>
@@ -564,7 +559,7 @@ const screens = {
       ${state === "follow" ? notices([5, portrait(1)], [7, icon("tree")]) : ""}${tools()}<div class="band">${mine}${guide}</div>${state === "reconnect" ? veil() : ""}`;
   },
   result() {
-    const none = state === "nowinner", played = state !== "visitor" && state !== "nodata", compact = has("r-tight");
+    const none = state === "nowinner", played = state !== "visitor" && state !== "nodata", compact = has("compact"), two = has("r-tight");
     const mineWon = state === "won" || solo;
     // 한 줄은 [캐릭터, 이름, 점수]. 사람은 머리 위에 연승 수가 있는 캐릭터(HUMANS)이고 나머지는 AI다. 혼자 하는 판은 나와 AI 아홉이다.
     const others = (solo ? [[1, "아지랑이"], [5, "산들바람"], [4, "도토리"], [7, "조약돌"], [0, "달맞이"], [9, "우물가"], [3, "이끼"], [6, "저녁놀"], [8, "기와"]]
@@ -573,18 +568,19 @@ const screens = {
     const order = mineWon ? [me, ...others] : none ? [others[1], others[3], others[0], others[2], ...others.slice(4), me] : [...others, me];
     const rows = order.map(([id, name, score], i) => {
       const rank = none && i < 2 ? "생존" : i + 1, mineRow = played && id === ME, human = id in HUMANS && !(solo && id !== ME);
-      return `<div class="line ${mineRow ? "me" : ""}"><span class="rank t ${rank === "생존" ? "" : "num"}">${rank}</span>${portrait(id)}<span class="name cut">${name}</span>${compact ? "" : `<span class="streak">${human ? streakOf(HUMANS[id]) : ""}</span>`}<span class="score t num">${score}</span></div>`;
+      return `<div class="line ${mineRow ? "me" : ""}"><span class="rank t ${rank === "생존" ? "" : "num"}">${rank}</span>${portrait(id)}<span class="name cut">${name}</span>${two ? "" : `<span class="streak">${human ? streakOf(HUMANS[id]) : ""}</span>`}<span class="score t num">${score}</span></div>`;
     });
     const [first, winner, top] = order[0];
-    const win = none ? `<div class="${compact ? "t" : "big"}">1등 없음</div><div class="${compact ? "t" : ""}">끝까지 남은 사람이 없다</div>`
-      : compact ? `<div class="row">${icon("crown")}<span class="t">1등</span>${portrait(first)}<span class="cut">${winner}</span></div><div class="row t"><span><span class="num">${top}</span>점</span>${streakOf(HUMANS[first])}${mineWon ? "<span>안고 간다</span>" : ""}</div>`
-      : `<div class="row">${icon("crown")}<span class="big t">1등</span>${portrait(first)}</div><div class="cut">${winner}</div><div class="row" style="flex-wrap:wrap"><span class="t"><span class="num">${top}</span>점</span><span class="row t" style="gap:0">${streakOf(HUMANS[first])}연승</span></div>`;
-    const mine = !played ? "" : compact ? `<span class="row t">${mineWon ? "" : `${icon("crash")}${portrait(1)}`}<span>내 최고 <span class="num">999999</span>점</span></span>`
-      : `<div class="panel mine" ${o("mine")}><div class="row t">${mineWon ? "점수를 안고 다음 판으로 간다" : CAUSE}</div><div class="t">이 방문의 내 최고 <span class="num">999999</span>점</div></div>`;
+    const head = none ? (compact ? `<div class="row"><span class="t">1등 없음</span><span class="t cut">끝까지 남은 사람이 없다</span></div>` : `<div class="big t">1등 없음</div><div class="t">끝까지 남은 사람이 없다</div>`)
+      : compact ? `<div class="row">${icon("crown")}<span class="t">1등</span>${portrait(first)}<span class="cut">${winner}</span><span class="t"><span class="num">${top}</span>점</span>${streakOf(HUMANS[first])}${mineWon ? `<span class="t">안고 간다</span>` : ""}</div>`
+      : `<div class="row">${icon("crown")}<span class="big t">1등</span>${portrait(first)}<span class="cut">${winner}</span></div><div class="row"><span class="t"><span class="num">${top}</span>점</span><span class="row t" style="gap:0">${streakOf(HUMANS[first])}연승</span></div>`;
+    const best = `<span>내 최고 <span class="num">999999</span>점</span>`;
+    const mine = !played ? "" : compact ? `<span class="row t">${mineWon ? "" : `${icon("crash")}${portrait(1)}`}${best}</span>`
+      : `<div class="mine t" ${o("mine")}><span class="row">${mineWon ? "점수를 안고 간다" : CAUSE}</span>${best}</div>`;
     const next = `<div class="next">${compact ? mine : ""}<span class="t">다음 판까지 <span class="num">3</span></span><div class="bar"><i></i></div></div>`;
-    const list = state === "nodata" ? `<div class="panel list" style="padding:calc(6*var(--u))" ${o("list")}><div class="t">다음 판을 기다리는 중</div>${next.replace('class="next"', 'class="next" style="margin:calc(4*var(--u)) 0 0"')}</div>`
-      : `<div class="panel list" ${o("list")}><div class="rows">${rows.join("")}</div>${next}</div>`;
-    return `${compact ? "" : mapPanel()}${state === "nodata" ? "" : `<div class="panel win" ${o("win")}>${win}</div>`}${!compact && (state === "lost" || state === "reconnect") ? notices([4, icon("tree")], [5, portrait(1)]) : ""}${tools()}${list}${compact ? "" : mine}${state === "reconnect" ? veil() : ""}`;
+    const list = state === "nodata" ? `<div class="panel list" ${o("list")}><div class="win t">다음 판을 기다리는 중</div>${next}</div>`
+      : `<div class="panel list" ${o("list")}><div class="win" ${o("win")}>${head}</div><div class="rows">${rows.join("")}</div>${compact ? "" : mine}${next}</div>`;
+    return `${mapPanel()}${state === "lost" || state === "reconnect" ? notices([4, icon("tree")], [5, portrait(1)]) : ""}${list}${tools()}${state === "reconnect" ? veil() : ""}`;
   },
 };
 
@@ -607,22 +603,27 @@ function render() {
   c.toggle("mark", q.has("mark"));
   const ui = document.getElementById("ui");
   ui.innerHTML = screens[screen]();
-  // 도구의 자리: 나가기를 한 번 누른 동안의 넓이까지 비워 둔다.
+  // 도구의 자리: 한 번 누른 동안의 넓이까지 비워 둔다.
   const widest = Math.max(...[false, true].map((on) => { ui.insertAdjacentHTML("beforeend", `<div style="position:absolute;visibility:hidden">${tools(on)}</div>`); const w = ui.lastChild.firstChild.getBoundingClientRect().width; ui.lastChild.remove(); return w; }));
   ui.style.setProperty("--tools", `${widest ? widest + 20 * fit.u : 0}px`);
-  // 결과의 줄 높이: 창이 낮으면 줄인다.
-  const m = c.contains("small") ? 6 : 8, map = c.contains("small") ? 68 : 84;
-  const above = c.contains("r-tight") ? 44 + 4 : c.contains("r-tall") ? map + 4 + 46 + 4 + 50 + 6 : 36;
-  const row = Math.max(17, Math.min(22, Math.floor((fit.hu - 2 * m - above - 33) / (c.contains("r-tight") ? 5 : 10))));
-  ui.style.setProperty("--row", `calc(${row} * var(--u))`);
   const list = ui.querySelector(".list");
   if (list && screen === "result") {
-    const side = !c.contains("r-tight") && !c.contains("r-tall");
-    if (side) list.style.width = `calc(${Math.round(Math.min(300, Math.max(240, fit.wu * 0.45)))} * var(--u))`;
-    ui.style.setProperty("--list-h", `${list.getBoundingClientRect().height}px`);
-    const win = ui.querySelector(".win");
-    if (win) win.style.right = !side ? "var(--tools)" : `calc(var(--r) + ${list.style.width.slice(5, 8)} * var(--u) + 8 * var(--u))`;
+    // 가운데 판: 위 띠(40u) 아래에 들어가는 만큼 줄을 키우고, 닿는 알림과 지도는 뺀다.
+    const two = c.contains("r-tight"), m = c.contains("small") ? 6 : 8;
+    const row = Math.max(17, Math.min(22, Math.floor((fit.hu - 80 - (c.contains("compact") ? 47 : 103)) / (two ? 5 : 10))));
+    ui.style.setProperty("--row", `calc(${row} * var(--u))`);
+    const w = two ? Math.min(Math.floor(fit.wu) - 2 * m, 420) : 300;
+    list.style.width = `calc(${w} * var(--u))`;
+    const h = list.getBoundingClientRect().height / fit.u;
+    list.style.left = `calc(${Math.round((fit.wu - w) / 2)} * var(--u))`;
+    list.style.top = `calc(${Math.max(40, Math.round((fit.hu - h) / 2))} * var(--u))`;
+    const near = (e) => { const a = e.getBoundingClientRect(), b = list.getBoundingClientRect(), g = 4 * fit.u; return a.left < b.right + g && b.left < a.right + g && a.top < b.bottom + g && b.top < a.bottom + g; };
+    const map = ui.querySelector(".map"), told = ui.querySelector(".notices");
+    if (near(map)) { map.remove(); told?.remove(); } else if (told && near(told)) told.remove();
   }
+  // 낮은 비밀방 대기: 링크 칸이 45u보다 좁아지면 빼고 복사 버튼이 그 열을 쓴다.
+  const url = ui.querySelector("body.compact .lobby .url");
+  if (url && url.getBoundingClientRect().width < 45 * fit.u) { url.nextElementSibling.style.flex = "1"; url.remove(); }
   camera();
   drawBoard();
   if (screen === "play" && state === "countdown") { // 안내는 내가 없는 쪽에 둔다.
@@ -640,11 +641,11 @@ function chooser() {
   box.id = "chooser";
   box.innerHTML = `<p><b>담쟁이 골목 화면 시안.</b> 화면과 상태를 고르면 창을 가득 채워 보인다. 창의 크기를 바꾸거나 휴대폰을 돌리면 다시 놓인다. 도형과 글자로만 그린 배치 그림이고, 말은 가장 긴 것, 숫자는 가장 큰 것으로 채웠다. 왼쪽 가장자리 가운데의 밝은 띠를 누르면 이 목록을 다시 연다.</p>
     ${Object.entries(SCREENS).map(([s, states]) => `<h2>${NAMES[s]}</h2>${states.map((st) => link({ screen: s, state: st, view: null }, NAMES[st], s === screen && st === state)).join("")}`).join("")}
-    <h2>방에서 나가는 버튼(고르실 것)</h2>${Object.entries(LEAVES).map(([v, text]) => link({ leave: v }, text, v === leave)).join("")}${link({ view: "leave" }, "네 화면을 모아 보기")}
+    <h2>방에서 나가는 버튼(두지 않음으로 고르셨다. 나머지 둘은 여쭌 기록)</h2>${Object.entries(LEAVES).map(([v, text]) => link({ leave: v }, text, v === leave)).join("")}${link({ view: "leave" }, "네 화면을 모아 보기")}
     <h2>판에서 내가 선 자리</h2>${Object.keys(SPOTS).map((s) => link({ me: s }, { mid: "가운데", tl: "왼쪽 위", t: "위", tr: "오른쪽 위", l: "왼쪽", r: "오른쪽", bl: "왼쪽 아래", b: "아래", br: "오른쪽 아래" }[s], s === spot)).join("")}
     <h2>달리는 쪽</h2>${DIRS.map((d, i) => link({ dir: d }, ["위", "오른쪽", "아래", "왼쪽"][i], i === dir)).join("")}
     <h2>조작의 안내</h2>${link({ input: "touch" }, "터치", input === "touch")}${link({ input: "keys" }, "키보드", input === "keys")}
-    <h2>그 밖</h2>${link({ armed: q.has("armed") ? null : "1" }, "나가기를 한 번 누른 동안", q.has("armed"))}${link({ debug: q.has("debug") ? null : "1" }, "내 둘레(가리면 안 되는 자리) 보이기", q.has("debug"))}<a href="#" id="close">닫기</a>`;
+    <h2>그 밖</h2>${link({ armed: q.has("armed") ? null : "1" }, "혼자 하는 중을 한 번 누른 동안", q.has("armed"))}${link({ debug: q.has("debug") ? null : "1" }, "내 둘레(가리면 안 되는 자리) 보이기", q.has("debug"))}<a href="#" id="close">닫기</a>`;
   document.body.append(box);
   box.querySelector("#close").onclick = (e) => { e.preventDefault(); box.remove(); };
 }
