@@ -9,7 +9,7 @@ All on-screen text is Korean. Strings quoted here are the longest ones the layou
 | Topic | Decision |
 |---|---|
 | Look | Pixel art from the chosen art style (style B, "ivy village alley"). The UI frames are **roof tile over white plaster**: a panel is a plaster wall with a row of ivy-green tiles along its top edge, and actions are ivy green. The reference pictures are in `global-resource`, `assets/ivy-alley-project/ivy-alley-ui-style/` |
-| Point size of the art | Not set here. See "point" under Scale. Text is not pixel art: it is drawn smooth at device resolution (see Type) |
+| Point size of the art | 48 points to a cell of the board, 2 points to a `u`. See "point" under Scale. Text is not pixel art: it is drawn smooth at device resolution (see Type) |
 | What comes first | The board. In play, things that stay on screen sit only in the left column, the right column and the top band; the bottom centre stays empty |
 | Round shape vs. square shape | Round = something to press during a run (jump). Square with a tiled top = information. Square button = menu action |
 | Colour is never the only signal | Owner = colour + hat shape, streak = number, pressed = shape shift, spent jump = grey + how far it has filled up again |
@@ -36,7 +36,7 @@ Five screens, as in the game design doc. Rows are the states the mock can open (
 | Home (`home`) | idle, loading art, joining a room, came by invite link, reason + solo, no room feature, typing a code | landscape and portrait |
 | Private room lobby (`lobby`) | host, guest, link copied, reconnecting | landscape and portrait |
 | Play (`play`) | countdown, running, notices + gain, jump pressed, jump just used, jump half filled, jump filled again, solo, solo where rooms do not exist, solo pressed once, reconnecting | landscape and portrait |
-| Spectate (`watch`) | just eliminated, following a human, following an AI (every human is out), joined mid-round, came back after a drop, waiting for the board, solo, reconnecting | landscape and portrait |
+| Spectate (`watch`) | just eliminated, following a human, following an AI (every human is out), three notices, joined mid-round, came back after a drop, waiting for the board, solo, reconnecting | landscape and portrait |
 | Result (`result`) | eliminated and a human won, I won, eliminated and an AI won, no winner, did not play, came late (no board), came back after a drop (no board), solo (I won), solo and eliminated (an AI won), reconnecting | landscape and portrait |
 
 Devices: phones, tablets and PCs. A phone held upright and a phone held sideways count the same: every screen is laid out for both, and neither is the fallback of the other. The Forkomos listing says Mobile friendly, **Any**. The board fills the window whatever its shape. The game never locks orientation and never asks the player to rotate.
@@ -85,7 +85,7 @@ Known limits inside the supported range. c = one cell in u (see Scale); the top 
 
 | Where | What is not kept | Windows it touches |
 |---|---|---|
-| c < 24 | While I run in the top row of the map the top band can cover my streak mark. c = 12: anything in the band covers it. c = 16: the mark's top is 30 u from the window top, so only what reaches lower covers it: the score strip and chip in the regular tier (32 u), and, in a solo round, the solo tool while it shows text in a window 480 u or wider (36 u). Spectate has the same limit for the one I follow: at c = 12 the notices, which sit in the top band in the short tier, cover its streak mark while it runs in the top row | c = 12: windows at DPR 2 whose short side is under 270 CSS px, among the frames 343×257. c = 16: layouts 270–299 u tall, or 480 u or wider in a solo round; among the frames 373×280, 443×332 and 398×299, where the strip covers the top 2 u of the mark |
+| c < 24 | While I run in the top row of the map the top band can cover my streak mark. c = 12: anything in the band covers it. c = 16: the mark's top is 30 u from the window top, so only what reaches lower covers it: the score strip and chip in the regular tier (32 u), and, in a solo round, the solo tool while it shows text in a window 480 u or wider (36 u). Spectate has the same limit for the one I follow: at c = 12 the notices, which sit in the top band in the short tier, cover its streak mark while it runs in the top row | c = 12: windows at DPR above 1 up to 2 whose short side is under 540 device px (under 432 CSS px at DPR 1.25, 360 at 1.5, 270 at 2), among the frames 343×257. c = 16: layouts 270–299 u tall, or 480 u or wider in a solo round; among the frames 373×280, 443×332 and 398×299, where the strip covers the top 2 u of the mark |
 | `Hu < 7c + 110` | While I run toward the bottom edge the top band can cover my streak mark | Layouts shorter than 278 u (c = 24) or 222 u (c = 16). No phone frame |
 | `Hu < 7c + 76` | The top band reaches into the clear zone. At 300×220 at DPR 1 it covers my character while I run toward the bottom edge | Layouts shorter than 244 u at c = 24: low windows at DPR 1, no phone frame |
 | `Hu < 7c + 100` | The countdown controls line reaches into the far edge of the clear zone | Layouts shorter than 268 u at c = 24: low windows at DPR 1, no phone frame |
@@ -98,7 +98,7 @@ Three kinds of pixel are used in these docs; they are never called just "px".
 
 | Name | Meaning |
 |---|---|
-| point | One pixel of the source art. **How many points a cell takes is still open**: the art will be redrawn with more than the 24 it had, and the number is picked in `HeewonChae/ivy-alley#27`. Two things there are settled already. The size of a cell on screen and `u` stay as they are, whatever the number. Where a cell is 24 u, the points of the UI art are never coarser than the board's. How the art is fitted to the screen is in that issue too. Until the number is picked this file gives every art size in u, and this row is the only place that speaks of the open point size |
+| point | One pixel of the source art. A cell of the board is 48 points and **1 u is 2 points**, for the board and the UI alike. The number was picked in `HeewonChae/ivy-alley#27`; the size of a cell on screen and `u` do not depend on it. The game resizes each picture once to its size on screen and then draws it 1:1 (`HeewonChae/ivy-alley#30`): board art by Z ÷ 2, UI art by U ÷ 2, so always by a whole number or a half. Where a cell is 24 u or more, the points of the UI art are never coarser than the board's. This file gives every size in u, the resource order gives the art in points. How to draw at 48 points is in `global-resource`, `assets/ivy-alley-project/`: `ivy-alley-ui-style/` and `ivy-alley-art-style/` (the rules come with `HeewonChae/global-resource#88`). The reference pictures of `ivy-alley-ui-style/` have 1 point to a `u` |
 | device px | One physical pixel: CSS px × `devicePixelRatio` (DPR) |
 | CSS px | The browser's layout unit |
 | u | The unit of layout: `UI_SCALE` device px. Every length below is in u. In the usual window a cell of the board is 24 u |
@@ -378,7 +378,7 @@ The mock uses the device's fonts (it may not load outside files); the layout che
 
 ## Components
 
-"Art" = ordered in bundle 5; "code" = drawn by the game. Sizes are in u; the art's own size in points is open (see "point" under Scale). Text is always drawn by the game. Every size in this file is the size of the frame art as drawn; outlines named below are inside it unless the row says otherwise.
+"Art" = ordered in bundle 5; "code" = drawn by the game. Sizes are in u, 2 points of art each (see "point" under Scale). Text is always drawn by the game. Every size in this file is the size of the frame art as drawn; outlines named below are inside it unless the row says otherwise.
 
 Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with one exception. **The top edge of `panel` and `panel-low` is a row of tiles, one every 8 u, and is repeated, not stretched.** A width of 8 × n + 4 u (52, 68, 84, 244, 300) ends on a whole tile; at any other width the last tile before the corner is cut to what is left. `panel-low` has no ivy to hide a cut tile, so its width is always 8 × n + 4 u.
 
@@ -405,7 +405,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Focus ring | 2 u `INK` line, 2 u outside the control | Keyboard focus only | Any | Code |
 | My ring, start arrow | From the board art (bundles 1 and 2), board scale | — | Board | Art (not bundle 5) |
 | Logo | 192 × 72 u: Korean title "담쟁이 골목" with ivy and a tiled wall. Transparent ground; has to read on `SCRIM` | — | `SCRIM` | Art: 1 |
-| Cover | 1280 × 720 PNG: two characters with one gap between two walls of different colours, and the logo. Until it arrives the game ships a screenshot of play | — | Forkomos listing | Art: 1 |
+| Cover | 640 × 360 u, a PNG of 1280 × 720 points used as it is: two characters with one gap between two walls of different colours, and the logo. Until it arrives the game ships a screenshot of play | — | Forkomos listing | Art: 1 |
 
 Icons (art, 16 × 16 u, one colour family in three steps each, light from the top left, no outline, no text, no frame; sound and alive in the `INK` family, streak, crown and crash in their own colours): sound on, sound off, streak, crown (winner), alive, exit (in notices only), solo, copy, check, crash, warning, previous, next, and five causes (tree, rock, village thing, map wall, faded wall). Plus `icon-streak-small`, 8 × 10 u. File names are the `icon-…` names in the order sheet ("묶음 5의 요소"). Portraits (art, 16 × 16 u): the head of each of the ten characters.
 

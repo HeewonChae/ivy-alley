@@ -236,7 +236,7 @@ const SCREENS = {
   home: ["idle", "loading", "joining", "invite", "reason", "noroom", "code"],
   lobby: ["host", "guest", "copied", "reconnect"],
   play: ["countdown", "run", "gain", "pressed", "used", "half", "full", "solo", "soloonly", "armed", "reconnect"],
-  watch: ["out", "follow", "followai", "joined", "back", "wait", "solo", "reconnect"],
+  watch: ["out", "follow", "followai", "notices", "joined", "back", "wait", "solo", "reconnect"],
   result: ["lost", "won", "aiwon", "nowinner", "visitor", "late", "dropped", "solo", "sololost", "reconnect"],
 };
 const NAMES = {
@@ -244,7 +244,7 @@ const NAMES = {
   idle: "보통", loading: "그림을 받는 중", joining: "방에 들어가는 중", invite: "초대 링크로 옴", reason: "방에 없는 까닭과 혼자 하기", noroom: "방 기능이 없는 곳", code: "코드를 적는 중(화면 자판)",
   host: "방장", guest: "방장이 아닌 사람", copied: "링크를 복사함", reconnect: "다시 붙는 중",
   countdown: "출발 전", run: "달리기", gain: "알림과 오른 점수", pressed: "담 넘기를 누르는 동안", used: "담 넘기를 막 씀", half: "담 넘기가 반쯤 참", full: "담 넘기가 다 참(보통과 같다)", solo: "혼자 하는 중", soloonly: "혼자 하는 중(방 기능이 없는 곳)", armed: "혼자 하는 중을 한 번 누름",
-  out: "방금 탈락", follow: "구경(사람을 따라감)", followai: "구경(사람이 모두 탈락해 AI를 따라감)", joined: "들어와서 구경", back: "끊겼다 돌아와 구경", wait: "판을 받는 중",
+  out: "방금 탈락", follow: "구경(사람을 따라감)", followai: "구경(사람이 모두 탈락해 AI를 따라감)", notices: "구경(알림이 셋)", joined: "들어와서 구경", back: "끊겼다 돌아와 구경", wait: "판을 받는 중",
   lost: "탈락하고 사람이 1등", won: "내가 1등", aiwon: "탈락하고 AI가 1등", nowinner: "1등 없음(마지막까지 남은 쪽이 함께 탈락)", visitor: "뛰지 않은 사람", late: "늦게 온 사람(판 없이 등수만)", dropped: "끊겼다 돌아온 사람(판 없이 등수만)", sololost: "혼자 하다 탈락하고 AI가 1등",
 };
 const LEAVES = { none: "두지 않음(고르신 것)", corner: "모든 방 화면의 구석", between: "달리지 않을 때만" };
@@ -419,7 +419,7 @@ const UNSEEN = (screen === "watch" && state === "wait") || (screen === "result" 
 const OUT = (() => {
   const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], early = [3, 6, 8], but = (...alive) => all.filter((id) => !alive.includes(id));
   if (screen === "play") return state === "countdown" ? [] : state === "gain" ? [...early, 5, 7, 9] : early;
-  if (screen === "watch") return { out: [ME], follow: [ME, 8, 6], followai: [ME, 8, 6, 3, 9, 4, 1], solo: [ME, 8, 6], joined: [], back: early, reconnect: [ME] }[state] ?? [];
+  if (screen === "watch") return { out: [ME], follow: [ME, 8, 6], followai: [ME, 8, 6, 3, 9, 4, 1], notices: [ME, 8, 6, 3], solo: [ME, 8, 6], joined: [], back: early, reconnect: [ME] }[state] ?? [];
   if (screen === "result") return state === "nowinner" ? all : but(FIRST);
   return [];
 })();
@@ -596,7 +596,7 @@ const tools = (on = armed, tight = {}) => {
   return `<div class="corner ${tight.column ? "column" : ""}" ${o("corner")}>${sound}${exit}</div>`;
 };
 const mapPanel = (counted) => `<div class="panel map ${counted ? "counted" : ""}" ${o("map", 'data-column="left"')}><canvas></canvas>${counted ? `<div class="alive row t">${icon("left")}<span><span class="num">${10 - OUT.length}</span>/10</span></div>` : ""}</div>`;
-const notices = (...list) => `<div class="notices" ${o("notices")}>${list.map(([who, what]) => `<div class="panel low notice">${portrait(who)}${icon("crash")}${what}</div>`).join("")}</div>`;
+const notices = (...list) => `<div class="notices" ${o("notices")}>${list.slice(0, has("compact") || has("portrait") ? 2 : 3).map(([who, what]) => `<div class="panel low notice">${portrait(who)}${icon("crash")}${what}</div>`).join("")}</div>`;
 const veil = () => `<div class="veil" ${o("veil")}><div class="panel"><div class="big t">다시 붙는 중<span class="dots"></span></div><div class="t">붙을 때까지 조작이 먹지 않는다</div></div></div>`;
 const how = () => `<span class="for-touch">밀어서 꺾고, 버튼으로 담을 넘는다</span><span class="for-keys">방향키로 꺾고, 스페이스로 담을 넘는다</span>`;
 
@@ -629,11 +629,10 @@ const screens = {
   },
   play() {
     const guide = state === "countdown" ? `<div class="zone"><div class="panel low fit guide t" ${o("guide")}>${how()}</div></div>` : "";
-    const many = has("compact") || has("portrait") ? 2 : 3;
     const full = { used: 0, half: 32 }[state] ?? 64; // 담 넘기가 찬 줄의 수(64줄)
     const jump = `<button class="jump ${full === 64 ? "ready" : "filling"}" type="button" style="--full:${full}" ${o("jump", 'data-column="right"')}>${full < 64 ? `<span class="spent">담 넘기</span>` : ""}${full ? `<span class="ready ${state === "pressed" ? "down" : ""}">담 넘기</span>` : ""}</button>`;
     return `${mapPanel(true)}<div class="panel low fit strip" ${o("strip")}><span class="t"><span class="num">999999</span>점</span>${state === "gain" ? `<span class="gain t" ${o("gain")}>+10</span>` : state === "countdown" ? `<span class="gain t" ${o("count")}>출발 2</span>` : ""}</div>
-      ${state === "gain" ? notices(...[[5, portrait(ME)], [7, icon("tree")], [9, icon("exit")]].slice(0, many)) : ""}${tools()}
+      ${state === "gain" ? notices([5, portrait(ME)], [7, icon("tree")], [9, icon("exit")]) : ""}${tools()}
       ${jump}
       ${guide}${state === "reconnect" ? veil() : ""}`;
   },
@@ -647,7 +646,7 @@ const screens = {
     const swap = `<span class="row t">${icon("prev")}${portrait(FOLLOWED)}${icon("next")}${compact ? "" : `<span class="for-touch">밀어서 바꾸기</span><span class="for-keys">방향키로 바꾸기</span>`}</span>`;
     const guide = state === "out" ? "" : `<div class="panel spect ${compact ? "low fit row" : ""}" ${o("spect")}>${compact ? swap : ""}<div class="says"><span class="t">${why}</span><span class="t">다음 판부터 뛴다</span></div>${compact ? "" : swap}</div>`;
     return `${mapPanel(true)}
-      ${state === "follow" || state === "solo" ? notices([8, icon("tree")], [6, portrait(1)]) : ""}${tools()}<div class="band">${mine}${guide}</div>${state === "reconnect" ? veil() : ""}`;
+      ${state === "follow" || state === "solo" ? notices([8, icon("tree")], [6, portrait(1)]) : state === "notices" ? notices([8, icon("tree")], [6, portrait(1)], [3, portrait(4)]) : ""}${tools()}<div class="band">${mine}${guide}</div>${state === "reconnect" ? veil() : ""}`;
   },
   result() {
     const none = state === "nowinner", played = state !== "visitor" && state !== "late", { kind, at } = fit.result, line = kind === "line";
