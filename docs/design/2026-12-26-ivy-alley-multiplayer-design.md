@@ -530,7 +530,7 @@ type RoomLike = Pick<Room, "on" | "set" | "setShared" | "send" | "players" | "st
 
 ## 부록: 모의 실행
 
-스크립트와 결과는 레포에 두지 않는다. `HeewonChae/ivy-alley-project#11`의 댓글에 있다. node 25이고 패키지는 쓰지 않았다. 판의 계산은 시제품의 `round.ts`를 이 문서의 2.2와 2.5대로 옮긴 것이다.
+스크립트와 결과는 레포에 두지 않는다. `HeewonChae/ivy-alley#11`의 댓글에 있다. node 25이고 패키지는 쓰지 않았다. 판의 계산은 시제품의 `round.ts`를 이 문서의 2.2와 2.5대로 옮긴 것이다.
 
 | 스크립트 | 재는 것 | 명령 | 조건 |
 |---|---|---|---|
