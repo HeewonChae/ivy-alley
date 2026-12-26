@@ -180,6 +180,23 @@ test("AI는 빈칸을 셀 때 이 걸음에 이미 탈락한 쪽을 상대로 �
   assert.equal(round.runners[2]!.dir, RIGHT);
 });
 
+test("상대를 헤아리는 AI만 상대가 먼저 닿을 칸을 빼고 센다", () => {
+  // AI에게 왼쪽은 스무 칸짜리 막다른 길이고, 오른쪽은 두 칸 뒤가 넓지만 그 어귀에 사람이 먼저 닿는다.
+  const passage = Array.from({ length: 23 }, (_, x) => x).filter((x) => x !== 20);
+  const walls: [number, number][] = [...passage.flatMap((x): [number, number][] => [[x, 19], [x, 21]]), [20, 19]];
+  for (const [chooser, other, dir] of [[2, 1, LEFT], [1, 2, RIGHT]] as const) {
+    const places: [number, number, Dir][] = [[24, 21, UP], [20, 60, UP], [20, 60, UP]];
+    places[chooser] = [20, 20, UP];
+    const round = arrange([0], places, walls);
+    const ai = round.runners[chooser]!;
+    ai.jumps = 0;
+    round.step([], []);
+    assert.equal(ai.skill!.mindsRivals, chooser === 2);
+    assert.deepEqual([round.runners[0]!.rank, ai.rank, round.runners[other]!.rank], [null, null, null]);
+    assert.equal(ai.dir, dir);
+  }
+});
+
 test("사람이 모두 탈락해도 이어지고, 하나 남은 걸음에 AI가 1등으로 끝난다", () => {
   const round = new Round(5, [0]);
   let stepsWithoutPeople = 0;

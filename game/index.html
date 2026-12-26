@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>담쟁이 골목</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+body {
+  --top: max(10px, env(safe-area-inset-top)); --right: max(10px, env(safe-area-inset-right));
+  --bottom: max(10px, env(safe-area-inset-bottom)); --left: max(10px, env(safe-area-inset-left));
+  background: #1f3a2c; color: #fff6dc; font: 700 clamp(15px, 4.5vmin, 24px)/1.3 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#board { position: fixed; inset: 0; width: 100%; height: 100%; }
+#map, #message, #jump { position: fixed; }
+#map { top: var(--top); left: var(--left); width: 24vmin; height: 24vmin; border: 3px solid #6b3a22; opacity: 0.92; }
+#message { left: 50%; top: var(--top); width: max-content; max-width: calc(100vw - 48vmin - 40px); padding: 0.4em 0.8em; background: rgba(43, 29, 24, 0.72); transform: translateX(-50%); text-align: center; word-break: keep-all; }
+#headline { font-size: 1.3em; font-weight: 800; }
+#detail { font-size: 0.88em; font-weight: 500; }
+#jump {
+  right: var(--right); bottom: calc(var(--bottom) + 3vmin); width: clamp(76px, 24vmin, 150px); height: clamp(64px, 21vmin, 120px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em;
+  border: 3px solid #4a2413; background: #e8743b; color: #2b1409; font: inherit; opacity: 0.88; touch-action: none;
+}
+#jump:active { background: #ffc067; }
+#jump.spent { background: #7d8a6a; }
+#pips { display: flex; gap: 0.35em; pointer-events: none; }
+#pips i { width: 0.6em; height: 0.6em; border: 2px solid #4a2413; }
+#pips i.on { background: #fff6dc; }
+/* 폭이 좁으면 글을 지도 옆으로 옮긴다. */
+@media (orientation: portrait) {
+  #message { left: calc(var(--left) + 24vmin + 10px); right: var(--right); width: auto; max-width: none; transform: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="board"></canvas>
+<canvas id="map" width="312" height="312"></canvas>
+<div id="message"><div id="headline">불러오는 중</div><div id="detail"></div></div>
+<button id="jump" type="button" tabindex="-1">담 넘기<span id="pips"></span></button>
+<script src="sdk/v1.js" data-rooms="10" data-rooms-tick="10"></script>
+<script type="module" src="dist/main.js"></script>
+</body>
+</html>

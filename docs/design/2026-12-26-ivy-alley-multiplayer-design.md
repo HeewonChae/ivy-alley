@@ -184,7 +184,7 @@ sequenceDiagram
 | 굳은 판이 먹는 차례 | 입력의 번호 차례로, 걸음마다 한 사람에 하나. 실은 걸음이 되어야 먹는다. 번호는 판마다 0부터 세고 256에서 돈다. 다음에 먹을 번호에서 값의 첫 번호를 뺀 것을 256으로 나눈 나머지가 값에서 먹을 자리다. 떠 있는 입력이 많아야 8개라 0 ~ 8이다 |
 | 늦게 닿은 입력 | 닿은 뒤의 첫 걸음에 먹는다(한 칸 늦다) |
 | 떠 있는 동안 | 먹지 않는다. 내려앉는 걸음부터 먹는다 |
-| 출발할 쪽 | 값의 한 바이트에 따로 싣고 걸음 1에 읽는다. 출발 전의 담 넘기는 걸음 1의 입력이다 |
+| 출발할 쪽 | 값의 한 바이트에 따로 싣고 걸음 1까지 박자마다 읽는다. 출발 전의 화살표가 고른 쪽을 가리키게 한다. 출발 전의 담 넘기는 걸음 1의 입력이다 |
 | 앞 판의 값 | 값의 첫 바이트가 지금 판의 것이 아니면 읽지 않는다. 판에 서면 곧바로 새 값을 한 번 쓴다 |
 | 판에 서지 않은 사람 | 쓰지 않는다 |
 | 틀린 값 | 모양이 다르면 없는 값으로 친다. 달리는 쪽과 나란한 꺾기는 먹되 아무 일도 없다 |
@@ -303,7 +303,7 @@ class Round {
 
 class FirmRound {
   constructor(header: RoundHeader, seats: number[], roomSeed: number);
-  tick(states: Record<number, unknown>, gone: number[]): void;   // 한 박자
+  tick(states: Room["states"], gone: number[]): void;   // 한 박자. gone은 판이 열린 뒤 지금까지 나간 사람
 }
 
 function aheadOf(firm: Round, upToStep: number, pending: Record<number, Input[]>): Round;

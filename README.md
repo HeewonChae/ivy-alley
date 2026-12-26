@@ -25,11 +25,25 @@
 | 멀티플레이 설계 | `docs/design/2026-12-26-ivy-alley-multiplayer-design.md`. 방에서 여럿이 뛰는 판을 화면마다 같게 맞추는 법과 만들기 일감의 차례 |
 | 리소스 발주서 | `docs/design/2026-12-26-ivy-alley-resource-order.md` |
 | 시제품 | `prototype/`. 실행, 검사, 브라우저 점검은 그 폴더의 `README.md` |
-| 게임 코드 | 이 레포의 맨 위. 코드는 `src/`(조정 값은 `src/tuning.ts`), 테스트는 `test/`. node 22.18 이상에서 `npm install`을 한 번 한다. 검사는 `npm run typecheck`와 `npm test`다 |
-| Forkomos의 게임 제목, 올릴 폴더 | "Ivy Alley", `/game`(올릴 것이 생길 때 만든다)으로 정하셨다(아래 "정하신 것") |
+| 게임 코드 | 이 레포의 맨 위. 코드는 `src/`(조정 값은 `src/tuning.ts`), 테스트는 `test/`, 올릴 폴더는 `game/`. 띄우고 검사하는 법은 아래 "게임을 돌리기" |
+| Forkomos의 게임 제목, 올릴 폴더 | "Ivy Alley", `/game`으로 정하셨다(아래 "정하신 것") |
 | 라이선스 | 아래 "라이선스" |
 | 따르는 지침과 스킬 | `HeewonChae/global-dev`의 `docs/guidelines/`와 `.claude/skills/`. 이 레포의 세션에는 보이지 않으므로, 이 레포의 본체 폴더 옆 `global-dev/`에서 읽는다. 팀장은 `main-session` 스킬부터 읽는다 |
 | 옮겨 오기 전의 이슈와 PR | `HeewonChae/global-dev`. 아래 "정하신 것"의 번호로 찾는다 |
+
+## 게임을 돌리기
+
+node 22.18 이상에서 `npm install`을 한 번 한다.
+
+| 하는 일 | 명령 |
+|---|---|
+| 빌드 | `npm run build`. `src/`에서 `game/dist/`를 만든다. Forkomos는 빌드하지 않으므로 `src/`를 고친 커밋에 `game/dist/`도 넣는다 |
+| 검사 | `npm run typecheck`, `npm test`, `npm run check:build`(커밋할 `game/dist/`가 소스와 맞는가) |
+| 띄우기 | `python3 -m http.server 4741 --directory game` 뒤 `http://localhost:4741`. 같은 브라우저의 두 창에서 연다. 창은 하나씩 연다: 함께 열면 사이트 밖의 방이 두 창에 같은 자리 번호를 주어 판이 갈릴 수 있다(Forkomos의 사이트에서는 생기지 않는다). 첫 창을 연 뒤 10초 안에 연 창이 같은 판에 선다. 판은 한 번만 돌고, 창을 모두 닫고 다시 열면 새 판이다 |
+
+- 방에 들어가려면 Forkomos의 스크립트 두 파일(`v1.js`, `v1-rooms.js`)이 `game/sdk/`에 있어야 한다. MIT가 아니고 Forkomos에서만 쓰므로 커밋하지 않는다(`.gitignore`). 없으면 게임이 방에 들어갈 수 없다고 알린다.
+- 두 창의 판이 같은지는 콘솔에서 견준다. 30걸음마다, 그리고 판의 끝에 걸음과 합이 한 줄씩 남는다.
+- `game/index.html`은 손으로 쓰는 파일이다. 사이트가 방의 스크립트를 부르는 태그를 글에서 찾으므로 그 태그를 자바스크립트로 붙이지 않는다.
 
 ## 정하신 것
 
@@ -56,14 +70,14 @@
 
 | 어디 | 라이선스 |
 |---|---|
-| 게임 코드(`src/`, `test/`, 앞으로의 `game/`), 게임 그림, `prototype/`(코드와 그림), 그 밖에 따로 적지 않은 것 | MIT(`LICENSE`) |
+| 게임 코드(`src/`, `test/`, `game/`), 게임 그림, `prototype/`(코드와 그림), 그 밖에 따로 적지 않은 것 | MIT(`LICENSE`) |
 | `docs/` 전체(콘셉트, 기획서, 설계, `DESIGN.md`, 시안, 발주서) | MIT가 아니다. 모든 권리를 갖는다(`docs/README.md`) |
 
 ## 리소스 출처
 
 | 무엇 | 둔 곳 | 레포 | 경로(그 커밋에서) | 커밋 | 라이선스 |
 |---|---|---|---|---|---|
-| 그림 묶음 1(71장) | `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
+| 그림 묶음 1(71장) | `game/sprites/`, `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
 
 ## 이 게임에만 있는 규칙
 
