@@ -112,7 +112,7 @@ body.stack .band .spect { margin-left: 0; }
 .line.me { background: var(--mine); box-shadow: inset calc(3 * var(--u)) 0 0 var(--action); }
 .line .rank { flex: none; width: calc(30 * var(--u)); text-align: right; }
 .line .score { flex: none; width: calc(60 * var(--u)); text-align: right; }
-.line .streak { flex: none; }
+.line .streak { flex: none; margin-right: calc(6 * var(--u)); }
 .line .name { flex: 1; }
 .next { display: flex; align-items: center; gap: calc(6 * var(--u)); margin: calc(3 * var(--u)) calc(6 * var(--u)) 0; }
 .bar { flex: 1; height: calc(6 * var(--u)); background: var(--paper-shade); }
@@ -120,6 +120,7 @@ body.stack .band .spect { margin-left: 0; }
 body:not(.portrait) .rows { grid-template-rows: repeat(5, var(--row)); grid-template-columns: 1fr 1fr; }
 body:not(.portrait) .line { gap: calc(3 * var(--u)); padding: 0 calc(4 * var(--u)); }
 body:not(.portrait) .line .rank { width: auto; min-width: calc(20 * var(--u)); }
+body:not(.portrait) .line .streak { margin-right: calc(7 * var(--u)); }
 body.compact .list { padding: var(--u) 0; }
 body.compact .list .big { font-size: inherit; line-height: inherit; }
 
