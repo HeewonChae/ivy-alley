@@ -300,6 +300,8 @@ const streakOf = (count) => `<span class="row" style="gap:0">${icon("flame")}<sp
 // 배율. DESIGN.md의 "Scale".
 const CELL = 24, VIEW_CELLS = 15, GRID_CELLS = 72, VIEW_LEAD_CELLS = 2, VIEW_OUTSIDE_CELLS = 8, SEEN_ABOVE_CELLS = 4, SEEN_BELOW_CELLS = 0.5;
 const fit = {};
+// 결과의 가운데 판이 오를 수 있는 위 끝(u): 도구의 누르는 곳(가장 좁은 꼴) 왼쪽에서 끝나면 가장자리, 아니면 위 띠 아래.
+const lift = (w) => ((fit.wu - w) / 2 >= (solo || leave !== "none" ? 88 : 44) ? (has("small") ? 6 : 8) : 40);
 function measure() {
   const dpr = devicePixelRatio;
   const wd = Math.round(innerWidth * dpr), hd = Math.round(innerHeight * dpr);
@@ -313,7 +315,7 @@ function measure() {
   c.toggle("portrait", fit.hu > fit.wu);
   c.toggle("stack", fit.wu < 480);
   c.toggle("narrow", fit.wu < 560);
-  c.toggle("r-tight", fit.hu < 353);
+  c.toggle("r-tight", fit.hu < lift(300) + 273 + (has("small") ? 6 : 8));
   c.toggle("h-tight", fit.hu < 270 || (fit.wu < 480 && fit.hu < 400));
   c.add(`s-${screen}`);
 }
@@ -381,12 +383,12 @@ function camera() {
     const list = document.querySelector(".list")?.getBoundingClientRect();
     if (list) {
       const side = innerWidth - list.right, below = innerHeight - list.bottom, tall = ((25 / 24) * fit.cell + 17 * fit.u) / 2;
-      const free = side >= 2 * fit.cell ? { x: (list.right + innerWidth) / 2, y: innerHeight / 2 } : below >= 3 * fit.cell + 20 * fit.u ? { x: innerWidth / 2, y: (list.bottom + innerHeight) / 2 } : null;
+      const free = side >= Math.max(2 * fit.cell, 42 * fit.u) ? { x: (list.right + innerWidth) / 2, y: innerHeight / 2 } : below >= (49 / 24) * fit.cell + 24.5 * fit.u ? { x: innerWidth / 2, y: (list.bottom + innerHeight) / 2 } : null;
       if (free) { cx -= (free.x - innerWidth / 2) / fit.cell; cy -= (free.y + tall - innerHeight / 2) / fit.cell; }
     }
   }
   view.eye = { x: kept(cx, half.x, beside, beside), y: kept(cy, half.y, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS) };
-  if (screen === "result") view.eye = { x: cx, y: Math.min(cy, GRID_CELLS + SEEN_BELOW_CELLS - half.y + 6) };
+  if (screen === "result") view.eye = { x: cx, y: cy };
 }
 const toScreen = (x, y) => ({ x: Math.round(fit.wd / 2 + (x - view.eye.x) * CELL * fit.board), y: Math.round(fit.hd / 2 + (y - view.eye.y) * CELL * fit.board) });
 
@@ -494,12 +496,12 @@ function drawMap() {
 const LONG_NAME = "a-very-long-login-name-with-39-chars-xx";
 const CAUSE = `${portrait(1)}의 담에 부딪혔다`;
 const o = (name, extra = "") => `data-o="${name}" ${extra}`;
-const tools = (on = armed) => {
+const tools = (on = armed, tight = {}) => {
   const inRoom = screen !== "home" && !solo;
   const shown = solo || (inRoom && (leave === "corner" || (leave === "between" && screen !== "play" && screen !== "lobby")));
   // 한 번 누른 동안은 버튼의 글이 알린다. 좁은 창에서는 그동안 소리 도구를 숨긴다.
-  const off = state === "soloonly", pressed = on && shown && !off, alone = pressed && has("stack");
-  const label = pressed ? "한 번 더" : has("narrow") ? "" : solo ? "혼자 하는 중" : "나가기";
+  const off = state === "soloonly", pressed = on && shown && !off, alone = pressed && (has("stack") || tight.alone);
+  const label = pressed ? "한 번 더" : has("narrow") || tight.bare ? "" : solo ? "혼자 하는 중" : "나가기";
   const exit = shown ? `<button class="tool exit ${pressed ? "armed" : ""}" type="button" ${off ? "disabled" : ""} ${o("exit")}>${label ? `<span class="t label">${label}</span>` : ""}${pressed ? "" : icon(solo ? "solo" : "exit")}</button>` : "";
   const sound = screen === "lobby" || alone ? "" : `<button class="tool" type="button" ${o("sound")}>${icon("on")}</button>`;
   return `<div class="corner" ${o("corner")}>${sound}${exit}</div>`;
@@ -608,15 +610,17 @@ function render() {
   ui.style.setProperty("--tools", `${widest ? widest + 20 * fit.u : 0}px`);
   const list = ui.querySelector(".list");
   if (list && screen === "result") {
-    // 가운데 판: 위 띠(40u) 아래에 들어가는 만큼 줄을 키우고, 닿는 알림과 지도는 뺀다.
-    const two = c.contains("r-tight"), m = c.contains("small") ? 6 : 8;
-    const row = Math.max(17, Math.min(22, Math.floor((fit.hu - 80 - (c.contains("compact") ? 47 : 103)) / (two ? 5 : 10))));
+    // 가운데 판(DESIGN.md "Result"): 1등이 설 띠를 남기며 줄을 키우고, 닿는 도구는 좁히고, 닿는 알림과 지도는 뺀다.
+    const two = c.contains("r-tight"), m = c.contains("small") ? 6 : 8, rows = two ? 5 : 10, fixed = c.contains("compact") ? 47 : 103;
+    const w = two ? Math.min(Math.floor(fit.wu) - 2 * m, 420) : 300, side = (fit.wu - w) / 2, cell = fit.cell / fit.u;
+    const under = (49 / 24) * cell + 25, keep = !two && side < Math.max(2 * cell, 42) && fit.hu >= 2 * under + fixed + 17 * rows ? under : 40;
+    const row = Math.max(17, Math.min(22, Math.floor((fit.hu - 2 * keep - fixed) / rows)));
     ui.style.setProperty("--row", `calc(${row} * var(--u))`);
-    const w = two ? Math.min(Math.floor(fit.wu) - 2 * m, 420) : 300;
     list.style.width = `calc(${w} * var(--u))`;
-    const h = list.getBoundingClientRect().height / fit.u;
-    list.style.left = `calc(${Math.round((fit.wu - w) / 2)} * var(--u))`;
-    list.style.top = `calc(${Math.max(40, Math.round((fit.hu - h) / 2))} * var(--u))`;
+    const h = list.getBoundingClientRect().height / fit.u, top = Math.max(lift(w), Math.round((fit.hu - h) / 2));
+    list.style.left = `calc(${Math.round(side)} * var(--u))`;
+    list.style.top = `calc(${top} * var(--u))`;
+    if (top < 40) ui.querySelector(".corner").outerHTML = tools(armed, { bare: side < 179, alone: side < 129 });
     const near = (e) => { const a = e.getBoundingClientRect(), b = list.getBoundingClientRect(), g = 4 * fit.u; return a.left < b.right + g && b.left < a.right + g && a.top < b.bottom + g && b.top < a.bottom + g; };
     const map = ui.querySelector(".map"), told = ui.querySelector(".notices");
     if (near(map)) { map.remove(); told?.remove(); } else if (told && near(told)) told.remove();
