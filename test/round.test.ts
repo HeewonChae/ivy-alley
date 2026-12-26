@@ -139,6 +139,12 @@ test("같은 걸음에 탈락한 쪽의 등수는 그 걸음 직전에 살아 �
   assert.deepEqual(round.runners.slice(0, 4).map((r) => r.rank), [4, 4, 2, 1]);
 });
 
+test("탈락한 걸음은 버틴 걸음으로 세지 않는다", () => {
+  const round = arrange(EVERYONE, [[5, 10, LEFT], [40, 40, UP], [50, 50, UP]]);
+  for (let k = 0; k < 6; k++) round.step([], []);
+  assert.deepEqual(round.runners.slice(0, 2).map((r) => [r.rank, r.score]), [[3, 0], [null, 1]]);
+});
+
 test("AI가 갈 곳이 남이 들어선 칸뿐이면 들어서고 함께 탈락한다", () => {
   // 사람이 (11, 10)에 들어선다. 위를 보는 AI에게는 거기가 오른쪽이고, 나머지 두 쪽은 담이다.
   const round = arrange([0], [[12, 10, LEFT], [10, 10, UP], [30, 30, UP], [50, 50, UP]], [[10, 9], [9, 10]]);
@@ -162,6 +168,16 @@ test("막으러 가는 AI는 가장 가까운 살아 있는 상대를, 같으면
   assert.deepEqual(target(), { x: 45, y: 44 });
   round.runners[2]!.rank = 4;
   assert.deepEqual(target(), { x: 44, y: 35 });
+});
+
+test("AI는 빈칸을 셀 때 이 걸음에 이미 탈락한 쪽을 상대로 치지 않는다", () => {
+  // 상 실력의 AI에게 왼쪽은 다섯 칸짜리 막다른 길이고, 오른쪽은 넓지만 어귀에 이 걸음에 탈락하는 사람이 있다.
+  const deadEnd = [15, 16, 17, 18, 19].flatMap((x): [number, number][] => [[x, 19], [x, 21]]);
+  const round = arrange([0], [[22, 21, RIGHT], [20, 60, UP], [20, 20, UP]], [...deadEnd, [14, 20], [20, 19], [21, 19], [23, 21]]);
+  round.runners[2]!.jumps = 0;
+  round.step([], []);
+  assert.deepEqual(round.runners.slice(0, 3).map((r) => r.rank), [3, null, null]);
+  assert.equal(round.runners[2]!.dir, RIGHT);
 });
 
 test("사람이 모두 탈락해도 이어지고, 하나 남은 걸음에 AI가 1등으로 끝난다", () => {
@@ -211,6 +227,15 @@ test("담을 넘으면 세 칸을 떠서 담이 서지 않고, 내려앉기 전�
   assert.deepEqual([runner.x, runner.y, runner.jumps, runner.rank], [16, 9, JUMPS_PER_ROUND - 2, null]);
   assert.deepEqual([12, 14, 16].map((x) => cell(round, x, 10)), [0, 0, 0]);
   assert.equal(cell(round, 16, 9), 1);
+});
+
+test("담 넘기를 다 쓰면 넘지 못하고, 떠 있어도 맵의 벽은 넘지 못한다", () => {
+  const round = arrange(EVERYONE, [[10, 10, RIGHT], [1, 20, LEFT], [40, 40, UP], [50, 50, UP]], [[11, 10]]);
+  round.runners[0]!.jumps = 0;
+  round.step(["jump", "jump"], []);
+  assert.deepEqual(round.runners.slice(0, 2).map((r) => [r.rank, r.jumps]), [[4, 0], [null, JUMPS_PER_ROUND - 1]]);
+  round.step([], []);
+  assert.deepEqual([round.runners[1]!.rank, round.runners[1]!.x], [3, 0]);
 });
 
 test("사본을 밀어도 원본은 그대로이고, 같은 입력으로 밀면 끝까지 같다", () => {
