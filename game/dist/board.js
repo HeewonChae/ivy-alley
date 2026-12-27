@@ -36,8 +36,6 @@ const RING_BACK = 9;
 const AIR_SHADE = { width: 22, height: 8, dark: 0.5 };
 // 칸의 가운데에서 화살표의 가운데까지(칸)
 const ARROW_AHEAD_CELLS = 1.5;
-// 위로 달릴 때는 머리와 그 위의 연승 표시가 덮지 않게 더 앞에 둔다.
-const ARROW_ABOVE_CELLS = 2.75;
 const OUTLINE = "#2b1d18";
 // 지도의 네모(u). 따라가는 쪽이 크다(DESIGN.md의 "Map square").
 const DOT = { watched: 7, other: 4 };
@@ -292,7 +290,7 @@ export class Board {
             if (y === ringRow) {
                 this.ring(spot);
                 if (at < 1)
-                    this.arrow(watched);
+                    this.arrow(watched, at);
             }
             else if (y > ringRow && y <= Math.max(from.y, to.y) + 1)
                 this.ringOver(spot, watched, at, y);
@@ -526,11 +524,14 @@ export class Board {
         const name = this.sprites.falling(r.look, calm.matches ? Infinity : Math.max(seconds, 0));
         this.around(this.middle(r.id, at), (s) => this.sprites.draw(s, this.sprites.named(name), 0, CELL / 2 - OUT_LIFT));
     }
-    arrow(me) {
-        this.around(this.middle(me.id, 0), (s) => {
+    // 위로 달릴 때는 머리 위의 연승이 덮지 않게 그 바로 위에 둔다.
+    arrow(me, at) {
+        const spot = this.middle(me.id, at);
+        const aboveStreak = (this.toScreen(spot).y - this.streakTop(me, at)) / this.zoom + DROP + CELL / 2;
+        this.around(spot, (s) => {
             s.translate(0, DROP);
             s.rotate((me.dir * Math.PI) / 2);
-            this.sprites.draw(s, this.sprites.named("arrow"), 0, -(me.dir === 0 ? ARROW_ABOVE_CELLS : ARROW_AHEAD_CELLS) * CELL);
+            this.sprites.draw(s, this.sprites.named("arrow"), 0, -(me.dir === 0 ? aboveStreak : ARROW_AHEAD_CELLS * CELL));
         });
     }
     // 창에서 그 쪽의 가운데가 있는 높이(기기의 픽셀)
@@ -540,12 +541,17 @@ export class Board {
     // 머리 위의 연승. 위쪽 띠에 닿으면 멈추고, 몸까지 띠로 올라가면 함께 올라간다.
     streak(r, at) {
         const mark = this.hud.mark(r.streak);
+        const { x } = this.toScreen(this.middle(r.id, at));
+        this.screen.drawImage(mark, x - Math.round(mark.width / 2), this.streakTop(r, at));
+    }
+    streakTop(r, at) {
+        const { height } = this.hud.mark(r.streak);
         const spot = this.middle(r.id, at);
-        const { x, y } = this.toScreen(spot);
+        const { y } = this.toScreen(spot);
         const { h } = this.sprites.named(this.pose(r, at).name);
         const head = y + Math.round((bodyBelow(spot.up) - h) * this.zoom) - this.hud.u;
         const foot = y + (CELL / 2) * this.zoom;
-        this.screen.drawImage(mark, x - Math.round(mark.width / 2), Math.max(head, Math.min(this.hud.band + mark.height, foot)) - mark.height);
+        return Math.max(head, Math.min(this.hud.band + height, foot)) - height;
     }
     drawMap(running, watched, at) {
         const { map: m, u } = this.hud;
