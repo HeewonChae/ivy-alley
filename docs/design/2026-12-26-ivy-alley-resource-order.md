@@ -77,7 +77,7 @@ UI의 생김새는 **기와와 회벽**이다. 기준은 리소스팀의 "UI 그
 | 묶음 | 내는 때 |
 |---|---|
 | 1 | 48점으로 다시 받아 게임에 넣었다(`HeewonChae/ivy-alley#29`). 바위는 짙게 고친 것을 받아 넣었다(`HeewonChae/ivy-alley#41`) |
-| 3의 효과 셋 13장(부딪힘, 뛰는 순간, 착지), 4의 효과음 아홉 | 지금. 효과는 `HeewonChae/ivy-alley#59`, 효과음은 `HeewonChae/ivy-alley#61`에서 게임에 넣는다 |
+| 3의 효과 셋 13장(부딪힘, 뛰는 순간, 착지), 4의 효과음 아홉 | 지금. 효과는 `HeewonChae/ivy-alley#59`에서 게임에 넣는다. 효과음을 트는 것은 만들었고(`HeewonChae/ivy-alley#61`) 파일이 오면 `game/sounds/`에 넣는다 |
 | 5의 첫 몫 31장(틀, 담 넘기 버튼, 아이콘, 로고) | 받았다(`HeewonChae/ivy-alley#36`). 로고를 뺀 30장은 게임에 넣었고(`HeewonChae/ivy-alley#40`), 로고는 처음 화면을 만들 때 쓴다 |
 | 2, 5의 나머지 11장(얼굴, 표지), 3의 1등 40장, 4의 마을 물건 셋 | 모두 받았다(`HeewonChae/ivy-alley#42`). 표지는 `media/cover.png`에 넣었다. 담 여덟 색(`HeewonChae/ivy-alley#46`), 여덟 캐릭터의 달리기와 열 캐릭터의 담 넘기, 탈락, 얼굴(`HeewonChae/ivy-alley#56`), 1등(`HeewonChae/ivy-alley#54`), 새 지형지물과 꾸밈과 화살표 14장(`HeewonChae/ivy-alley#52`)은 게임에 넣었다 |
 
