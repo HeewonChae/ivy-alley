@@ -1,20 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { RoundPath } from "../src/path.ts";
+import { RoundPath, type Play } from "../src/path.ts";
 import { ahead, JUMP_COOLDOWN_STEPS, type Dir, type Move, type Round } from "../src/round.ts";
 import { GRID_CELLS } from "../src/tuning.ts";
 import { readState, roundByteOf } from "../src/values.ts";
 import { FakeRoom, Window, type Bundle } from "./fake-room.ts";
 
-const OPENS_AT = 100;
+// 첫 박자에 방장이 쓴 판 머리가 다음 박자에 닿는다.
+const OPENS_AT = 2;
 const LONGEST_TICKS = 5000;
 
 console.log = () => {};
 
 // 네 칸 앞이 막히면 더 멀리 빈 쪽으로 꺾고, 꺾을 곳이 없으면 넘는 사람. 입력이 늦게 먹으므로 미리 누른다.
 function dodge(path: RoundPath): Move | null {
-  const { me } = path;
-  const { round } = path.firm!;
+  const { me } = path.play!;
+  const { round } = path.play!.firm;
   const openCells = (dir: Dir) => {
     let n = 0;
     for (let p = ahead(me, dir); round["cells"][(p.y + 1) * (GRID_CELLS + 2) + p.x + 1] === 0; p = ahead(p, dir)) n++;
@@ -30,34 +31,40 @@ function play(room: FakeRoom, bursts: number[]) {
   const paths = room.windows.map((window) => new RoundPath(window));
   const sums: number[][] = paths.map(() => []);
   const waiting: Bundle[][] = paths.map(() => []);
-  while (!paths.every((path) => path.firm?.round.ended)) {
+  // 다음 판이 열리기 전의 첫 판
+  const ended: (Play | undefined)[] = paths.map(() => undefined);
+  while (!ended.every(Boolean)) {
     assert.ok(room.now < LONGEST_TICKS);
     const bundle = room.close();
     paths.forEach((path, i) => {
       waiting[i]!.push(bundle);
       if (waiting[i]!.length < bursts[i]!) return;
-      for (const each of waiting[i]!.splice(0)) hear(path, room.windows[i]!, each, sums[i]!);
-      if (path.firm && !path.firm.round.ended) {
+      for (const each of waiting[i]!.splice(0)) {
+        if (ended[i]) break;
+        hear(path, room.windows[i]!, each, sums[i]!);
+        if (path.play?.next) ended[i] = path.play;
+      }
+      if (path.play && !path.play.next) {
         const move = dodge(path);
         if (move !== null) path.ask(move);
       }
     });
   }
-  return { paths, sums };
+  return { plays: ended as Play[], sums };
 }
 // 앞섬이 없는 화면처럼 앞선 판을 굳은 판의 걸음에 맞춘다.
 function receive(path: RoundPath, window: Window, bundle: Bundle) {
   window.receive(bundle);
-  if (path.firm) path.foresee(path.firm.steps, () => {});
+  if (path.play) path.foresee(path.play.firm.steps, () => {});
 }
 function hear(path: RoundPath, window: Window, bundle: Bundle, sums: number[]) {
-  const before = path.firm?.steps ?? 0;
+  const before = path.play?.firm.steps ?? 0;
   receive(path, window, bundle);
-  if (path.firm && path.firm.steps > before) sums.push(path.firm.round.checksum());
+  if (path.play && path.play.firm.steps > before) sums.push(path.play.firm.round.checksum());
 }
 
 function runTo(room: FakeRoom, paths: RoundPath[], step: number) {
-  while ((paths[0]!.firm?.steps ?? -1) < step) {
+  while ((paths[0]!.play?.firm.steps ?? -1) < step) {
     assert.ok(room.now < LONGEST_TICKS);
     const bundle = room.close();
     room.windows.forEach((window, i) => receive(paths[i]!, window, bundle));
@@ -66,13 +73,13 @@ function runTo(room: FakeRoom, paths: RoundPath[], step: number) {
 
 test("사람 셋이 뛴 판은 창마다, 그리고 방이 내보낸 묶음만으로 다시 계산해도 걸음마다 합이 같다", () => {
   const room = new FakeRoom(3);
-  const { paths, sums } = play(room, [1, 1, 1]);
+  const { plays, sums } = play(room, [1, 1, 1]);
   assert.ok(sums[0]!.length > 100);
-  assert.ok(paths[0]!.firm!.eatenBy(0) + paths[0]!.firm!.eatenBy(1) + paths[0]!.firm!.eatenBy(2) > 20);
+  assert.ok(plays[0]!.firm.eatenBy(0) + plays[0]!.firm.eatenBy(1) + plays[0]!.firm.eatenBy(2) > 20);
   assert.deepEqual(sums[1], sums[0]);
   assert.deepEqual(sums[2], sums[0]);
 
-  const window = new Window(1, 0, [0, 1, 2], {}, null);
+  const window = new Window(1, 0, new FakeRoom(3).windows[1]!, null);
   const path = new RoundPath(window);
   const again: number[] = [];
   for (const bundle of room.log) hear(path, window, bundle, again);
@@ -88,7 +95,7 @@ test("묶음을 하나씩 받는 창과 몰아서 받는 창이 같은 판을 �
 test("박자 번호가 65535에서 0으로 넘어가도 같은 판이다", () => {
   const { sums } = play(new FakeRoom(2), [1, 1]);
   // 판이 열리기 전에, 여는 박자가 넘어간 바로 뒤에, 달리는 중에 넘어간다.
-  for (const firstTick of [65500, 65536 - OPENS_AT, 65300]) {
+  for (const firstTick of [65535, 65536 - OPENS_AT, 65300]) {
     const room = new FakeRoom(2, { firstTick });
     assert.deepEqual(play(room, [1, 1]).sums, sums);
     assert.ok(room.log.some((bundle) => bundle.tick === 0));
@@ -99,7 +106,7 @@ test("한 박자에 상태 값이 여러 번 덮여도 누른 것을 모두 먹�
   const room = new FakeRoom(2);
   const paths = room.windows.map((window) => new RoundPath(window));
   runTo(room, paths, 1);
-  const { dir } = paths[0]!.me;
+  const { dir } = paths[0]!.play!.me;
   const turn = ((dir + 1) % 4) as Dir;
   const sent = room.sent.length;
   for (const move of [turn, "jump", dir] as Move[]) paths[0]!.ask(move);
@@ -107,8 +114,8 @@ test("한 박자에 상태 값이 여러 번 덮여도 누른 것을 모두 먹�
   const seen: (string | number)[][] = [];
   for (let step = 2; step <= 9; step++) {
     runTo(room, paths, step);
-    const mine = paths[1]!.firm!.round.runners[0]!;
-    seen.push([paths[1]!.firm!.steps, paths[1]!.firm!.eatenBy(0), mine.dir, mine.cooldown]);
+    const mine = paths[1]!.play!.firm.round.runners[0]!;
+    seen.push([paths[1]!.play!.firm.steps, paths[1]!.play!.firm.eatenBy(0), mine.dir, mine.cooldown]);
   }
   // 걸음 2에 꺾고, 3에 넘고, 떠 있다 6에 되꺾는다.
   assert.deepEqual(seen, [[2, 1, turn, 0], [3, 2, turn, 59], [4, 2, turn, 58], [5, 2, turn, 57], [6, 3, dir, 56], [7, 3, dir, 55], [8, 3, dir, 54], [9, 3, dir, 53]]);
@@ -125,7 +132,7 @@ test("달리는 쪽, 그 반대쪽, 셋째 꺾기는 받지 않고, 받은 꺾�
   const room = new FakeRoom(1);
   const paths = room.windows.map((window) => new RoundPath(window));
   runTo(room, paths, 1);
-  const { dir } = paths[0]!.me;
+  const { dir } = paths[0]!.play!.me;
   const turns = [0, 2, 1, 1, 3, 2, 3].map((turn) => ((dir + turn) % 4) as Dir);
   assert.deepEqual(turns.map((turn) => press(room, paths[0]!, turn)), [null, null, [2], null, null, [2, 3], null]);
 });
@@ -134,11 +141,11 @@ test("담 넘기 뒤에 누른 꺾기는 뜨기 전에 눌렀든 떠서 눌렀�
   const room = new FakeRoom(2);
   const paths = room.windows.map((window) => new RoundPath(window));
   runTo(room, paths, 1);
-  const turns = paths.map((path) => ((path.me.dir + 1) % 4) as Dir);
+  const turns = paths.map((path) => ((path.play!.me.dir + 1) % 4) as Dir);
   assert.deepEqual(paths.map((path) => press(room, path, "jump")), [[2], [2]]);
   assert.deepEqual(press(room, paths[0]!, turns[0]!), [2, 5]);
   runTo(room, paths, 2);
-  assert.ok(paths[1]!.me.inAir);
+  assert.ok(paths[1]!.play!.me.inAir);
   assert.deepEqual(press(room, paths[1]!, turns[1]!), [5]);
 });
 
@@ -148,41 +155,22 @@ test("담 넘기는 누른 때가 아니라 먹을 걸음에 쿨타임이 끝나
     const paths = room.windows.map((window) => new RoundPath(window));
     const path = paths[0]!;
     runTo(room, paths, 1);
-    path.me.cooldown = cooldown;
+    path.play!.me.cooldown = cooldown;
     path.foresee(1, () => {});
     assert.equal(press(room, path, "jump"), null);
-    assert.deepEqual(press(room, path, ((path.me.dir + 1) % 4) as Dir), [2]);
+    assert.deepEqual(press(room, path, ((path.play!.me.dir + 1) % 4) as Dir), [2]);
     // 꺾기 뒤라 걸음 3에 먹는다.
     assert.deepEqual(press(room, path, "jump"), taken);
     runTo(room, paths, 3);
-    assert.equal(path.me.inAir, taken !== null);
+    assert.equal(path.play!.me.inAir, taken !== null);
   }
 });
 
-test("판이 열린 박자에 모두 새 값을 쓰고, 열리기 전에 나간 사람의 자리에 앉은 사람도 뛴다", () => {
+test("판이 열린 박자에 모두 새 값을 쓴다", () => {
   const room = new FakeRoom(3);
-  const paths = room.windows.map((window) => new RoundPath(window));
-  room.leave(1);
-  const left = room.close();
-  for (const window of room.windows) {
-    window.receive(left);
-    window.players.push({ seat: 1 });
-  }
-  runTo(room, paths, 0);
-  assert.deepEqual(room.sent.map(({ seat, value }) => [seat, readState(value)!.roundByte]), [0, 1, 2].map((seat) => [seat, roundByteOf(1)]));
-  runTo(room, paths, 1);
-  assert.deepEqual(paths[0]!.firm!.round.runners.slice(0, 3).map((r) => [r.seat, r.rank]), [[0, null], [1, null], [2, null]]);
-});
-
-test("여는 박자에 방에 있는 사람이 서고, 판이 열린 뒤에 온 창은 서지 못한다", () => {
-  const room = new FakeRoom(3);
-  const paths = room.windows.map((window) => new RoundPath(window));
-  room.leave(1);
-  runTo(room, paths, 0);
+  runTo(room, room.windows.map((window) => new RoundPath(window)), 0);
   assert.equal(room.now, OPENS_AT);
-  assert.deepEqual(paths[0]!.firm!.round.runners.slice(0, 3).map((r) => r.seat), [0, 2, null]);
-  const enter = (syncTick: number) => new RoundPath(new Window(1, syncTick, [0, 1, 2], room.windows[0]!.shared, null)).late;
-  assert.deepEqual([enter(OPENS_AT - 1), enter(OPENS_AT)], [false, true]);
+  assert.deepEqual(room.sent.map(({ seat, value }) => [seat, readState(value)!.roundByte]), [0, 1, 2].map((seat) => [seat, roundByteOf(1)]));
 });
 
 test("달리다 나간 사람은 다음 걸음에 모든 창에서 탈락한다", () => {
@@ -191,11 +179,12 @@ test("달리다 나간 사람은 다음 걸음에 모든 창에서 탈락한다"
   runTo(room, paths, 3);
   room.leave(1);
   runTo(room, paths, 4);
-  for (const i of [0, 2]) assert.deepEqual(paths[i]!.firm!.round.runners.slice(0, 3).map((r) => r.rank), [null, 10, null]);
+  for (const i of [0, 2]) assert.deepEqual(paths[i]!.play!.firm.round.runners.slice(0, 3).map((r) => r.rank), [null, 10, null]);
 });
 
 // 시간을 흘려 화면까지 돌린다. 보낸 것은 200~300ms 뒤에 돌아오고, late(n)은 박자 n이 창에 늦게 닿는 만큼(ms)이다.
-function watch(seats: number, late: (n: number) => number, press: (path: RoundPath, at: number, i: number) => Move | null) {
+// rounds번째 판까지 돌고, 돌려주는 것은 그 판의 것이다.
+function watch(seats: number, late: (n: number) => number, press: (path: RoundPath, at: number, i: number) => Move | null, rounds = 1) {
   const FRAME_MS = 1000 / 60;
   let now = 0;
   const room = new FakeRoom(seats, { delay: 3 });
@@ -207,7 +196,7 @@ function watch(seats: number, late: (n: number) => number, press: (path: RoundPa
     const { x, y, cooldown } = round.runners.find((r) => r.seat === seat)!;
     return [x, y, cooldown];
   };
-  for (let n = 1; !screens.every(({ path }) => path.firm?.round.ended); n++) {
+  for (let n = 1; !screens.every(({ path }) => path.play?.number === rounds && path.play.next); n++) {
     assert.ok(n < LONGEST_TICKS);
     now = n * 100;
     const bundle = room.close();
@@ -215,17 +204,22 @@ function watch(seats: number, late: (n: number) => number, press: (path: RoundPa
     for (let frame = Math.ceil(now / FRAME_MS) * FRAME_MS; frame < now + 100 - 1e-6; frame += FRAME_MS) {
       screens.forEach((screen, i) => {
         const { path, window, coming, drawn, firm } = screen;
-        const alive = () => path.firm && path.me.rank === null;
+        const alive = () => path.play && path.play!.me.rank === null;
         while (coming[0] && coming[0].at <= frame) {
           now = coming[0].at;
+          const { play } = path;
           window.receive(coming.shift()!.bundle);
-          if (alive()) firm.set(path.firm!.steps, placeOf(path.firm!.round, i));
+          if (path.play !== play) {
+            drawn.clear();
+            firm.clear();
+          }
+          if (alive()) firm.set(path.play!.firm.steps, placeOf(path.play!.firm.round, i));
         }
         now = frame;
-        if (!path.firm) return;
+        if (!path.play) return;
         screen.at = path.look(now, FRAME_MS / 1000, false);
         path.foresee(Math.floor(screen.at), () => {});
-        if (path.ahead.runners[path.me.id]!.rank === null) drawn.set(path.aheadSteps, placeOf(path.ahead, i));
+        if (path.play!.ahead.runners[path.play!.me.id]!.rank === null) drawn.set(path.play!.aheadSteps, placeOf(path.play!.ahead, i));
         const move = alive() ? press(path, screen.at, i) : null;
         if (move !== null) path.ask(move);
       });
@@ -236,23 +230,24 @@ function watch(seats: number, late: (n: number) => number, press: (path: RoundPa
 }
 // 두 칸 앞이 막히면 꺾는 사람. 화면에 보이는 앞선 판만 본다.
 function dodgeSeen(path: RoundPath): Move | null {
-  const me = path.ahead.runners[path.me.id]!;
-  if (path.aheadSteps === 0 || me.airLeft > 0) return null;
+  const me = path.play!.ahead.runners[path.play!.me.id]!;
+  if (path.play!.aheadSteps === 0 || me.airLeft > 0) return null;
   const open = (dir: Dir, by = 1) => {
     const p = ahead(me, dir, by);
-    return path.ahead["cells"][(p.y + 1) * (GRID_CELLS + 2) + p.x + 1] === 0;
+    return path.play!.ahead["cells"][(p.y + 1) * (GRID_CELLS + 2) + p.x + 1] === 0;
   };
   if (open(me.dir) && open(me.dir, 2)) return null;
   const side = [1, 3].map((turn) => ((me.dir + turn) % 4) as Dir).find((dir) => open(dir));
   return side ?? (open(me.dir) ? null : "jump");
 }
 
-for (const [name, late] of [["고르게", () => 0], ["0~60ms 흔들려", (n: number) => (n * 37) % 61]] as const) {
-  test(`왕복 200ms의 방에 박자가 ${name} 닿을 때, 혼자 뛴 판은 누른 것이 모두 제때 먹고 그린 칸과 쿨타임이 굳은 판과 걸음마다 같다`, () => {
-    const [{ path, drawn, firm }] = watch(1, late, dodgeSeen) as [ReturnType<typeof watch>[number]];
-    assert.ok(path.tally.pressed > 5);
-    assert.equal(path.tally.onTime, path.tally.pressed);
+for (const [name, late, rounds] of [["고르게", () => 0, 1], ["0~60ms 흔들려", (n: number) => (n * 37) % 61, 1], ["고르게", () => 0, 3]] as const) {
+  test(`왕복 200ms의 방에 박자가 ${name} 닿을 때, 혼자 뛴 ${rounds}번째 판은 누른 것이 모두 제때 먹고 그린 칸과 쿨타임이 굳은 판과 걸음마다 같다`, () => {
+    const [{ path, drawn, firm }] = watch(1, late, dodgeSeen, rounds) as [ReturnType<typeof watch>[number]];
+    assert.ok(path.play!.tally.pressed > 5);
+    assert.equal(path.play!.tally.onTime, path.play!.tally.pressed);
     assert.ok(firm.size > 60);
+    assert.equal(path.play!.number, rounds);
     for (const [step, place] of firm) if (step > 0) assert.deepEqual(drawn.get(step), place, `걸음 ${step}`);
   });
 }
@@ -260,18 +255,18 @@ for (const [name, late] of [["고르게", () => 0], ["0~60ms 흔들려", (n: num
 test("화면에 쿨타임이 끝난 것으로 보이면 누른 담 넘기를 다음 걸음에 먹고, 아직 도는 것으로 보이면 받지 않는다", () => {
   const jumped: number[] = [];
   const [{ path, drawn, firm }] = watch(1, (n) => (n * 37) % 61, (path) => {
-    const { waiting, kept } = path["inputs"];
-    const { cooldown, rank } = path.ahead.runners[path.me.id]!;
+    const { waiting, kept } = path.play!.inputs;
+    const { cooldown, rank } = path.play!.ahead.runners[path.play!.me.id]!;
     if (rank === null && waiting.length === 0) {
       const before = kept.length;
       path.ask("jump");
-      assert.equal(kept.length > before, cooldown === 0, `걸음 ${path.aheadSteps}`);
+      assert.equal(kept.length > before, cooldown === 0, `걸음 ${path.play!.aheadSteps}`);
       if (kept.length > before) jumped.push(kept.at(-1)!.step);
     }
     return dodgeSeen(path);
   }) as [ReturnType<typeof watch>[number]];
   assert.deepEqual(jumped, [1, 1 + JUMP_COOLDOWN_STEPS]);
-  assert.equal(path.tally.onTime, path.tally.pressed);
+  assert.equal(path.play!.tally.onTime, path.play!.tally.pressed);
   for (const step of jumped) assert.equal(firm.get(step)![2], JUMP_COOLDOWN_STEPS - 1);
   for (const [step, place] of firm) if (step > 0) assert.deepEqual(drawn.get(step), place, `걸음 ${step}`);
 });
@@ -280,12 +275,12 @@ test("화면에서 출발하기 바로 앞에 고른 쪽과 담 넘기가 첫 �
   const chosen: Dir[] = [];
   const [{ path, drawn, firm }] = watch(1, () => 0, (path, at) => {
     // 다음 프레임이면 화면이 첫 걸음을 간다.
-    if (path.aheadSteps > 0 || at < 0.9 || chosen.length > 0) return null;
-    chosen.push(((path.me.dir + 2) % 4) as Dir);
+    if (path.play!.aheadSteps > 0 || at < 0.9 || chosen.length > 0) return null;
+    chosen.push(((path.play!.me.dir + 2) % 4) as Dir);
     path.ask(chosen[0]!);
     return "jump";
   }) as [ReturnType<typeof watch>[number]];
-  assert.deepEqual([path.tally.pressed, path.tally.onTime], [1, 1]);
+  assert.deepEqual([path.play!.tally.pressed, path.play!.tally.onTime], [1, 1]);
   const [x, y] = firm.get(0)!;
   assert.deepEqual(firm.get(1), [...Object.values(ahead({ x: x!, y: y! }, chosen[0]!)), JUMP_COOLDOWN_STEPS - 1]);
   assert.deepEqual(drawn.get(1), firm.get(1));
@@ -295,20 +290,20 @@ test("화면이 앞서 있어도 꺾기 둘을 이어 받고, 앞선 판이 먹�
   const taken: (number | null)[] = [];
   watch(1, () => 0, (path, at) => {
     if (at < 4 || taken.length === 4) return null;
-    const { dir } = path.ahead.runners[path.me.id]!;
+    const { dir } = path.play!.ahead.runners[path.play!.me.id]!;
     if (taken.length === 0) {
-      const inputs = path["inputs"];
+      const inputs = path.play!.inputs;
       const before = inputs.kept.length;
       for (const turn of [1, 2, 3]) {
         path.ask(((dir + turn) % 4) as Dir);
         taken.push(inputs.kept.length - before);
       }
-    } else if (path.aheadSteps === 6) {
+    } else if (path.play!.aheadSteps === 6) {
       // 앞선 판은 둘을 먹었고 굳은 판은 아직이다.
-      assert.ok(path["inputs"].kept.length > 0);
-      const before = path["inputs"].kept.length;
+      assert.ok(path.play!.inputs.kept.length > 0);
+      const before = path.play!.inputs.kept.length;
       path.ask(((dir + 1) % 4) as Dir);
-      taken.push(path["inputs"].kept.length - before);
+      taken.push(path.play!.inputs.kept.length - before);
     }
     return null;
   });
@@ -317,8 +312,8 @@ test("화면이 앞서 있어도 꺾기 둘을 이어 받고, 앞선 판이 먹�
 
 test("두 창이 앞서 그리며 뛰어도 굳은 판의 걸음마다 자리가 같다", () => {
   const screens = watch(2, (n) => (n * 53) % 41, dodgeSeen);
-  assert.equal(screens[0]!.path.firm!.round.checksum(), screens[1]!.path.firm!.round.checksum());
-  for (const { path } of screens) assert.equal(path.tally.onTime, path.tally.pressed);
+  assert.equal(screens[0]!.path.play!.firm.round.checksum(), screens[1]!.path.play!.firm.round.checksum());
+  for (const { path } of screens) assert.equal(path.play!.tally.onTime, path.play!.tally.pressed);
 });
 
 test("재는 신호는 프레임을 그리는 동안에만 0.4~0.6초마다 보내고, 탈락하면 그친다", () => {
@@ -326,7 +321,7 @@ test("재는 신호는 프레임을 그리는 동안에만 0.4~0.6초마다 보�
   const room = new FakeRoom(1, { delay: 3 });
   const path = new RoundPath(room.windows[0]!, () => now);
   const tickTo = (step: number) => {
-    while ((path.firm?.steps ?? -1) < step) {
+    while ((path.play?.firm.steps ?? -1) < step) {
       assert.ok(room.now < LONGEST_TICKS);
       now += 100;
       room.windows[0]!.receive(room.close());
@@ -343,7 +338,7 @@ test("재는 신호는 프레임을 그리는 동안에만 0.4~0.6초마다 보�
   // 6초
   const sent = pinged(375);
   assert.ok(sent >= 10 && sent <= 15, `${sent}`);
-  path.me.rank = 5;
+  path.play!.me.rank = 5;
   assert.equal(pinged(375), 0);
 });
 
@@ -364,18 +359,19 @@ function listening(seats = 1) {
 const shows = (value: number, wanted: number) => assert.ok(Math.abs(value - wanted) < 0.01, `${value}, 바란 값 ${wanted}`);
 
 test("화면은 지금의 박자보다 앞섬만큼 앞선 걸음을 그리고, 가렸다 열면 지금의 걸음으로 건너뛴다", () => {
-  const { path, tick } = listening();
+  const { room, path, tick } = listening();
   tick(OPENS_AT + 26);
+  const start = room.now * 100;
   const lead = () => (path["clock"].leadMs * 6) / 1000;
-  const first = path.look(12600, 0, false);
+  const first = path.look(start, 0, false);
   shows(first, 3.6 + lead());
   // 열 박자씩 몰려와 시계의 평균이 늦어진다.
   tick(40, (i) => (9 - (i % 10)) * 100);
-  assert.ok(path.look(16600, 0, false) < 27.5);
-  shows(path.look(16600, 0, true), 27.6 + lead());
+  assert.ok(path.look(start + 4000, 0, false) < 27.5);
+  shows(path.look(start + 4000, 0, true), 27.6 + lead());
   // 가렸다 열 때만 앞에 그린 걸음보다 뒤로도 간다.
-  shows(path.look(16500, 0, false), 27.6 + lead());
-  shows(path.look(16500, 0, true), 27 + lead());
+  shows(path.look(start + 3900, 0, false), 27.6 + lead());
+  shows(path.look(start + 3900, 0, true), 27 + lead());
 });
 
 for (const ms of [500, 700, 900]) {
@@ -411,8 +407,8 @@ for (const ms of [500, 700, 900]) {
 test("왕복은 보낸 값이 돌아온 박자마다 한 번씩만 잰다", () => {
   const { path, tick, at } = listening();
   tick(OPENS_AT + 6);
-  at(10650);
-  path["send"]();
+  at((OPENS_AT + 6) * 100 + 50);
+  path["send"](path.play!);
   tick(20);
   assert.deepEqual(path["clock"]["roundTrips"].map(Math.round), [300, 250]);
 });
@@ -422,24 +418,24 @@ test("왕복이 갑자기 늘면 누른 것이 늦게 먹고, 여유가 는다",
   tick(OPENS_AT + 26);
   room.delay = 9;
   path.foresee(4, () => {});
-  path.ask(((path.me.dir + 1) % 4) as Dir);
+  path.ask(((path.play!.me.dir + 1) % 4) as Dir);
   tick(12);
-  assert.deepEqual([path.tally.pressed, path.tally.onTime, path["clock"]["marginMs"]], [1, 0, 50]);
+  assert.deepEqual([path.play!.tally.pressed, path.play!.tally.onTime, path["clock"]["marginMs"]], [1, 0, 50]);
 });
 
 test("남의 꺾기가 먹을 걸음보다 먼저 닿으면 앞선 판에도 그 걸음에 꺾인다", () => {
   const { paths, tick } = listening(2);
   tick(OPENS_AT + 26);
   const [mine, other] = paths as [RoundPath, RoundPath];
-  const turn = ((other.me.dir + 1) % 4) as Dir;
+  const turn = ((other.play!.me.dir + 1) % 4) as Dir;
   // 걸음 7에 먹을 꺾기가 걸음 5의 박자에 닿는다.
   other.foresee(6, () => {});
   other.ask(turn);
   tick(3);
-  assert.equal(mine.firm!.steps, 5);
+  assert.equal(mine.play!.firm.steps, 5);
   const dirs: Dir[] = [];
   mine.foresee(7, (round) => dirs.push(round.runners[1]!.dir));
-  assert.deepEqual([mine.firm!.round.runners[1]!.dir, dirs], [other.me.dir, [other.me.dir, turn]]);
+  assert.deepEqual([mine.play!.firm.round.runners[1]!.dir, dirs], [other.play!.me.dir, [other.play!.me.dir, turn]]);
 });
 
 test("박자가 끊겨 먹지 못한 입력이 쌓여도 상태 값에 실을 수 있는 여덟 개까지만 받는다", () => {
@@ -447,7 +443,7 @@ test("박자가 끊겨 먹지 못한 입력이 쌓여도 상태 값에 실을 �
   tick(OPENS_AT + 6);
   path.ask(2);
   tick(16);
-  const { dir } = path.me;
+  const { dir } = path.play!.me;
   assert.equal(dir, 2);
   // 걸음마다 번갈아 꺾어 계단처럼 간다.
   for (let step = 1; step <= 12; step++) {

@@ -85,6 +85,8 @@ test("판정에 걸리는 것이 하나라도 다르면 합이 다르다", () =>
     "버틴 걸음": (r) => r.runners[3]!.steps++,
     "부딪힌 상대": (r) => r.runners[3]!.crashes++,
     "살아 있음": (r) => (r.runners[3]!.rank = 10),
+    "안고 온 점수": (r) => (r.runners[3]!.carried = 10),
+    "안고 온 연승": (r) => (r.runners[3]!.streak = 10),
   };
   const sums = Object.values(changes).map((change) => {
     const changed = round.copy();

@@ -17,9 +17,10 @@ export const CLEAR_CELLS_AROUND_START = 7;
 // 방의 박자. 초당 수는 game/index.html의 data-rooms-tick과 같아야 한다.
 export const TICKS_PER_SECOND = 10;
 export const COUNTDOWN_SECONDS = 2;
-// 먼저 온 창이 판을 이만큼 뒤에 연다. 그동안 다른 창이 들어온다.
-export const OPENS_AFTER_SECONDS = 10;
-export const ROOM_SEED = 20261227;
+export const RESULT_SECONDS = 5;
+// 판 머리를 쓰는 차례 사이와, 이보다 밀려 있으면 쓰지 않는 박자(멀티플레이 설계 2.6)
+export const WRITE_STAGGER_TICKS = 5;
+export const WRITE_BEHIND_TICKS = 10;
 export const CHECK_EVERY_STEPS = 30;
 // 화면의 시계와 앞섬(멀티플레이 설계 2.3). 화면은 왕복에 여유를 더한 만큼 받은 박자보다 앞서 그린다.
 // 박자 하나가 닿을 때마다 시계를 어긋난 만큼의 이 비율로 옮긴다.
@@ -60,11 +61,17 @@ export const JUMP_PRESS_SECONDS = 0.1;
 export const POINTS_PER_SECOND = 1;
 export const POINTS_PER_CRASH = 10;
 export const POINTS_FOR_FIRST = 20;
-const STRONG = { sightCells: 6400, mindsRivals: true, huntRatio: 1, huntOverRoom: 1, jumpsBelowCells: 300, mistakeRatio: 0 };
-const MIDDLE = { sightCells: 200, mindsRivals: false, huntRatio: 0.5, huntOverRoom: 0, jumpsBelowCells: 60, mistakeRatio: 0 };
-const WEAK = { sightCells: 40, mindsRivals: false, huntRatio: 0, huntOverRoom: 0, jumpsBelowCells: 0, mistakeRatio: 0.02 };
+const STRONG = { name: "상", sightCells: 6400, mindsRivals: true, huntRatio: 1, huntOverRoom: 1, jumpsBelowCells: 300, mistakeRatio: 0 };
+const MIDDLE = { name: "중", sightCells: 200, mindsRivals: false, huntRatio: 0.5, huntOverRoom: 0, jumpsBelowCells: 60, mistakeRatio: 0 };
+const WEAK = { name: "하", sightCells: 40, mindsRivals: false, huntRatio: 0, huntOverRoom: 0, jumpsBelowCells: 0, mistakeRatio: 0.02 };
 // 사람이 채우고 남은 자리를 앞에서부터 쓴다.
 export const AI_ORDER = [WEAK, MIDDLE, WEAK, STRONG, WEAK, MIDDLE, WEAK, MIDDLE, WEAK];
+// 판마다 이 가운데 아홉을 뽑는다.
+export const AI_NAMES = [
+    "조약돌", "돌담", "우물가", "골목길", "기와", "굴뚝", "대문", "장독", "처마", "디딤돌",
+    "수국", "민들레", "도토리", "솔방울", "냉이", "토끼풀", "이끼", "버들잎", "고사리", "달맞이",
+    "이슬비", "여우비", "산들바람", "아지랑이", "무지개", "된서리", "안개", "햇무리", "저녁놀", "싸락눈",
+];
 // AI가 길을 고르는 법. 점수가 가장 높은 쪽으로 간다.
 export const AI_POINTS_PER_OPEN_CELL = 4;
 export const AI_POINTS_FOR_STRAIGHT = 14;

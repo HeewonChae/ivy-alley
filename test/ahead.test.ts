@@ -13,7 +13,7 @@ const at = (x: number, y: number) => (y + 1) * (GRID_CELLS + 2) + x + 1;
 
 // 지형지물도 AI도 없는 골목에 자리 0부터 세우고, 굳은 판을 toStep걸음까지 곧게 민다.
 function open(places: [x: number, y: number, dir: Dir][], toStep = 0) {
-  const firm = new FirmRound({ number: 1, opensAt: 0 }, places.map((_, seat) => seat), 7);
+  const firm = new FirmRound({ number: 1, opensAt: 0, streak: 0, winner: 0, lines: [] }, places.map((_, seat) => seat), 7);
   const { round } = firm;
   for (let y = 0; y < GRID_CELLS; y++) for (let x = 0; x < GRID_CELLS; x++) round["cells"][at(x, y)] = 0;
   for (const r of round.runners) {

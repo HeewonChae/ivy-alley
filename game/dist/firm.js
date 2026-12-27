@@ -1,11 +1,21 @@
 // 굳은 판. 받은 박자까지만 민 판이라 모든 화면에서 같다. 규칙은 멀티플레이 설계 2.2, 2.4에 있다.
-import { Round } from "./round.js";
-import { CELLS_PER_SECOND, COUNTDOWN_SECONDS, TICKS_PER_SECOND } from "./tuning.js";
+import { randomFrom, Round, shuffled } from "./round.js";
+import { AI_NAMES, CELLS_PER_SECOND, COUNTDOWN_SECONDS, RUNNERS, TICKS_PER_SECOND } from "./tuning.js";
 import { readState, roundByteOf, STATE_KEY } from "./values.js";
 export const COUNTDOWN_TICKS = COUNTDOWN_SECONDS * TICKS_PER_SECOND;
 function seedOf(roomSeed, number) {
     const mixed = Math.imul(roomSeed ^ number, 0x9e3779b1);
     return (mixed ^ (mixed >>> 15)) >>> 0;
+}
+// AI_ORDER의 자리마다 그 판의 이름
+export function aiNamesOf(roomSeed, number) {
+    return shuffled(AI_NAMES.length, randomFrom(seedOf(roomSeed, number))).map((i) => AI_NAMES[i]);
+}
+// 판의 차례마다 생김새 번호. 사람은 제 자리의 것을, AI는 남은 것을 차례로 쓴다(멀티플레이 설계 3.3).
+export function looksOf(roomSeed, seats) {
+    const looks = shuffled(RUNNERS, randomFrom(roomSeed));
+    const people = [...seats].sort((a, b) => a - b);
+    return [...people.map((seat) => looks[seat]), ...looks.filter((_, seat) => !people.includes(seat))];
 }
 // 이 걸음에 먹을 입력을 자리마다 하나씩 고른다. next는 그 자리가 다음에 먹을 것이고, 먹으면 ate로 알린다.
 export function movesAt(round, step, next, ate) {
@@ -33,6 +43,7 @@ export class FirmRound {
     constructor(header, seats, roomSeed) {
         this.round = new Round(seedOf(roomSeed, header.number), seats);
         this.roundByte = roundByteOf(header.number);
+        looksOf(roomSeed, seats).forEach((look, id) => (this.round.runners[id].look = look));
     }
     eatenBy(seat) {
         return this.eaten[seat] ?? 0;

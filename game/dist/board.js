@@ -185,7 +185,7 @@ export class Board {
         for (const r of round.runners) {
             const path = paths[r.id];
             if (!fallen(r))
-                this.wall(path, path.length - 3 - WALL_RISES_AFTER_CELLS, path.length, lookOf(r.id).wall);
+                this.wall(path, path.length - 3 - WALL_RISES_AFTER_CELLS, path.length, lookOf(r.look).wall);
             else if (path.length === steps) {
                 // 이번 걸음에 탈락했다.
                 for (let i = 0; i < path.length; i++)
@@ -206,7 +206,7 @@ export class Board {
             const path = this.trails.paths[r.id];
             const standing = path.length - 1 - WALL_RISES_AFTER_CELLS;
             for (let i = Math.max(this.trails.steps - 1 - WALL_RISES_AFTER_CELLS, 0); i < standing; i++) {
-                if (this.wall(path, i, standing, lookOf(r.id).wall))
+                if (this.wall(path, i, standing, lookOf(r.look).wall))
                     this.unsettled.push(path[i]);
             }
         }
@@ -376,7 +376,7 @@ export class Board {
     // 멈춰 있거나 떠 있으면 첫 장이다.
     pose(r, at) {
         const { from, to } = this.trails.leg(r.id, Math.floor(at));
-        return this.sprites.running(r.id, r.dir, from === to || from.air || to.air ? 0 : at - 1);
+        return this.sprites.running(r.look, r.dir, from === to || from.air || to.air ? 0 : at - 1);
     }
     // 두 줄에 걸치면 아래 줄에 그린다. 그래서 위로 달려도 떠나는 칸에 방금 선 제 담보다 앞이고, 떠 있는 쪽의 그림자가 담 위에 진다.
     // 아래로 뛰어오르는 몸만 반을 건너 발이 앞 칸의 담과 나무보다 높아질 때까지 떠나는 줄에 둔다.
@@ -534,7 +534,7 @@ export class Board {
             const size = r === watched ? 38 : 22;
             const { x, y } = this.middle(r.id, at);
             const edge = (cell) => Math.min(Math.max((cell / GRID_CELLS) * width - size / 2, 0), width - size);
-            m.fillStyle = lookOf(r.id).color;
+            m.fillStyle = lookOf(r.look).color;
             m.fillRect(edge(x), edge(y), size, size);
         }
     }
