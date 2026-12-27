@@ -78,8 +78,10 @@ export async function loadFont() {
   }
 }
 
-// 글 한 줄. 캔버스에는 숫자의 폭을 같게 하는 설정이 없어 숫자는 한 자씩 놓는다.
-function line(words: Words, u: number, size = TEXT): Row {
+const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as const);
+
+// 글 한 줄. 캔버스에는 숫자의 폭을 같게 하는 설정이 없어 숫자는 한 자씩 놓는다. edge는 글자의 바깥으로 1u 두르는 테두리의 색이다.
+function line(words: Words, u: number, size = TEXT, edge = ""): Row {
   const font = `600 ${size * u}px Pretendard, system-ui, sans-serif`;
   ruler.font = font;
   let width = 0;
@@ -91,9 +93,15 @@ function line(words: Words, u: number, size = TEXT): Row {
   }));
   const write = (g: Pen, left: number, middle: number) => {
     g.font = font;
+    const base = Math.round(middle + BASELINE * size * u);
+    // 1u가 1픽셀이면 strokeText는 테두리를 반쯤만 칠한다. 그래서 여덟 쪽으로 1u씩 옮겨 깐다.
+    g.fillStyle = edge;
+    for (const [across, down] of edge ? AROUND : []) {
+      for (const { piece, x } of pieces) g.fillText(piece, Math.round(left) + x + Math.round(across * u), base + Math.round(down * u));
+    }
     for (const { piece, color, x } of pieces) {
       g.fillStyle = color;
-      g.fillText(piece, Math.round(left) + x, Math.round(middle + BASELINE * size * u));
+      g.fillText(piece, Math.round(left) + x, base);
     }
   };
   return { width, height: size === BIG ? BIG_ROW : ROW, write };
@@ -403,11 +411,10 @@ export class Hud {
     const digits = [...String(streak)];
     const width = MARK.base + MARK.digit * digits.length;
     const g = layer(width * u, MARK.height * u);
-    plate(g, width, MARK.height, u, NIGHT);
     g.drawImage(this.art.named("icon-streak-small").image, 3 * u, 3 * u);
     const left = (MARK.flame + width - MARK.digit * digits.length) / 2;
     digits.forEach((digit, i) => {
-      const { width: room, write } = line([[digit, ON_ACTION]], u);
+      const { width: room, write } = line([[digit, ON_ACTION]], u, TEXT, NIGHT);
       write(g, (left + MARK.digit * (i + 0.5)) * u - room / 2, (MARK.height / 2) * u);
     });
     this.marks.set(streak, g.canvas);

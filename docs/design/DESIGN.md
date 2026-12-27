@@ -356,7 +356,7 @@ Most values were made for the UI and are not in the art style's palette; the own
 | `WARN` | `#a02a3c` | Reason line, text and line of the armed solo tool | 6.6 on `PAPER`, 7.1 on `BUTTON`, 5.4 on `BUTTON_DOWN` |
 | `GOOD` | `#2f7038` | "복사됨" | 5.4 on `PAPER`, 5.9 on `BUTTON` |
 | `MINE` | `#d9ebba` | My row in the list | |
-| `NIGHT` | `#1f3f36` | Streak mark plate, logo outline, the ground where there is no board | |
+| `NIGHT` | `#1f3f36` | Outline of the streak number, logo outline, the ground where there is no board | |
 | `SCRIM` | `NIGHT` at 72% | Behind menus and the reconnecting panel | |
 | `MAP_GROUND` | `#28593b` at 72% | Map square. The board shows through it. Over the worst spot of the board every owner colour stays 19 or more from it (OKLab distance × 100; teal is the closest) for normal colour vision. See "Map colours" for colour blindness | |
 | `BAR_TRACK` | `#d3cfbe` | Empty part of the time bar | |
@@ -415,7 +415,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Notice | `panel-low`, `MAP` × 22 u: portrait of who went out, crash icon, then the owner's portrait or a cause icon (tree, rock, village thing, map wall, faded wall) or the exit icon (left the room) | One; removed after `NOTICE_SECONDS` | Board | Frame art + icons |
 | Map square | `MAP_GROUND` square over a hole in the panel, so the board shows through. Others: 4 u squares. Me (or the one I follow): 7 u, drawn above the others. Each is the owner's colour alone, with no line and no ring, so size is what tells mine from the rest. No walls or obstacles | — | Panel | Code |
 | Alive count | Alive icon + "10/10" (alive in `VALUE`). The lobby's head count is the same icon before "10/10명" | — | Map panel, lobby card | Icon art + text |
-| Streak mark | `NIGHT` plate without its four 1 u corners, 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top; the number in 12 u `ON_ACTION` text, each digit in the middle of a 10 u cell, the cells in the middle of what the flame leaves. Humans only, 0 included; an AI never has one, not even when it wins. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
+| Streak mark | No ground of its own: the board shows through. 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top, without an outline; the number in 12 u `ON_ACTION` text with a 1 u `NIGHT` outline outside the letters, so their strokes stay as thick as elsewhere, each digit in the middle of a 10 u cell, the cells in the middle of what the flame leaves. Humans only, 0 included; an AI never has one, not even when it wins. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
 | Tool: sound | 28 u button, 16 u icon | On, off (icon changes), pressed, focused | Board | Button frame + 2 icons |
 | Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u and beside a raised result panel (see Result) | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: the game redraws the frame's outer line in `WARN` and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play, spectate and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
 | List row | See Result | Normal, mine | Panel | Code + portraits and icons |
