@@ -1,7 +1,7 @@
 // 부딪힘, 뛰는 순간, 착지의 효과가 언제 어느 칸에 보이는가. 그림은 모른다. 규칙은 기획서의 "사건의 반응"에 있다.
 import { JUMP_COOLDOWN_STEPS, type Round, type Runner } from "./round.ts";
 import { fallen, type Spot, type Trails } from "./trails.ts";
-import { CELLS_PER_SECOND } from "./tuning.ts";
+import { CELLS_PER_SECOND, SHAKE_CELLS, SHAKE_SECONDS } from "./tuning.ts";
 
 // 탈락한 쪽. since는 처음 그린 때(초)고 up은 그때 떠 있던 만큼이다. 방에서 나갔으면 crashed가 거짓이다.
 export interface Out { r: Runner; crashed: boolean; since: number; up: number }
@@ -12,6 +12,12 @@ export interface Dust extends Spot { id: number; move: "jump" | "land"; step: nu
 export function stillUp({ up }: Out, seconds: number) {
   const air = Math.max(1 - seconds * CELLS_PER_SECOND, 0);
   return up * air * (2 - air);
+}
+
+// 내가 부딪힌 지 seconds초에 화면이 부딪힌 쪽으로 밀린 만큼(칸). 두 번 오간다.
+export function shaken(seconds: number) {
+  const gone = Math.min(seconds / SHAKE_SECONDS, 1);
+  return SHAKE_CELLS * (1 - gone) * Math.sin(gone * 4 * Math.PI);
 }
 
 // 한 판의 것. 판이 열릴 때마다 새로 만든다.

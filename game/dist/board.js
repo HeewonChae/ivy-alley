@@ -1,5 +1,5 @@
 // 골목과 지도를 그린다. 바닥과 그림자를 깐 뒤 맵의 위 줄부터 아래 줄로 그려, 아래 줄에 선 것이 위 줄을 가린다.
-import { Effects, stillUp } from "./effects.js";
+import { Effects, shaken, stillUp } from "./effects.js";
 import { ahead } from "./round.js";
 import { calm } from "./hud.js";
 import { boardScale } from "./layout.js";
@@ -286,6 +286,8 @@ export class Board {
             this.moveLead({ ...(out ? NO_LEAD : this.wantedLead(watched)), below }, seconds);
         }
         this.follow(spot);
+        if (!calm.matches)
+            this.shake(firm.runners[me], now);
         const s = this.screen;
         const { width, height } = s.canvas;
         const corner = this.toScreen({ x: 0, y: 0 });
@@ -470,6 +472,13 @@ export class Board {
         }
         this.eye.x = this.kept(watched.x + this.lead.x, width, this.beside, this.beside);
         this.eye.y = this.kept(watched.y + this.lead.y, height, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS + this.lead.below);
+    }
+    shake(me, now) {
+        const out = this.effects.outs.find(({ r, crashed }) => r === me && crashed);
+        if (!out)
+            return;
+        const { x, y } = ahead({ x: 0, y: 0 }, me.dir, shaken(now - out.since));
+        this.eye = { x: this.eye.x + x, y: this.eye.y + y };
     }
     // 결과에서 비출 쪽과 그 머리 위의 연승을 판이 비운 자리의 가운데에 둔다. 따라가던 쪽이면 지금 보이는 데서 옮겨 가고, now면 바로 둔다.
     stage(r, spot, now, seconds) {

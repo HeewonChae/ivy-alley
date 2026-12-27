@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effects, stillUp } from "../src/effects.ts";
+import { Effects, shaken, stillUp } from "../src/effects.ts";
 import { causeOf } from "../src/news.ts";
 import { ahead, Round } from "../src/round.ts";
 import { fallen, Trails, type Spot } from "../src/trails.ts";
-import { CELLS_PER_SECOND, GRID_CELLS, JUMP_AIR_CELLS, RUNNERS } from "../src/tuning.ts";
+import { CELLS_PER_SECOND, GRID_CELLS, JUMP_AIR_CELLS, RUNNERS, SHAKE_CELLS, SHAKE_SECONDS } from "../src/tuning.ts";
 import { movesOf, openField, playOut, Screen } from "./screen.ts";
 
 console.log = console.warn = () => {};
@@ -212,6 +212,15 @@ for (const [name, frozen, perFrame] of [["박자는 그대로 온 탭", false, 1
     for (const out of screen.effects.outs) assert.equal(stillUp(out, screen.now / 1000 - out.since), 0);
   });
 }
+
+test("화면의 흔들림은 부딪힌 쪽으로 두 번 오가며 SHAKE_SECONDS 안에 잦아든다", () => {
+  const peaks = [1, 3, 5, 7].map((eighth) => shaken((eighth / 8) * SHAKE_SECONDS));
+  assert.deepEqual(peaks.map(Math.sign), [1, -1, 1, -1]);
+  const sizes = [SHAKE_CELLS, ...peaks.map(Math.abs)];
+  for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i]! < sizes[i - 1]!, `${sizes}`);
+  // 지난 것으로 친 탈락은 since가 -Infinity다.
+  for (const seconds of [0, SHAKE_SECONDS, 1, Infinity]) assert.ok(shaken(seconds) === 0, `${seconds}`);
+});
 
 test("판이 바뀐 뒤에 돌아와도 새 판의 지난 효과가 보이지 않고, 그 뒤의 효과는 보인다", () => {
   const screen = new Screen(1);

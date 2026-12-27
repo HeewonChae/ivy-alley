@@ -53,6 +53,9 @@ export const VIEW_CELLS = 15;
 export const VIEW_LEAD_CELLS = 2;
 // 꺾은 뒤 그만큼을 옮기는 데 걸리는 시간쯤. 길수록 덜 쏠리고, 앞이 늦게 다 보인다.
 export const VIEW_LEAD_SECONDS = 1;
+// 내가 부딪혀 탈락하면 화면이 부딪힌 쪽으로 오가는 폭과, 다 잦아들 때까지의 시간. 폭이 0이면 흔들리지 않는다.
+export const SHAKE_CELLS = 0.3;
+export const SHAKE_SECONDS = 0.25;
 // 탈락한 자리에 이만큼 멈췄다가 살아 있는 쪽으로 옮긴다.
 export const SPECTATE_AFTER_SECONDS = 2;
 // 옮길 때 판을 이만큼에 걸쳐 가리고, 같은 만큼에 걸쳐 연다. 한 단계마다 COVER_STEP_SECONDS다.
