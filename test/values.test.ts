@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readHeader, readState, roundByteOf, unwrap, writeHeader, writeState, type Input, type State } from "../src/values.ts";
+import {
+  readHeader, readRoom, readState, roundByteOf, shorten, unwrap, writeHeader, writeRoom, writeState, type Input, type Line, type RoundHeader, type State,
+} from "../src/values.ts";
 
 // 방의 스크립트가 재는 크기: 값의 머리 1바이트와 키의 머리 3바이트가 붙는다. 정원이 열인 방에서 한 사람의 몫은 51바이트다.
 const HEADS = 4;
@@ -26,10 +28,38 @@ test("모양이 틀린 상태 값은 없는 값이다", () => {
   }
 });
 
-test("판 머리는 쓰고 읽으면 같고, 여는 박자는 받은 때에 가장 가까운 수로 편다", () => {
-  assert.deepEqual(readHeader(writeHeader({ number: 65279, opensAt: 65636 }), 65530), { number: 65279, opensAt: 65636 });
-  assert.equal(readHeader(new Uint8Array(3), 0), null);
-  assert.equal(readHeader("판", 0), null);
+// 사람 셋(자리 0, 4, 9)과 AI 일곱
+const lines: Line[] = [16, 4, 10, 11, 0, 12, 13, 9, 14, 15].map((who, i) => ({ who, rank: i + 1, score: 0xfffffff0 + i, name: who < 10 ? 65535 - i : 0 }));
+const header: RoundHeader = { number: 65279, opensAt: 65636, streak: 65535, winner: 0xfedcba98, lines };
+
+test("판 머리는 쓰고 읽으면 같고, 결과 열 줄이 차도 한도 안이고, 여는 박자는 받은 때에 가장 가까운 수로 편다", () => {
+  const bytes = writeHeader(header);
+  assert.deepEqual(readHeader(bytes, 65530), header);
+  assert.equal(bytes.length, 91);
+  const first = { number: 1, opensAt: -3, streak: 0, winner: 0, lines: [] };
+  assert.deepEqual(readHeader(writeHeader(first), 5), first);
+});
+
+test("모양이 틀린 판 머리는 없는 값이다", () => {
+  const changed = (at: number, value: number) => writeHeader(header).map((byte, i) => (i === at ? value : byte));
+  const wrong = [
+    undefined, "판", new Uint8Array(0), new Uint8Array(4), new Uint8Array(12), writeHeader(header).slice(0, 90), writeHeader({ ...header, lines: lines.slice(1) }),
+    writeHeader({ ...header, number: 65280 }),
+    // 줄 수, 없는 AI(사람 셋이면 16까지다), 두 번 온 사람과 AI
+    changed(10, 9), changed(11, 17), changed(11, 255), changed(11, 4), changed(11, 10),
+  ];
+  for (const value of wrong) assert.equal(readHeader(value, 0), null);
+});
+
+test("방의 값은 쓰고 읽으면 같고, 모양이 틀리면 없는 값이다", () => {
+  assert.equal(readRoom(writeRoom(0xfedcba98)), 0xfedcba98);
+  assert.equal(writeRoom(1).length, 5);
+  for (const value of [undefined, 7, new Uint8Array(4), new Uint8Array(6), new Uint8Array([1, 0, 0, 0, 7])]) assert.equal(readRoom(value), null);
+});
+
+test("이름은 UTF-8 바이트의 FNV-1a로 줄인다", () => {
+  assert.deepEqual(["", "a", "foobar", "담"].map(shorten), [0x811c9dc5, 0xe40c292c, 0xbf9cf968, shorten("담")]);
+  assert.notEqual(shorten("담"), shorten("장"));
 });
 
 test("박자는 앞에 받은 박자에 가장 가까운 수로 편다", () => {

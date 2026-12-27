@@ -5,7 +5,7 @@ import { JUMP_COOLDOWN_STEPS, type Dir, type Move } from "../src/round.ts";
 import { AI_NAMES, GRID_CELLS, RUNNERS } from "../src/tuning.ts";
 import { roundByteOf, writeState, type Input, type State } from "../src/values.ts";
 
-const HEADER = { number: 1, opensAt: 0 };
+const HEADER = { number: 1, opensAt: 0, streak: 0, winner: 0, lines: [] };
 const LONGEST_TICKS = 1000;
 const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3;
 

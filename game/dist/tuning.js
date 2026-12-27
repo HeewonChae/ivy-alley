@@ -17,9 +17,10 @@ export const CLEAR_CELLS_AROUND_START = 7;
 // 방의 박자. 초당 수는 game/index.html의 data-rooms-tick과 같아야 한다.
 export const TICKS_PER_SECOND = 10;
 export const COUNTDOWN_SECONDS = 2;
-// 먼저 온 창이 판을 이만큼 뒤에 연다. 그동안 다른 창이 들어온다.
-export const OPENS_AFTER_SECONDS = 10;
-export const ROOM_SEED = 20261227;
+export const RESULT_SECONDS = 5;
+// 판 머리를 쓰는 차례 사이와, 이보다 밀려 있으면 쓰지 않는 박자(멀티플레이 설계 2.6)
+export const WRITE_STAGGER_TICKS = 5;
+export const WRITE_BEHIND_TICKS = 10;
 export const CHECK_EVERY_STEPS = 30;
 // 화면의 시계와 앞섬(멀티플레이 설계 2.3). 화면은 왕복에 여유를 더한 만큼 받은 박자보다 앞서 그린다.
 // 박자 하나가 닿을 때마다 시계를 어긋난 만큼의 이 비율로 옮긴다.

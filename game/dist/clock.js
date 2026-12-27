@@ -50,6 +50,10 @@ export class ScreenClock {
         this.zeroAt = this.last.zeroAt;
         this.roundTrips = [];
     }
+    // 받은 박자가 시계보다 밀린 만큼(박자)
+    behind(now) {
+        return (now - this.zeroAt) / TICK_MS - this.last.tick;
+    }
     // 화면이 그릴 박자(실수)
     tickAt(now) {
         return Math.min((now - this.zeroAt) / TICK_MS, this.last.tick + CLOCK_WAITS_TICKS) + this.leadMs / TICK_MS;
