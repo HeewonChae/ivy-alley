@@ -16,6 +16,8 @@ export const LONE_TREES = 12;
 export const ROCKS = 18;
 export const VILLAGE_THINGS = 12;
 export const CLEAR_CELLS_AROUND_START = 7;
+// 밟고 지나가는 바닥의 꾸밈은 빈칸 이만큼에 하나쯤이다. 판정에 걸리지 않는다.
+export const DECOR_EVERY_CELLS = 20;
 
 // 방의 박자. 초당 수는 game/index.html의 data-rooms-tick과 같아야 한다.
 export const TICKS_PER_SECOND = 10;

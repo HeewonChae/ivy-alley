@@ -2,6 +2,7 @@
 import { ahead } from "./round.js";
 import { calm } from "./hud.js";
 import { boardScale } from "./layout.js";
+import { decorDrawn, thingsDrawn } from "./scenery.js";
 import { CELL, layer, lookOf, SHADOW, SUN } from "./sprites.js";
 import { fallen, Trails } from "./trails.js";
 import { COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, MAP_GROUND, NIGHT, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS, } from "./tuning.js";
@@ -33,10 +34,11 @@ const THING_OVERLAP = 12;
 const RING_BACK = 9;
 // 떠 있는 쪽의 바로 밑에 지는 그림자
 const AIR_SHADE = { width: 22, height: 8, dark: 0.5 };
-// 코드로 그리는 화살표의 굵은 픽셀 하나
-const MARK = 3;
+// 칸의 가운데에서 화살표의 가운데까지(칸)
+const ARROW_AHEAD_CELLS = 1.5;
+// 위로 달릴 때는 머리와 그 위의 연승 표시가 덮지 않게 더 앞에 둔다.
+const ARROW_ABOVE_CELLS = 2.75;
 const OUTLINE = "#2b1d18";
-const CREAM = "#fff6dc";
 // 지도의 네모(u). 따라가는 쪽이 크다(DESIGN.md의 "Map square").
 const DOT = { watched: 7, other: 4 };
 const NO_LEAD = { x: 0, y: 0 };
@@ -52,6 +54,7 @@ export class Board {
     // 칸을 꽉 채우고 선 것의 그림자
     blockShade;
     airShade;
+    decor = [];
     // 칸에 선 것의 그림자를 한 색으로 모은 가림막. 화면보다 한 칸 넓어, 칸이 바뀌거나 화면이 한 칸을 넘어갈 때만 다시 그린다.
     shade = layer();
     // 가림막의 왼쪽 위에 있는 칸. 다시 그려야 하면 null
@@ -131,7 +134,7 @@ export class Board {
     widen() {
         this.beside = Math.min(this.hud.column / this.zoom / CELL + 1, OUTSIDE_CELLS);
     }
-    // 바닥, 골목 밖의 숲, 집을 보이는 만큼만 깐다.
+    // 바닥, 골목 밖의 숲, 꾸밈, 집을 보이는 만큼만 깐다.
     pave(corner) {
         const s = this.screen;
         const { width, height } = s.canvas;
@@ -144,6 +147,12 @@ export class Board {
                 const inside = x >= 0 && y >= 0 && x < ALLEY_TILES && y < ALLEY_TILES;
                 this.sprites.draw(s, inside ? stones : this.outside, x * TILE, y * TILE);
             }
+        }
+        const cell = CELL * this.zoom;
+        for (const { sprite, x, y } of this.decor) {
+            const seen = (x + 1) * cell > -corner.x && x * cell < width - corner.x && (y + 1) * cell > -corner.y && y * cell < height - corner.y;
+            if (seen)
+                this.sprites.draw(s, sprite, x * CELL, y * CELL);
         }
         if (corner.y <= 0)
             return;
@@ -168,12 +177,11 @@ export class Board {
         this.block({ x: GRID_CELLS, y: -1 }, "edge-top-right");
         this.block({ x: -1, y: GRID_CELLS }, "edge-bottom-left");
         this.block({ x: GRID_CELLS, y: GRID_CELLS }, "edge-bottom-right");
-        for (const thing of round.things) {
-            // 마을 물건의 그림이 아직 없어 바위로 그린다.
-            const name = thing.kind === "tree" ? "tree-1" : "rock-1";
-            this.block(thing, name);
-            this.thingShades.set(this.sprites.named(name), this.sprites.shadow(name));
+        for (const thing of thingsDrawn(round.things)) {
+            this.block(thing, thing.name);
+            this.thingShades.set(this.sprites.named(thing.name), this.sprites.shadow(thing.name));
         }
+        this.decor = decorDrawn(round.things).map(({ x, y, name }) => ({ sprite: this.sprites.named(name), x, y }));
         // 감췄던 버튼이 다시 보이는 때다. 창의 크기가 그대로면 fit이 다시 재지 않는다.
         this.widen();
         this.watched = me.id;
@@ -281,8 +289,11 @@ export class Board {
             for (const { r, shade } of standing)
                 if (shade === y)
                     this.shadeUnder(r, at);
-            if (y === ringRow)
+            if (y === ringRow) {
                 this.ring(spot);
+                if (at < 1)
+                    this.arrow(watched);
+            }
             else if (y > ringRow && y <= Math.max(from.y, to.y) + 1)
                 this.ringOver(spot, watched, at, y);
             for (const { r, body } of standing) {
@@ -293,8 +304,6 @@ export class Board {
             }
         }
         s.resetTransform();
-        if (at < 1)
-            this.arrow(watched);
         for (const r of running)
             if (r.seat !== null)
                 this.streak(r, at);
@@ -520,11 +529,8 @@ export class Board {
     arrow(me) {
         this.around(this.middle(me.id, 0), (s) => {
             s.translate(0, DROP);
-            s.scale(MARK, MARK);
             s.rotate((me.dir * Math.PI) / 2);
-            s.fillStyle = CREAM;
-            for (let i = 0; i < 4; i++)
-                s.fillRect(i - 4, -12 - i, 8 - i * 2, 1);
+            this.sprites.draw(s, this.sprites.named("arrow"), 0, -(me.dir === 0 ? ARROW_ABOVE_CELLS : ARROW_AHEAD_CELLS) * CELL);
         });
     }
     // 창에서 그 쪽의 가운데가 있는 높이(기기의 픽셀)

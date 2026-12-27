@@ -71,7 +71,7 @@
 
 | 무엇 | 둔 곳 | 레포 | 경로(그 커밋에서) | 커밋 | 라이선스 |
 |---|---|---|---|---|---|
-| 그림 묶음 1(71장), 묶음 2의 담 여덟 색(88장), 여덟 캐릭터의 달리기(96장), 열 캐릭터의 담 넘기와 탈락(60장). 아직 쓰지 않는 것: 1등 동작(40장, 이 레포의 #54), 지형지물과 꾸밈과 화살표(14장, 이 레포의 #52). 한 칸 48점 | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `4a6b8cf4e85612d13a16effa67ce4556078a5d33` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(`README.md`의 "License") |
+| 그림 묶음 1(71장), 묶음 2의 담 여덟 색(88장), 여덟 캐릭터의 달리기(96장), 열 캐릭터의 담 넘기와 탈락(60장), 지형지물과 꾸밈과 화살표(14장). 아직 쓰지 않는 것: 1등 동작(40장, 이 레포의 #54). 한 칸 48점 | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `4a6b8cf4e85612d13a16effa67ce4556078a5d33` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(`README.md`의 "License") |
 | UI 그림(묶음 5의 30장)과 캐릭터 열의 얼굴(10장) | `game/sprites/ui.png`, `game/sprites/ui.json` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-ui/export/` | `4a6b8cf4e85612d13a16effa67ce4556078a5d33` | 위와 같다 |
 
 ## 이 게임에만 있는 규칙
