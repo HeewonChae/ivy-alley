@@ -8,13 +8,20 @@ export const SHADOW = "#b9a9d3";
 const EMPTY_BELOW = 2;
 const SHADOW_THICKNESS = 3;
 export const layer = (width = 0, height = width) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
-// color는 지도 위의 점에 쓴다.
+// 생김새의 번호가 줄의 차례다. color는 지도 위의 점에 쓴다. 캐릭터의 그림은 아직 둘이라 번갈아 쓴다(#42).
 const LOOKS = [
+    { character: "wizard", wall: "orange", color: "#ee7a2c" },
+    { character: "postman", wall: "red", color: "#cf3140" },
     { character: "wizard", wall: "purple", color: "#7d50c8" },
     { character: "postman", wall: "blue", color: "#5f99ec" },
+    { character: "wizard", wall: "pink", color: "#ee82b0" },
+    { character: "postman", wall: "teal", color: "#4cc6a6" },
+    { character: "wizard", wall: "yellow", color: "#f4c232" },
+    { character: "postman", wall: "white", color: "#f1e6da" },
+    { character: "wizard", wall: "black", color: "#17131f" },
+    { character: "postman", wall: "sky", color: "#7dcdec" },
 ];
-// 생김새는 열이고 그림은 아직 둘이라 나머지로 나눠 쓴다.
-export const lookOf = (look) => LOOKS[look % LOOKS.length];
+export const lookOf = (look) => LOOKS[look];
 export class Sprites {
     // 바꿔 둘 그림 모두
     all = [];

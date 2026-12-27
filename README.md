@@ -78,7 +78,7 @@ node 22.18 이상에서 `npm install`을 한 번 한다.
 
 | 무엇 | 둔 곳 | 레포 | 경로(그 커밋에서) | 커밋 | 라이선스 |
 |---|---|---|---|---|---|
-| 그림 묶음 1(71장, 한 칸 48점) | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `383743e500731137a12aa16585e032b2c044c612` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
+| 그림 묶음 1(71장)과 묶음 2의 담 여덟 색(88장). 한 칸 48점 | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `3abd6d5cd7daf403df19fb7456e6ce51ae16e374` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
 | 먼저 받은 그림 묶음 1(71장, 한 칸 24점) | `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 위와 같다 |
 | UI 그림(묶음 5의 30장) | `game/sprites/ui.png`, `game/sprites/ui.json` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-ui/export/` | `e4385af405518bb952efc3f135ee8c8303374796` | 위와 같다 |
 
