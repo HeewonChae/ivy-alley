@@ -1,35 +1,48 @@
-// 판 위에 겹치는 화면(DESIGN.md의 "Play", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
+// 판 위에 겹치는 화면(DESIGN.md의 "Play", "Spectate", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
 import { jumpFilled, measure } from "./layout.js";
 import { layer, lookOf } from "./sprites.js";
 import { ACTION, ACTION_DARK, INK, LINE, NIGHT, ON_ACTION, ON_SPENT, RUNNERS, STEP_MS, VALUE } from "./tuning.js";
 // 아래의 길이는 모두 u다.
 const TEXT = 12;
-const BASELINE = 0.36 * TEXT;
-const DIGIT = 0.6416 * TEXT;
+const BIG = 24;
+const BIG_ROW = 24;
+// 글의 크기에 대한 비율
+const BASELINE = 0.36;
+const DIGIT = 0.6416;
 const CORNER = 8;
 const ICON = 16;
 // 달리는 그림에서 모자와 얼굴만 드는 네모(배치하는 단위). 맨 윗줄은 그림 사이의 빈 줄이다.
 const HEAD = { x: 2, y: -1, size: 32 };
 const LOW_HEIGHT = 24;
 const GAP = 4;
+const ROW = 18;
+const PAD_SIDE = 11;
 const BAND = 36;
 const MAP_PAD = 6;
 const ALIVE_HEIGHT = 20;
 const ALIVE_BELOW = 14;
-const ALIVE_GAP = 2;
+const COUNT_GAP = 2;
+const RANK_GAP = 6;
+// "…"의 점 하나가 늘 때까지의 단
+const DOT_STEPS = 6;
 const CHIP = { gap: 6, below: 3, height: 18, pad: 5, bounce: 2 };
 const NOTICE = { height: 22, gap: 2, every: 20, top: 3, slide: 8, steps: 3 };
 const GUIDE = { top: 46, lower: 20 };
 const JUMP_SIZE = 64;
-const LABEL = { middle: 34, drop: 3 };
+const LABEL = { middle: 34 };
+const PRESS_DROP = 3;
+// 구경의 안내. 버튼은 side×side, 얼굴 판은 face×side이고, 그림의 가운데는 버튼의 위 끝에서 middle만큼 아래다.
+const SWITCH = { side: 44, face: 52, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
 // flame은 불꽃의 오른쪽 끝이다.
 const MARK = { height: 16, base: 14, digit: 10, flame: 11 };
 const FONT_SECONDS = 8;
+const spectating = (phase) => phase === "out" || phase === "watch";
 const byId = (id) => document.getElementById(id);
 const canvasOf = (id) => byId(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const keys = matchMedia("(hover: hover) and (pointer: fine)");
 const ruler = layer();
+export const controlsText = () => (keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘는다" : "밀어서 꺾고, 버튼으로 담을 넘는다");
 // 받지 못하면 기기의 글꼴로 간다. 늦게 와서 두 글꼴이 섞이지 않게, 다 받은 뒤에만 쓴다.
 export async function loadFont() {
     try {
@@ -40,14 +53,14 @@ export async function loadFont() {
         console.warn(`글꼴을 받지 못했다: ${error}`);
     }
 }
-// 한 줄의 폭(기기의 픽셀)과 그것을 쓰는 함수. 캔버스에는 숫자의 폭을 같게 하는 설정이 없어 숫자는 한 자씩 놓는다.
-function line(words, u) {
-    const font = `600 ${TEXT * u}px Pretendard, system-ui, sans-serif`;
+// 글 한 줄. 캔버스에는 숫자의 폭을 같게 하는 설정이 없어 숫자는 한 자씩 놓는다.
+function line(words, u, size = TEXT) {
+    const font = `600 ${size * u}px Pretendard, system-ui, sans-serif`;
     ruler.font = font;
     let width = 0;
     const pieces = words.flatMap(([text, color]) => text.match(/\d|\D+/g).map((piece) => {
         const own = ruler.measureText(piece).width;
-        const room = /\d/.test(piece) ? DIGIT * u : own;
+        const room = /\d/.test(piece) ? DIGIT * size * u : own;
         width += room;
         return { piece, color, x: width - (room + own) / 2 };
     }));
@@ -55,10 +68,21 @@ function line(words, u) {
         g.font = font;
         for (const { piece, color, x } of pieces) {
             g.fillStyle = color;
-            g.fillText(piece, Math.round(left) + x, Math.round(middle + BASELINE * u));
+            g.fillText(piece, Math.round(left) + x, Math.round(middle + BASELINE * size * u));
         }
     };
-    return { width, write };
+    return { width, height: size === BIG ? BIG_ROW : ROW, write };
+}
+// 옆으로 gap(기기의 픽셀)씩 띄워 한 줄로 잇는다.
+function joined(parts, gap) {
+    const width = parts.reduce((sum, part) => sum + part.width, gap * (parts.length - 1));
+    const write = (g, left, middle) => {
+        for (const part of parts) {
+            part.write(g, left, middle);
+            left += part.width + gap;
+        }
+    };
+    return { width, height: ROW, write };
 }
 // 네 귀퉁이의 1u를 비운 네모
 function plate(g, w, h, u, color) {
@@ -77,12 +101,19 @@ export class Hud {
     art;
     // 생김새 번호마다의 얼굴. 얼굴 그림이 오기 전까지 달리는 그림에서 자른다.
     heads;
+    // 안내에 크게 놓는 얼굴. 그림의 크기 그대로다.
+    faces;
     slips = new Map();
     marks = new Map();
     jump = byId("jump");
+    switches = [
+        { button: byId("prev"), toward: -1, icon: "icon-prev", key: "←" },
+        { button: byId("next"), toward: 1, icon: "icon-next", key: "→" },
+    ];
     // 요소마다 마지막으로 그린 값
     drawn = new Map();
-    pressedBy = null;
+    // 손가락마다 누르고 있는 버튼
+    presses = new Map();
     stripWidth = 0;
     chip = "";
     // 조작 안내의 자리를 고른 판과, 위에 두는가
@@ -94,30 +125,29 @@ export class Hud {
     tier = measure(1, 1, 1);
     constructor(art, runners) {
         this.art = art;
-        this.heads = Array.from({ length: RUNNERS }, (_, look) => art.make(ICON, ICON, 0, 0, (g, dots) => {
+        const headsOf = (wide) => Array.from({ length: RUNNERS }, (_, look) => art.make(wide, wide, 0, 0, (g, dots) => {
             const { art: sheet, x, y } = runners.named(`${lookOf(look).character}-run-down-0`);
             const size = HEAD.size * runners.dots;
-            g.drawImage(sheet, x + HEAD.x * runners.dots, y + HEAD.y * runners.dots, size, size, 0, 0, ICON * dots, ICON * dots);
+            g.drawImage(sheet, x + HEAD.x * runners.dots, y + HEAD.y * runners.dots, size, size, 0, 0, wide * dots, wide * dots);
         }));
-        this.jump.addEventListener("pointerdown", (e) => (this.pressedBy = e.pointerId));
-        for (const name of ["pointerup", "pointercancel"]) {
-            window.addEventListener(name, (e) => {
-                if (e.pointerId === this.pressedBy)
-                    this.pressedBy = null;
-            });
+        this.heads = headsOf(ICON);
+        this.faces = headsOf(HEAD.size);
+        for (const button of [this.jump, ...this.switches.map(({ button }) => button)]) {
+            button.addEventListener("pointerdown", (e) => this.presses.set(e.pointerId, button));
         }
-        // 판이 없으면 Board가 그리지 않아 크기를 알아채지 못한다. 글 상자는 그때도 보인다.
-        window.addEventListener("resize", () => {
-            if (byId("hud").hidden)
-                this.fit(Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio));
-        });
+        for (const name of ["pointerup", "pointercancel"])
+            window.addEventListener(name, (e) => this.presses.delete(e.pointerId));
     }
     // 왼쪽 열과 오른쪽 열 가운데 넓은 쪽이 창의 끝에서 차지하는 폭(기기의 픽셀). 감춘 버튼은 치지 않는다.
     get column() {
         const { inset, tier: { EDGE, MAP, JUMP_PAD }, u } = this;
         return Math.max(inset.left + (EDGE + MAP) * u, this.jump.hidden ? 0 : inset.right + (EDGE + JUMP_SIZE + 2 * JUMP_PAD) * u);
     }
-    // 판이 있는 동안에는 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
+    // 구경의 안내가 창의 아래 끝에서 차지하는 높이(기기의 픽셀)
+    bandBelow(phase) {
+        return phase === "watch" ? this.inset.bottom + (this.tier.EDGE + SWITCH.side) * this.u : 0;
+    }
+    // 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
     fit(width, height) {
         const safe = getComputedStyle(document.body);
         const inset = (side) => Math.round(parseFloat(safe[`padding${side}`]) * devicePixelRatio);
@@ -137,21 +167,58 @@ export class Hud {
         const target = (JUMP_SIZE + 2 * JUMP_PAD) * u;
         this.put(this.jump, this.width - this.inset.right - EDGE * u - target, this.height - this.inset.bottom - EDGE * u - target, target, target);
         this.size(canvasOf("jump-face"), JUMP_PAD * u, JUMP_PAD * u, JUMP_SIZE * u, JUMP_SIZE * u);
+        const middle = Math.round(this.width / 2);
+        for (const { button, toward } of this.switches) {
+            const x = middle + (toward * (SWITCH.face / 2 + GAP) - (toward < 0 ? SWITCH.side : 0)) * u;
+            this.put(button, x, this.height - this.bandBelow("watch"), SWITCH.side * u, SWITCH.side * u);
+            this.size(button.firstElementChild, 0, 0, SWITCH.side * u, SWITCH.side * u);
+        }
+        byId("hud").style.setProperty("--u", this.css(u));
         const message = byId("message").style;
         message.left = this.css(left + (MAP + GAP) * u);
         message.right = this.css(this.inset.right + EDGE * u);
         message.top = this.css(top);
     }
-    // 판이 있을 때 프레임마다 부른다. at은 화면의 걸음, countdown은 출발까지 남은 초, myHeight는 창에서 내 가운데의 높이, away는 끊겨 있는가다.
-    draw(play, news, at, countdown, myHeight, away) {
+    // 판이 있을 때 프레임마다 부른다. followed는 따라가는 쪽의 생김새 번호, at은 화면의 걸음, countdown은 출발까지 남은 초, myHeight는 창에서 내 가운데의 높이다.
+    draw(play, news, phase, followed, at, countdown, myHeight) {
         const waiting = play.aheadSteps === 0;
-        // 아니면 그 자리에 글 상자가 뜬다.
-        const running = play.me.rank === null && !away;
         this.drawPanel(news.alive);
+        this.drawStrip(phase, play.me.rank, news.score, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
         this.drawNotices(news.notices);
-        this.drawScore(running ? news.score : null, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
-        this.drawGuide(play, running && waiting, myHeight);
+        this.drawFollow(followed, phase);
+        this.drawGuide(play, phase === "run" && waiting, myHeight);
         this.drawJump(Math.floor(JUMP_SIZE * jumpFilled(play.ahead.runners[play.me.id], at - play.aheadSteps)));
+    }
+    // 판이 없을 때 가운데에 놓는 판. 첫 줄이 큰 글이다. null이면 감춘다.
+    drawCard(lines) {
+        const card = canvasOf("card");
+        card.hidden = lines === null;
+        if (!lines || this.same(card, lines.join("\n")))
+            return;
+        this.centerPanel(card, lines.map((text, i) => line([[text, INK]], this.u, i === 0 ? BIG : TEXT)));
+    }
+    // 다시 붙는 중. "…"은 STEP_MS의 여섯 단마다 점 하나씩 는다. now는 밀리초다.
+    drawAway(away, now) {
+        byId("veil").hidden = !away;
+        const card = canvasOf("away");
+        const dots = calm.matches ? 3 : (Math.floor(now / (DOT_STEPS * STEP_MS)) % 3) + 1;
+        if (!away || this.same(card, `${dots}`))
+            return;
+        const { u } = this;
+        const all = line([["…", INK]], u, BIG);
+        const shown = {
+            ...all,
+            write: (g, left, middle) => {
+                g.save();
+                g.beginPath();
+                g.rect(left, middle - (BIG_ROW / 2) * u, (all.width * dots) / 3, BIG_ROW * u);
+                g.clip();
+                all.write(g, left, middle);
+                g.restore();
+            },
+        };
+        const title = { ...joined([line([["다시 붙는 중", INK]], u, BIG), shown], 0), height: BIG_ROW };
+        this.centerPanel(card, [title, line([["붙을 때까지 조작이 먹지 않는다", INK]], u)]);
     }
     // 머리 위의 연승. 판의 캔버스에 1:1로 놓는다.
     mark(streak) {
@@ -182,22 +249,25 @@ export class Hud {
         const map = (MAP - 2 * MAP_PAD) * u;
         g.clearRect(MAP_PAD * u, MAP_PAD * u, map, map);
         const { width, write } = line([[`${alive}`, VALUE], [`/${RUNNERS}`, INK]], u);
-        const left = Math.round((MAP * u - (ICON + ALIVE_GAP) * u - width) / 2);
+        const left = Math.round((MAP * u - (ICON + COUNT_GAP) * u - width) / 2);
         const middle = MAP + ALIVE_HEIGHT - ALIVE_BELOW;
         g.drawImage(this.art.named("icon-alive").image, left, (middle - ICON / 2) * u);
-        write(g, left + (ICON + ALIVE_GAP) * u, middle * u);
+        write(g, left + (ICON + COUNT_GAP) * u, middle * u);
     }
-    // 점수 띠와 그 옆의 자리
-    drawScore(score, chip) {
+    // 점수 띠와 그 옆의 자리. 구경하는 동안에는 점수의 앞에 내 등수가 선다.
+    drawStrip(phase, rank, score, chip) {
         const strip = canvasOf("strip");
         const slot = canvasOf("chip");
-        strip.hidden = score === null;
-        slot.hidden = score === null || chip === "";
+        strip.hidden = phase === "over";
+        slot.hidden = phase !== "run" || chip === "";
+        const ranked = spectating(phase);
         const { inset, tier: { EDGE, MAP }, u } = this;
         const x = inset.left + (EDGE + MAP + GAP) * u;
         const y = inset.top + EDGE * u;
-        if (!strip.hidden && !this.same(strip, `${score}`)) {
-            const { width, write } = line([[`${score}`, VALUE], ["점", INK]], u);
+        if (!strip.hidden && !this.same(strip, `${ranked ? rank : ""} ${score}`)) {
+            const { width, write } = ranked
+                ? joined([line([[`${rank}`, VALUE], ["등", INK]], u), line([[`${score}점`, INK]], u)], RANK_GAP * u)
+                : line([[`${score}`, VALUE], ["점", INK]], u);
             this.stripWidth = lowPanelWidth(width / u);
             write(this.panel(strip, "panel-low", x, y, this.stripWidth, LOW_HEIGHT), (this.stripWidth * u - width) / 2, (LOW_HEIGHT / 2) * u);
         }
@@ -241,6 +311,59 @@ export class Hud {
             this.move(slip, [`translateX(${this.css(-NOTICE.steps * NOTICE.slide * u)})`, "none"], NOTICE.steps);
         });
     }
+    // 구경의 안내. 앞과 다음 상대로 바꾸는 버튼 사이에 따라가는 상대의 얼굴이 있다.
+    drawFollow(followed, phase) {
+        const { u } = this;
+        const follow = canvasOf("follow");
+        const appears = phase === "watch" && follow.hidden;
+        follow.hidden = phase !== "watch";
+        for (const { button } of this.switches)
+            button.hidden = follow.hidden;
+        if (follow.hidden)
+            return;
+        if (!this.same(follow, `${followed}`)) {
+            const x = Math.round(this.width / 2) - (SWITCH.face / 2) * u;
+            const g = this.panel(follow, "panel-low", x, this.height - this.bandBelow(phase), SWITCH.face, SWITCH.side);
+            g.drawImage(this.faces[followed].image, ((SWITCH.face - HEAD.size) / 2) * u, ((SWITCH.side - HEAD.size) / 2) * u);
+        }
+        for (const { button, toward, icon, key } of this.switches) {
+            const picture = button.firstElementChild;
+            const pressed = this.pressing(button);
+            if (!this.same(button, `${pressed} ${keys.matches}`))
+                this.drawSwitch(picture.getContext("2d"), pressed, keys.matches ? key : this.art.named(icon));
+            if (appears)
+                this.sway(picture, toward);
+        }
+    }
+    drawSwitch(g, pressed, sign) {
+        const { u } = this;
+        const side = SWITCH.side * u;
+        const middle = (SWITCH.middle + (pressed ? PRESS_DROP : 0)) * u;
+        g.clearRect(0, 0, side, side);
+        this.frame(g, pressed ? "button-pressed" : "button", SWITCH.side, SWITCH.side);
+        if (typeof sign === "string") {
+            const { width, write } = line([[sign, INK]], u, BIG);
+            return write(g, (side - width) / 2, middle);
+        }
+        // 점을 고르게 세 배로 키운 뒤 줄여야 점마다의 크기가 같다.
+        const { art, x, y, w, h } = sign;
+        const { dots } = this.art;
+        const big = layer(w * dots * 3, h * dots * 3);
+        big.imageSmoothingEnabled = false;
+        big.drawImage(art, x, y, w * dots, h * dots, 0, 0, big.canvas.width, big.canvas.height);
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = "high";
+        const size = SWITCH.icon * u;
+        g.drawImage(big.canvas, (side - size) / 2, middle - size / 2, size, size);
+    }
+    // 처음 나타날 때 바깥쪽으로 갔다 온다. 한 번에 네 단이다.
+    sway(picture, toward) {
+        if (calm.matches)
+            return;
+        const steps = [0, SWITCH.sway / 2, SWITCH.sway, SWITCH.sway / 2, 0];
+        const transform = steps.map((far) => `translateX(${this.css(toward * Math.round(far * this.u))})`);
+        picture.animate({ transform, easing: "step-end" }, { duration: SWITCH.swayMs, iterations: SWITCH.sways });
+    }
     // 자리는 셈이 시작될 때 한 번 고른다.
     drawGuide(play, shown, myHeight) {
         const { height, inset, tier: { EDGE, MAP, JUMP_PAD }, u } = this;
@@ -250,7 +373,7 @@ export class Hud {
         }
         const guide = canvasOf("guide");
         guide.hidden = !shown;
-        const text = keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘는다" : "밀어서 꺾고, 버튼으로 담을 넘는다";
+        const text = controlsText();
         if (!shown || this.same(guide, `${this.guideOnTop} ${text}`))
             return;
         const { width, write } = line([[text, INK]], u);
@@ -263,14 +386,14 @@ export class Hud {
     // filled는 아래에서 차오른 높이(u)다.
     drawJump(filled) {
         const face = canvasOf("jump-face");
-        const pressed = this.pressedBy !== null && filled === JUMP_SIZE;
+        const pressed = this.pressing(this.jump) && filled === JUMP_SIZE;
         if (this.same(face, `${filled} ${pressed}`))
             return;
         const { u } = this;
         const g = face.getContext("2d");
         const { width, write } = line([["담 넘기", ON_ACTION]], u);
         const spent = line([["담 넘기", ON_SPENT]], u);
-        const middle = LABEL.middle + (pressed ? LABEL.drop : 0);
+        const middle = LABEL.middle + (pressed ? PRESS_DROP : 0);
         const paint = (name, label, top, height) => {
             g.save();
             g.beginPath();
@@ -283,6 +406,22 @@ export class Hud {
         g.clearRect(0, 0, face.width, face.height);
         paint("jump-spent", spent.write, 0, JUMP_SIZE - filled);
         paint(pressed ? "jump-pressed" : "jump", write, JUMP_SIZE - filled, filled);
+    }
+    // 줄을 위에서부터 놓아 창의 가운데에 두는 판
+    centerPanel(canvas, rows) {
+        const { tier: { short }, u } = this;
+        const pad = short ? { top: 7, bottom: 7 } : { top: 9, bottom: 8 };
+        const wide = Math.ceil(Math.max(...rows.map((row) => row.width)) / u) + 2 * PAD_SIDE;
+        const high = rows.reduce((sum, row) => sum + row.height, pad.top + pad.bottom);
+        const g = this.panel(canvas, "panel", Math.round((this.width - wide * u) / 2), Math.round((this.height - high * u) / 2), wide, high);
+        let top = pad.top;
+        for (const { width, height, write } of rows) {
+            write(g, (wide * u - width) / 2, (top + height / 2) * u);
+            top += height;
+        }
+    }
+    pressing(button) {
+        return [...this.presses.values()].includes(button);
     }
     // 마지막으로 그린 것과 같으면 참이다.
     same(part, value) {
@@ -299,7 +438,12 @@ export class Hud {
     // 판의 틀을 그리고, 왼쪽 위 귀퉁이가 (0, 0)인 펜을 돌려준다. (x, y)는 기기의 픽셀, w와 h는 u다.
     panel(canvas, name, x, y, w, h) {
         const g = this.box(canvas, x, y, w, h, LINE);
+        this.frame(g, name, w, h);
+        return g;
+    }
+    frame(g, name, w, h) {
         const { image } = this.art.named(name);
+        const tiled = name.startsWith("panel");
         const c = CORNER * this.u;
         const right = w * this.u - c;
         const bottom = h * this.u - c;
@@ -307,15 +451,16 @@ export class Hud {
         for (const [from, to, height] of [[0, 0, c], [c, c, bottom - c], [2 * c, bottom, c]]) {
             g.drawImage(image, 0, from, c, c, 0, to, c, height);
             g.drawImage(image, 2 * c, from, c, c, right, to, c, height);
-            if (to > 0)
+            if (to > 0 || !tiled)
                 g.drawImage(image, c, from, c, c, c, to, right - c, height);
         }
+        if (!tiled)
+            return;
         // 위쪽의 기와는 늘리지 않고 되풀이한다.
         for (let to = c; to < right; to += c) {
             const width = Math.min(c, right - to);
             g.drawImage(image, c, 0, width, c, to, 0, width, c);
         }
-        return g;
     }
     // 크기가 w×h이고 그 바깥에 1u의 줄을 두른 네모
     box(canvas, x, y, w, h, color) {

@@ -3,7 +3,7 @@ import test from "node:test";
 import { News, type Cause } from "../src/news.ts";
 import { RoundPath, type Play } from "../src/path.ts";
 import { Round, type Dir } from "../src/round.ts";
-import { GRID_CELLS, NOTICE_SECONDS, RUNNERS } from "../src/tuning.ts";
+import { GRID_CELLS, NOTICE_SECONDS, RUNNERS, SPECTATE_AFTER_SECONDS } from "../src/tuning.ts";
 import { FakeRoom } from "./fake-room.ts";
 
 console.log = () => {};
@@ -48,6 +48,20 @@ for (const [name, dir, [x, y], thing, cause] of CRASHES) {
     assert.deepEqual(told(news), [[5, cause]]);
   });
 }
+
+test("내가 탈락한 뒤 SPECTATE_AFTER_SECONDS 동안만 방금 탈락한 것이다", () => {
+  const { round, news } = arrange({ [ME]: [10, 10, RIGHT], 5: [40, 40, RIGHT] }, [[11, 10, TREE], [42, 40, TREE]]);
+  assert.equal(news.fresh, false);
+  round.step([], []);
+  news.settle(10);
+  news.expire(10 + SPECTATE_AFTER_SECONDS - 0.01);
+  assert.equal(news.fresh, true);
+  // 남이 탈락해도 늘지 않는다.
+  round.step([], []);
+  news.settle(11);
+  news.expire(10 + SPECTATE_AFTER_SECONDS);
+  assert.equal(news.fresh, false);
+});
 
 test("알림의 까닭: 남의 담, 제 담, 시든 담", () => {
   const { round, news } = arrange({ 5: [10, 10, RIGHT], 7: [11, 10, UP], 4: [30, 30, UP], 8: [12, 10, LEFT] });

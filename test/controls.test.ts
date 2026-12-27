@@ -69,3 +69,19 @@ test("길게 민 손가락 하나는 구경할 상대를 한 번만 바꾼다", 
   for (const x of [20, 40, 60, 80, 20]) pointer("pointermove", x, 0);
   assert.deepEqual(asked, [1]);
 });
+
+test("손가락 하나만 놓으면 그 손가락만 받지 않는다", () => {
+  const heard: Record<string, (e: object) => void> = {};
+  (globalThis as any).window = { addEventListener: (name: string, f: (e: object) => void) => (heard[name] = f) };
+  const asked: Move[] = [];
+  const letGo = listen({ contains: () => false } as any, (move) => {
+    asked.push(move);
+    return true;
+  });
+  for (const pointerId of [1, 2]) heard.pointerdown!({ pointerId, target: "판", clientX: 0, clientY: 0 });
+  letGo(1);
+  heard.pointermove!({ pointerId: 1, clientX: 60, clientY: 0, buttons: 1 });
+  assert.deepEqual(asked, []);
+  heard.pointermove!({ pointerId: 2, clientX: 0, clientY: 60, buttons: 1 });
+  assert.deepEqual(asked, [2]);
+});

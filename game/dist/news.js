@@ -1,6 +1,6 @@
 import { ahead } from "./round.js";
 import { fallen } from "./trails.js";
-import { NOTICE_SECONDS, POINTS_PER_CRASH } from "./tuning.js";
+import { NOTICE_SECONDS, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS } from "./tuning.js";
 // 탈락한 뒤에는 자리와 방향이 바뀌지 않아, 부딪힌 칸은 늘 바로 앞이다.
 export function causeOf({ runners, things }, r, left) {
     if (left)
@@ -23,6 +23,9 @@ export class News {
     notices = [];
     // 보이는 동안 이어 얻으면 더한다.
     gain = 0;
+    // 방금 탈락해 구경의 안내가 아직 없다.
+    fresh = false;
+    freshUntil = 0;
     gainUntil = 0;
     crashes = 0;
     out = new Set();
@@ -45,6 +48,10 @@ export class News {
                 continue;
             this.out.add(r);
             this.notices.push({ look: r.look, cause: causeOf(round, r, r.seat !== null && this.play.gone.includes(r.seat)), until });
+            if (r !== this.play.me)
+                continue;
+            this.fresh = true;
+            this.freshUntil = now + SPECTATE_AFTER_SECONDS;
         }
         const { crashes } = this.play.me;
         if (crashes === this.crashes)
@@ -57,5 +64,7 @@ export class News {
         this.notices = this.notices.filter(({ until }) => until > now);
         if (this.gainUntil <= now)
             this.gain = 0;
+        if (this.freshUntil <= now)
+            this.fresh = false;
     }
 }

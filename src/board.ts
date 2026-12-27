@@ -1,11 +1,11 @@
 // 골목과 지도를 그린다. 바닥과 그림자를 깐 뒤 맵의 위 줄부터 아래 줄로 그려, 아래 줄에 선 것이 위 줄을 가린다.
 import { ahead, type Round, type Runner } from "./round.ts";
-import type { Hud } from "./hud.ts";
+import type { Hud, Phase } from "./hud.ts";
 import { boardScale } from "./layout.ts";
 import { CELL, layer, lookOf, SHADOW, type Sprite, type Sprites, SUN } from "./sprites.ts";
 import { fallen, Trails, type Place, type Spot, type Step } from "./trails.ts";
 import {
-  COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, MAP_GROUND, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS,
+  COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, MAP_GROUND, NIGHT, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS,
 } from "./tuning.ts";
 
 // 골목 밖에 그리는 숲의 두께(칸). 돌길 한 장의 크기와 같아, 맵과 숲을 한 격자로 깐다.
@@ -40,8 +40,6 @@ const MARK = 3;
 
 const OUTLINE = "#2b1d18";
 const CREAM = "#fff6dc";
-// 구경할 상대를 옮길 때 판을 가리는 색
-const NIGHT = "#2b1d18";
 // 지도의 네모(u). 따라가는 쪽이 크다(DESIGN.md의 "Map square").
 const DOT = { watched: 7, other: 4 };
 const NO_LEAD: Spot = { x: 0, y: 0 };
@@ -54,6 +52,7 @@ export interface View {
   me: number;
   // 화면이 따라갈 쪽. 다른 쪽으로 바뀌면 판을 가린 뒤 옮긴다.
   target: number;
+  phase: Phase;
   // 화면의 걸음(실수). 소수 부분이 그 걸음의 칸을 얼마나 왔는가다.
   at: number;
 }
@@ -97,9 +96,9 @@ export class Board {
   private watched = 0;
   // 판을 가린 단계(실수). 0이면 다 열렸고 COVER_STEPS면 다 가렸다.
   private cover = 0;
-  // 화면의 가운데가 나보다 앞선 만큼(칸)
-  private lead: Spot = { x: 0, y: 0 };
-  private leadSpeed: Spot = { x: 0, y: 0 };
+  // 화면의 가운데가 나보다 앞선 만큼(칸). below는 구경의 안내 때문에 맵의 아래를 더 보이는 만큼이다.
+  private lead = { x: 0, y: 0, below: 0 };
+  private leadSpeed = { x: 0, y: 0, below: 0 };
 
   constructor(canvas: HTMLCanvasElement, hud: Hud, sprites: Sprites) {
     this.screen = canvas.getContext("2d")!;
@@ -123,12 +122,12 @@ export class Board {
     this.fit();
   }
 
-  // 캔버스는 크기를 바꾸면 지워진다. 빈 화면이 나가지 않게 그리기 바로 앞에서만 부른다.
-  private fit() {
+  // 창에 맞췄으면 참이다. 캔버스는 크기를 바꾸면 지워진다. 판이 보이는 동안에는 그리기 바로 앞에서만 부른다.
+  fit() {
     const { canvas } = this.screen;
     const width = Math.round(canvas.clientWidth * devicePixelRatio);
     const height = Math.round(canvas.clientHeight * devicePixelRatio);
-    if (this.ratio === devicePixelRatio && canvas.width === width && canvas.height === height) return;
+    if (this.ratio === devicePixelRatio && canvas.width === width && canvas.height === height) return false;
     this.ratio = devicePixelRatio;
     canvas.width = width;
     canvas.height = height;
@@ -143,6 +142,7 @@ export class Board {
     this.shade.imageSmoothingEnabled = false;
     this.shadeFrom = null;
     this.widen();
+    return true;
   }
 
   // 왼쪽 끝은 지도가, 오른쪽 끝은 버튼이 덮는다.
@@ -197,8 +197,8 @@ export class Board {
     this.widen();
     this.watched = me.id;
     this.cover = 0;
-    this.lead = this.wantedLead(me);
-    this.leadSpeed = { x: 0, y: 0 };
+    this.lead = { ...this.wantedLead(me), below: 0 };
+    this.leadSpeed = { x: 0, y: 0, below: 0 };
   }
 
   // 굳은 판이 한 걸음 갈 때마다 부른다.
@@ -257,16 +257,16 @@ export class Board {
     this.cells[indexOf(cell)] = this.sprites.named(name);
   }
 
-  draw({ ahead, firm, me, target, at }: View, seconds: number) {
-    this.fit();
-    this.turnTo(target, seconds);
+  draw({ ahead, firm, me, target, phase, at }: View, seconds: number) {
+    const fitted = this.fit();
+    const turned = this.turnTo(target, seconds);
+    const below = this.hud.bandBelow(phase) / this.zoom / CELL;
+    if (fitted || turned) Object.assign(this.lead, { below });
     const watched = ahead.runners[this.watched]!;
     const out = fallen(firm.runners[me]!);
-    this.moveLead(out ? NO_LEAD : this.wantedLead(watched), seconds);
+    this.moveLead({ ...(out ? NO_LEAD : this.wantedLead(watched)), below }, seconds);
     const spot = this.middle(watched.id, at);
     this.follow(spot);
-    // 탈락한 자리의 고리는 X처럼 담의 지붕에 맞춘다.
-    if (out) spot.up = 1;
     const s = this.screen;
     const { width, height } = s.canvas;
     const corner = this.toScreen({ x: 0, y: 0 });
@@ -279,8 +279,8 @@ export class Board {
     // 같은 줄에서도 아래에 있는 쪽이 앞이다.
     const standing = running.map((r) => ({ r, ...this.rowsOf(r, at), y: this.trails.place(r.id, at).y })).sort((a, b) => a.y - b.y);
     const { from, to } = this.trails.leg(watched.id, Math.floor(at));
-    // 고리는 내 발밑에만 있다.
-    const ringRow = watched.id === me ? from.y : Infinity;
+    // 고리는 달리는 내 발밑에만 있다.
+    const ringRow = out ? Infinity : from.y;
     const cell = CELL * this.zoom;
     const left = Math.max(Math.floor(-corner.x / cell), -1);
     const right = Math.min(Math.floor((width - corner.x) / cell), GRID_CELLS);
@@ -312,18 +312,19 @@ export class Board {
     this.drawMap(running, watched, at);
   }
 
-  // 다 가린 프레임에 옮긴다. 먼 거리를 훑는 것도, 앞서던 만큼이 한 번에 풀리는 것도 보이지 않는다.
+  // 다 가린 프레임에 옮기고 참을 돌려준다. 먼 거리를 훑는 것도, 앞서던 만큼이 한 번에 풀리는 것도 보이지 않는다.
   private turnTo(target: number, seconds: number) {
     const steps = seconds / COVER_STEP_SECONDS;
     if (this.watched === target) {
       this.cover = Math.max(this.cover - steps, 0);
-      return;
+      return false;
     }
     this.cover = Math.min(this.cover + steps, COVER_STEPS);
-    if (this.cover < COVER_STEPS) return;
+    if (this.cover < COVER_STEPS) return false;
     this.watched = target;
-    this.lead = { x: 0, y: 0 };
-    this.leadSpeed = { x: 0, y: 0 };
+    this.lead = { x: 0, y: 0, below: 0 };
+    this.leadSpeed = { x: 0, y: 0, below: 0 };
+    return true;
   }
 
   // from칸부터 화면을 덮을 만큼
@@ -417,7 +418,7 @@ export class Board {
   private follow(watched: Spot) {
     const { width, height } = this.screen.canvas;
     this.eye.x = this.kept(watched.x + this.lead.x, width, this.beside, this.beside);
-    this.eye.y = this.kept(watched.y + this.lead.y, height, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS);
+    this.eye.y = this.kept(watched.y + this.lead.y, height, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS + this.lead.below);
   }
 
   // 골목 밖이 앞쪽으로 before칸, 뒤쪽으로 after칸 넘게 보이지 않게 멈춘다. 그보다 화면이 크면 가운데에 둔다.
@@ -429,10 +430,10 @@ export class Board {
   }
 
   // 출렁이지 않는 용수철로 옮긴다. 꺾어도 화면이 갑자기 밀리지 않는다.
-  private moveLead(target: Spot, seconds: number) {
+  private moveLead(target: Board["lead"], seconds: number) {
     const pull = 2 / Math.max(VIEW_LEAD_SECONDS, 0.001);
     const fade = Math.exp(-pull * seconds);
-    for (const axis of ["x", "y"] as const) {
+    for (const axis of ["x", "y", "below"] as const) {
       const gap = this.lead[axis] - target[axis];
       const change = (this.leadSpeed[axis] + pull * gap) * seconds;
       this.leadSpeed[axis] = (this.leadSpeed[axis] - pull * change) * fade;

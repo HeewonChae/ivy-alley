@@ -2,7 +2,7 @@ import { JUMP_PRESS_SECONDS, SWIPE_PX } from "./tuning.js";
 const KEYS = {
     ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3, Space: "jump",
 };
-// ask는 받았으면 참을 돌려준다. 돌려받은 함수를 부르면 지금 누르고 있는 손가락은 뗐다 다시 누를 때까지 받지 않는다.
+// ask는 받았으면 참을 돌려준다. 돌려받은 함수를 부르면 지금 누르고 있는 손가락(번호를 주면 그 손가락)은 뗐다 다시 누를 때까지 받지 않는다.
 export function listen(jumpButton, ask) {
     window.addEventListener("keydown", (e) => {
         const move = KEYS[e.code];
@@ -52,5 +52,10 @@ export function listen(jumpButton, ask) {
         clearTimeout(from.get(e.pointerId)?.jumpTimer);
         from.delete(e.pointerId);
     });
-    return () => from.clear();
+    return (id) => {
+        if (id === undefined)
+            from.clear();
+        else
+            from.delete(id);
+    };
 }

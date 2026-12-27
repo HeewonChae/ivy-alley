@@ -2,7 +2,7 @@
 import type { Play } from "./path.ts";
 import { ahead, type Round, type Runner } from "./round.ts";
 import { fallen } from "./trails.ts";
-import { NOTICE_SECONDS, POINTS_PER_CRASH } from "./tuning.ts";
+import { NOTICE_SECONDS, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS } from "./tuning.ts";
 
 // 부딪힌 담의 주인은 생김새 번호로 알린다.
 export type Cause = "tree" | "rock" | "thing" | "edge" | "faded" | "exit" | { look: number };
@@ -29,6 +29,9 @@ export class News {
   notices: Notice[] = [];
   // 보이는 동안 이어 얻으면 더한다.
   gain = 0;
+  // 방금 탈락해 구경의 안내가 아직 없다.
+  fresh = false;
+  private freshUntil = 0;
   private gainUntil = 0;
   private crashes = 0;
   private readonly out = new Set<Runner>();
@@ -54,6 +57,9 @@ export class News {
       if (!fallen(r) || this.out.has(r)) continue;
       this.out.add(r);
       this.notices.push({ look: r.look, cause: causeOf(round, r, r.seat !== null && this.play.gone.includes(r.seat)), until });
+      if (r !== this.play.me) continue;
+      this.fresh = true;
+      this.freshUntil = now + SPECTATE_AFTER_SECONDS;
     }
     const { crashes } = this.play.me;
     if (crashes === this.crashes) return;
@@ -65,5 +71,6 @@ export class News {
   expire(now: number) {
     this.notices = this.notices.filter(({ until }) => until > now);
     if (this.gainUntil <= now) this.gain = 0;
+    if (this.freshUntil <= now) this.fresh = false;
   }
 }
