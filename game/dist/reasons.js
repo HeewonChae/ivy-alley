@@ -1,13 +1,19 @@
 // 방에 없는 까닭의 글. 까닭의 이름은 Forkomos의 문서(project-setup/multiplayer)에, 글의 뜻은 기획서의 "처음"에 있다.
-const TEXTS = new Map([
-    ["full", "가득 찼다"],
-    ["not_found", "없는 코드다"],
-    ["idle", "오래 조용했다"],
-    ["restart", "사이트가 새로 올라왔다"],
-    ["signed_out", "로그인이 필요하다"],
-    ["replaced", "다른 곳에서 들어왔다"],
-    ["timeout", "다시 붙지 못했다"],
+const OTHER = "지금은 방을 열 수 없어요. 잠시 뒤 다시 해 주세요";
+const LOST = "연결이 끊겨 돌아오지 못했어요";
+const REFUSED = new Map([
+    ["full", "빈자리가 없어요. 잠시 뒤 다시 해 주세요"],
+    ["not_found", "코드에 맞는 방이 없어요. 코드를 확인해 주세요"],
+    ["signed_out", "로그인하면 함께 달릴 수 있어요"],
 ]);
-export const refusedText = (reason) => TEXTS.get(reason) ?? "지금 방을 쓸 수 없다";
-// 있던 방이 없다는 것은 다시 붙는 사이에 방이 사라진 것이다.
-export const closedText = (reason) => refusedText(reason === "not_found" ? "timeout" : reason);
+const CLOSED = new Map([
+    ["idle", "오랫동안 아무도 움직이지 않았어요"],
+    ["restart", "사이트가 업데이트됐어요"],
+    ["signed_out", "로그인이 풀렸어요. 다시 로그인해 주세요"],
+    ["replaced", "다른 창이나 기기에서 게임을 열었어요"],
+    ["timeout", LOST],
+    // 다시 붙는 사이에 방이 사라졌다.
+    ["not_found", LOST],
+]);
+export const refusedText = (reason) => REFUSED.get(reason) ?? OTHER;
+export const closedText = (reason) => CLOSED.get(reason) ?? OTHER;

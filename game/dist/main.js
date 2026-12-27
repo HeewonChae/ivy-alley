@@ -142,9 +142,9 @@ function start(room, board, hud, speaker) {
         const { play, result } = path;
         const away = closed === null && path.away;
         if (closed !== null)
-            hud.drawCard(["방이 닫혔다", closed]);
+            hud.drawCard(["방이 닫혔어요", closed]);
         else
-            hud.drawCard(play || result || away ? null : ["다음 판을 기다리는 중", "다음 판이 열리면 함께 출발한다", controlsText()]);
+            hud.drawCard(play || result || away ? null : ["다음 판을 기다리고 있어요", "지금 판이 끝나면 함께 출발해요", controlsText()]);
         hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
         hud.drawSound(speaker.on, closed === null);
         hud.drawAway(away, now);
@@ -206,6 +206,6 @@ else {
     requestAnimationFrame(function frame() {
         requestAnimationFrame(frame);
         board.fit();
-        hud.drawCard(["방에 들어갈 수 없다", refusedText(reason)]);
+        hud.drawCard(["방에 들어가지 못했어요", refusedText(reason)]);
     });
 }

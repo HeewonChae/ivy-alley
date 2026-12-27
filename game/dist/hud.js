@@ -50,7 +50,7 @@ const canvasOf = (id) => byId(id);
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const keys = matchMedia("(hover: hover) and (pointer: fine)");
 const ruler = layer();
-export const controlsText = () => (keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘는다" : "밀어서 꺾고, 버튼으로 담을 넘는다");
+export const controlsText = () => (keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘어요" : "밀어서 꺾고, 버튼으로 담을 넘어요");
 // 받지 못하면 기기의 글꼴로 간다. 늦게 와서 두 글꼴이 섞이지 않게, 다 받은 뒤에만 쓴다.
 export async function loadFont() {
     try {
@@ -230,7 +230,7 @@ export class Hud {
         const carries = result.lines.some((each) => each.mine && each.rank === 1);
         const record = line([["내 최고 ", INK], [`${best}`, VALUE], ["점", INK]], u);
         // 가장 낮은 배치에서는 내 결과가 남은 시간의 앞에 선다.
-        const before = !onBoard || !inLine ? null : carries ? joined([line([["안고 간다", INK]], u), record], APART.part * u) : record;
+        const before = !onBoard || !inLine ? null : carries ? joined([line([["안고 가요", INK]], u), record], APART.part * u) : record;
         const middle = (top, height) => (top + height / 2) * u;
         if (!this.same(card, `${onBoard} ${best}`)) {
             const g = this.panel(card, "panel", x, y, w, h);
@@ -238,7 +238,7 @@ export class Hud {
             result.lines.forEach((each, i) => this.writeLine(g, each, w, rows + i * row, row));
             if (onBoard && !inLine) {
                 if (carries)
-                    line([["점수를 안고 간다", INK]], u).write(g, PAD_SIDE * u, middle(mine, ICON));
+                    line([["점수를 안고 가요", INK]], u).write(g, PAD_SIDE * u, middle(mine, ICON));
                 record.write(g, (w - PAD_SIDE) * u - record.width, middle(mine, ICON));
             }
             before?.write(g, PAD_SIDE * u, middle(last, TIME_HEIGHT));
@@ -268,8 +268,8 @@ export class Hud {
         const { rank, look, name, streak, score } = lines[0];
         const size = inLine ? TEXT : BIG;
         if (rank !== 1) {
-            const none = line([["1등 없음", INK]], u, size);
-            const why = line([["마지막에 함께 탈락했다", INK]], u);
+            const none = line([["1등이 없어요", INK]], u, size);
+            const why = line([["마지막에 함께 탈락했어요", INK]], u);
             none.write(g, left, at);
             return why.write(g, inLine ? left + none.width + APART.part * u : left, inLine ? at : below);
         }
@@ -332,7 +332,7 @@ export class Hud {
         const { image } = this.art.named(on ? "icon-sound" : "icon-sound-off");
         g.drawImage(image, ((TOOL.side - ICON) / 2) * u, (TOOL.icon + (pressed ? PRESS_DROP : 0)) * u);
     }
-    // 다시 붙는 중. "…"은 STEP_MS의 여섯 단마다 점 하나씩 는다. now는 밀리초다.
+    // 연결이 끊긴 동안의 안내. "…"은 STEP_MS의 여섯 단마다 점 하나씩 는다. now는 밀리초다.
     drawAway(away, now) {
         byId("veil").hidden = !away;
         const card = canvasOf("away");
@@ -352,8 +352,8 @@ export class Hud {
                 g.restore();
             },
         };
-        const title = { ...joined([line([["다시 붙는 중", INK]], u, BIG), shown], 0), height: BIG_ROW };
-        this.centerPanel(card, [title, line([["붙을 때까지 조작이 먹지 않는다", INK]], u)]);
+        const title = { ...joined([line([["다시 연결하고 있어요", INK]], u, BIG), shown], 0), height: BIG_ROW };
+        this.centerPanel(card, [title, line([["연결되면 다음 판부터 함께 달려요", INK]], u)]);
     }
     // 머리 위의 연승. 판의 캔버스에 1:1로 놓는다.
     mark(streak) {

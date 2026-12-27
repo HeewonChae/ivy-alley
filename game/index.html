@@ -18,7 +18,7 @@ body {
 #hud canvas, #hud button, #sound, #card, #result, #time, #away { position: fixed; }
 /* 결과의 판보다 앞이고 가림막보다 뒤다. */
 #sound, #veil { z-index: 1; }
-/* 판이 없는 동안의 민바닥과, 다시 붙는 중의 가림막 */
+/* 판이 없는 동안의 민바닥과, 연결이 끊긴 동안의 가림막 */
 #ground, #veil { position: fixed; inset: 0; }
 #ground { background: inherit; }
 #veil { background: rgba(31, 63, 54, 0.72); }
@@ -46,7 +46,7 @@ body {
 <div id="ground"><canvas id="card" hidden></canvas></div>
 <canvas id="result" hidden></canvas>
 <canvas id="time" hidden></canvas>
-<div id="message">불러오는 중</div>
+<div id="message">불러오고 있어요</div>
 <div id="veil" hidden><canvas id="away"></canvas></div>
 <script src="sdk/v1.js" data-rooms="10" data-rooms-tick="10"></script>
 <script type="module" src="dist/main.js"></script>

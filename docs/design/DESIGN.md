@@ -4,6 +4,8 @@ How every screen of the game "담쟁이 골목" (`ivy-alley`) looks and where th
 
 All on-screen text is Korean. Strings quoted here are the longest ones the layout was checked with.
 
+**Tone.** Guidance ends in "~해요", says why, and says what to do next. Names, numbers and the labels of buttons stay short ("3등", "담 넘기"). The lobby and "why I am watching" are not built and still quote the older wording; they take this tone when they are built.
+
 ## Overview
 
 | Topic | Decision |
@@ -280,9 +282,9 @@ Heights from the top of the panel, in u:
 | Part | Regular and tight | Line |
 |---|---|---|
 | Winner | Two lines: crown, "1등" in 24 u, portrait, name / score, and for a human winner the streak mark + "연승". An AI winner has no streak, so that place is empty, not 0 | One 12 u line: crown, "1등", portrait, name, and at the right end the streak mark + "연승" for a human winner, then the score |
-| No winner | "1등 없음" in 24 u / "마지막에 함께 탈락했다" in 12 u | Both on one 12 u line |
+| No winner | "1등이 없어요" in 24 u / "마지막에 함께 탈락했어요" in 12 u | Both on one 12 u line |
 | List row, 17–24 u tall | Rank, portrait, name, streak, score. The rank ends 32 u from the panel's left edge, the portrait starts 6 u after it and the name 6 u after that. The score ends 11 u from the right edge. The streak cell is as wide as its content and only a human's row has one; in an AI's row the name runs up to the score. The streak number ends 7.7 u (one digit) before a six-digit score, so the two do not read as one number; its flame is 2 u before it, and the name ends 4 u before the flame | Same |
-| My result | One line under the list. Left: "점수를 안고 간다" when I won, otherwise nothing. Right: "내 최고 999999점" | In the last line, before the time: "안고 간다" when I won, then "내 최고 999999점" |
+| My result | One line under the list. Left: "점수를 안고 가요" when I won, otherwise nothing. Right: "내 최고 999999점" | In the last line, before the time: "안고 가요" when I won, then "내 최고 999999점" |
 | Time to next round | Last line: "다음 판까지 3" and a bar in the rest of the line | Same line as my result. The bar takes the width that is left and is not drawn where that is under 8 u |
 
 The winner's character. The camera shows the winner, human or AI, in the strip the panel leaves free, the character and its streak mark (humans only) together in the middle of that strip. With no winner it shows, the same way, the spot where the top row of the list went out: the one with the highest score among those who went out last.
@@ -418,7 +420,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u and beside a raised result panel (see Result) | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: the game redraws the frame's outer line in `WARN` and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play, spectate and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
 | List row | See Result | Normal, mine | Panel | Code + portraits and icons |
 | Time bar | 6 u tall, `ACTION` on `BAR_TRACK`, shrinks in whole u | — | Panel | Code |
-| Reconnecting | `SCRIM` + panel: "다시 붙는 중…" in 24 u, "붙을 때까지 조작이 먹지 않는다" | — | Everything | Panel art |
+| Reconnecting | `SCRIM` + panel: "다시 연결하고 있어요…" in 24 u, "연결되면 다음 판부터 함께 달려요" | — | Everything | Panel art |
 | Focus ring | 2 u `INK` line, 2 u outside the control | Keyboard focus only | Any | Code |
 | My ring, start arrow | From the board art (bundles 1 and 2), board scale | — | Board | Art (not bundle 5) |
 | Logo | 192 × 72 u: Korean title "담쟁이 골목" with ivy and a tiled wall. Transparent ground; has to read on `SCRIM` | — | `SCRIM` | Art: 1 |
