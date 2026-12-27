@@ -2,6 +2,7 @@
 import { ahead, type Round, type Runner } from "./round.ts";
 import { calm, type Hud, type Phase } from "./hud.ts";
 import { boardScale } from "./layout.ts";
+import { decorDrawn, thingsDrawn } from "./scenery.ts";
 import { CELL, layer, lookOf, SHADOW, type Sprite, type Sprites, SUN } from "./sprites.ts";
 import { fallen, Trails, type Place, type Spot, type Step } from "./trails.ts";
 import {
@@ -37,11 +38,10 @@ const THING_OVERLAP = 12;
 const RING_BACK = 9;
 // 떠 있는 쪽의 바로 밑에 지는 그림자
 const AIR_SHADE = { width: 22, height: 8, dark: 0.5 };
-// 코드로 그리는 화살표의 굵은 픽셀 하나
-const MARK = 3;
+// 칸의 가운데에서 화살표의 가운데까지(칸)
+const ARROW_AHEAD_CELLS = 1.5;
 
 const OUTLINE = "#2b1d18";
-const CREAM = "#fff6dc";
 // 지도의 네모(u). 따라가는 쪽이 크다(DESIGN.md의 "Map square").
 const DOT = { watched: 7, other: 4 };
 const NO_LEAD: Spot = { x: 0, y: 0 };
@@ -74,6 +74,7 @@ export class Board {
   // 칸을 꽉 채우고 선 것의 그림자
   private readonly blockShade: Sprite;
   private readonly airShade: Sprite;
+  private decor: { sprite: Sprite; x: number; y: number }[] = [];
   // 칸에 선 것의 그림자를 한 색으로 모은 가림막. 화면보다 한 칸 넓어, 칸이 바뀌거나 화면이 한 칸을 넘어갈 때만 다시 그린다.
   private readonly shade = layer();
   // 가림막의 왼쪽 위에 있는 칸. 다시 그려야 하면 null
@@ -155,7 +156,7 @@ export class Board {
     this.beside = Math.min(this.hud.column / this.zoom / CELL + 1, OUTSIDE_CELLS);
   }
 
-  // 바닥, 골목 밖의 숲, 집을 보이는 만큼만 깐다.
+  // 바닥, 골목 밖의 숲, 꾸밈, 집을 보이는 만큼만 깐다.
   private pave(corner: Spot) {
     const s = this.screen;
     const { width, height } = s.canvas;
@@ -168,6 +169,11 @@ export class Board {
         const inside = x >= 0 && y >= 0 && x < ALLEY_TILES && y < ALLEY_TILES;
         this.sprites.draw(s, inside ? stones : this.outside, x * TILE, y * TILE);
       }
+    }
+    const cell = CELL * this.zoom;
+    for (const { sprite, x, y } of this.decor) {
+      const seen = (x + 1) * cell > -corner.x && x * cell < width - corner.x && (y + 1) * cell > -corner.y && y * cell < height - corner.y;
+      if (seen) this.sprites.draw(s, sprite, x * CELL, y * CELL);
     }
     if (corner.y <= 0) return;
     for (let x = 0, i = 0; x < ALLEY; i++) {
@@ -192,12 +198,11 @@ export class Board {
     this.block({ x: GRID_CELLS, y: -1 }, "edge-top-right");
     this.block({ x: -1, y: GRID_CELLS }, "edge-bottom-left");
     this.block({ x: GRID_CELLS, y: GRID_CELLS }, "edge-bottom-right");
-    for (const thing of round.things) {
-      // 마을 물건의 그림이 아직 없어 바위로 그린다.
-      const name = thing.kind === "tree" ? "tree-1" : "rock-1";
-      this.block(thing, name);
-      this.thingShades.set(this.sprites.named(name), this.sprites.shadow(name));
+    for (const thing of thingsDrawn(round.things)) {
+      this.block(thing, thing.name);
+      this.thingShades.set(this.sprites.named(thing.name), this.sprites.shadow(thing.name));
     }
+    this.decor = decorDrawn(round.things).map(({ x, y, name }) => ({ sprite: this.sprites.named(name), x, y }));
     // 감췄던 버튼이 다시 보이는 때다. 창의 크기가 그대로면 fit이 다시 재지 않는다.
     this.widen();
     this.watched = me.id;
@@ -298,15 +303,16 @@ export class Board {
       }
       for (const { r, since } of this.out) if (r.y === y) this.fallenRunner(r, at, now - since);
       for (const { r, shade } of standing) if (shade === y) this.shadeUnder(r, at);
-      if (y === ringRow) this.ring(spot);
-      else if (y > ringRow && y <= Math.max(from.y, to.y) + 1) this.ringOver(spot, watched, at, y);
+      if (y === ringRow) {
+        this.ring(spot);
+        if (at < 1) this.arrow(watched, at);
+      } else if (y > ringRow && y <= Math.max(from.y, to.y) + 1) this.ringOver(spot, watched, at, y);
       for (const { r, body } of standing) {
         if (body === y) this.runner(r, at);
         else if (body === y - 1) this.leaveWall(r, at, y);
       }
     }
     s.resetTransform();
-    if (at < 1) this.arrow(watched);
     for (const r of running) if (r.seat !== null) this.streak(r, at);
     if (this.cover > 0) {
       s.globalAlpha = Math.ceil(this.cover) / COVER_STEPS;
@@ -538,13 +544,14 @@ export class Board {
     this.around(this.middle(r.id, at), (s) => this.sprites.draw(s, this.sprites.named(name), 0, CELL / 2 - OUT_LIFT));
   }
 
-  private arrow(me: Runner) {
-    this.around(this.middle(me.id, 0), (s) => {
+  // 위로 달릴 때는 머리 위의 연승이 덮지 않게 그 바로 위에 둔다.
+  private arrow(me: Runner, at: number) {
+    const spot = this.middle(me.id, at);
+    const aboveStreak = (this.toScreen(spot).y - this.streakTop(me, at)) / this.zoom + DROP + CELL / 2;
+    this.around(spot, (s) => {
       s.translate(0, DROP);
-      s.scale(MARK, MARK);
       s.rotate((me.dir * Math.PI) / 2);
-      s.fillStyle = CREAM;
-      for (let i = 0; i < 4; i++) s.fillRect(i - 4, -12 - i, 8 - i * 2, 1);
+      this.sprites.draw(s, this.sprites.named("arrow"), 0, -(me.dir === 0 ? aboveStreak : ARROW_AHEAD_CELLS * CELL));
     });
   }
 
@@ -556,12 +563,18 @@ export class Board {
   // 머리 위의 연승. 위쪽 띠에 닿으면 멈추고, 몸까지 띠로 올라가면 함께 올라간다.
   private streak(r: Runner, at: number) {
     const mark = this.hud.mark(r.streak);
+    const { x } = this.toScreen(this.middle(r.id, at));
+    this.screen.drawImage(mark, x - Math.round(mark.width / 2), this.streakTop(r, at));
+  }
+
+  private streakTop(r: Runner, at: number) {
+    const { height } = this.hud.mark(r.streak);
     const spot = this.middle(r.id, at);
-    const { x, y } = this.toScreen(spot);
+    const { y } = this.toScreen(spot);
     const { h } = this.sprites.named(this.pose(r, at).name);
     const head = y + Math.round((bodyBelow(spot.up) - h) * this.zoom) - this.hud.u;
     const foot = y + (CELL / 2) * this.zoom;
-    this.screen.drawImage(mark, x - Math.round(mark.width / 2), Math.max(head, Math.min(this.hud.band + mark.height, foot)) - mark.height);
+    return Math.max(head, Math.min(this.hud.band + height, foot)) - height;
   }
 
   private drawMap(running: Runner[], watched: Runner, at: number) {
