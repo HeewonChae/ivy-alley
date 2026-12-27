@@ -22,7 +22,6 @@ const MAP_PAD = 6;
 const ALIVE_HEIGHT = 20;
 const ALIVE_BELOW = 14;
 const COUNT_GAP = 2;
-const SAYS_GAP = 12;
 // "…"의 점 하나가 늘 때까지의 단
 const DOT_STEPS = 6;
 const CHIP = { gap: 6, below: 3, height: 18, pad: 5, bounce: 2 };
@@ -348,7 +347,7 @@ export class Hud {
     const how = keys.matches ? "방향키로 바꾸기" : "밀어서 바꾸기";
     if (follow.hidden || this.same(follow, `${followed} ${how}`)) return;
     const { width, height, inset, tier: { EDGE, short, stack }, u } = this;
-    const says = joined([line([["구경 중", INK]], u), line([["다음 판부터 뛴다", INK]], u)], SAYS_GAP * u);
+    const says = line([["구경 중", INK]], u);
     const faces = [this.art.named("icon-prev"), this.heads[followed]!, this.art.named("icon-next")].map((sprite) => icon(sprite, u));
     const rows = short ? [joined([...faces, says], GAP * u)] : [says, joined([...faces, line([[how, INK]], u)], GAP * u)];
     this.textPanel(follow, rows, (wide, high) => [
