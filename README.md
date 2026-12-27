@@ -1,0 +1,55 @@
+# Ivy Alley (담쟁이 골목)
+
+A browser game for up to ten players. You never stop running, and an ivy-covered wall rises on every cell you leave behind. Crash into a wall and you are out. The last one still running wins the round.
+
+It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress and has not been published there yet. There is no title screen, private room, solo mode or sound yet. All text in the game is Korean.
+
+## Rules
+
+- Ten runners share a 72×72-cell alley. AI runners fill the places that people leave empty.
+- Everyone runs at the same speed and turns at right angles. You are out when you run into any wall (your own too), a tree, a rock or the edge of the map.
+- The walls of a runner who is out wither but stay, so the alley keeps getting tighter.
+- A jump carries you straight over three cells, and no wall rises on them. You land on the cell after them, so it has to be free. You can jump again 10 seconds after you took off. The edge of the map cannot be jumped.
+- You get 1 point for every second you last, 10 when someone runs into your wall while you are still running, and 20 for winning. A winner takes their score and winning streak into the next round. Everyone else starts again from 0.
+- When you are out, you watch the others until the round ends. The next round starts 5 seconds later. If you join in the middle of a round, you play from the next one.
+
+## Controls
+
+| Action | Keyboard and mouse | Touch |
+|---|---|---|
+| Turn (before the start: choose which way to run) | Arrow keys or WASD, or drag | Swipe anywhere |
+| Jump | Space, or click the jump button | Tap the jump button |
+| Watch another runner after you are out | Left / right arrow or A / D, or drag | Swipe left or right |
+
+## Run and check
+
+You need Node.js 22.18 or later. Run `npm install` once.
+
+| What | Command |
+|---|---|
+| Build `src/` into `game/dist/` | `npm run build` |
+| Type check | `npm run typecheck` |
+| Tests | `npm test` |
+| Check that the committed `game/dist/` matches `src/` | `npm run check:build` |
+| Serve the game at `http://localhost:4741` | `python3 -m http.server 4741 --directory game` |
+
+**No round starts outside Forkomos.** The game enters a room through two Forkomos scripts, `sdk/v1.js` and `sdk/v1-rooms.js`. They are not covered by this repository's license and are not included, so a copy you serve yourself only shows a message that it cannot enter a room.
+
+Forkomos publishes the `game/` folder as it is and does not build it. Commit `game/dist/` together with every change to `src/`.
+
+## Folders
+
+| Folder | What is in it |
+|---|---|
+| `src/` | The game in TypeScript. The numbers that set how it feels are in `src/tuning.ts` |
+| `test/` | Tests for the rules, the netcode and the layout |
+| `game/` | What gets published: `index.html`, the built code, art and font |
+| `docs/` | Design documents and notes, mostly in Korean |
+
+## License
+
+| What | License |
+|---|---|
+| Code, game art and everything not listed below | [MIT](LICENSE) |
+| The font in `game/fonts/`: Pretendard SemiBold 1.3.9 by Kil Hyung-jin, from [orioncactus/pretendard](https://github.com/orioncactus/pretendard/releases/tag/v1.3.9) | [SIL Open Font License 1.1](game/fonts/Pretendard-LICENSE.txt) |
+| `docs/` | All rights reserved. You may read it, but not copy, change or reuse it. See [docs/README.md](docs/README.md) |

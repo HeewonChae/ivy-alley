@@ -1,6 +1,6 @@
-# 담쟁이 골목
+# 담쟁이 골목 팀 노트
 
-달리면 지나온 길에 담이 솟는 골목에서 마지막까지 남기를 겨루는 웹게임이다. Forkomos의 멀티플레이를 시험하려고 만든다. 이 레포에 이 게임의 문서, 이슈, 게임 코드가 모두 있다.
+이 게임을 만드는 팀이 이어받을 때 읽는 글이다. 어디까지 왔는지, 무엇이 어디에 있는지, 무엇을 정했는지를 적는다. 게임의 소개는 `README.md`에 있다. Forkomos의 멀티플레이를 시험하려고 만들고, 문서, 이슈, 게임 코드가 모두 이 레포에 있다. 이 글의 경로는 레포의 맨 위에서 센다.
 
 ## 무엇이고 어디까지 왔는가
 
@@ -25,23 +25,18 @@
 | 멀티플레이 설계 | `docs/design/2026-12-26-ivy-alley-multiplayer-design.md`. 방에서 여럿이 뛰는 판을 화면마다 같게 맞추는 법과 만들기 일감의 차례 |
 | 리소스 발주서 | `docs/design/2026-12-26-ivy-alley-resource-order.md` |
 | 시제품 | `prototype/`. 실행, 검사, 브라우저 점검은 그 폴더의 `README.md` |
-| 게임 코드 | 이 레포의 맨 위. 코드는 `src/`(조정 값은 `src/tuning.ts`), 테스트는 `test/`, 올릴 폴더는 `game/`. 띄우고 검사하는 법은 아래 "게임을 돌리기" |
+| 게임 코드 | 이 레포의 맨 위. 코드는 `src/`(조정 값은 `src/tuning.ts`), 테스트는 `test/`, 올릴 폴더는 `game/`. 시험하는 법은 아래 "게임을 돌리기" |
 | Forkomos의 게임 제목, 올릴 폴더 | "Ivy Alley", `/game`으로 정하셨다(아래 "정하신 것") |
-| 라이선스 | 아래 "라이선스" |
 | 따르는 지침과 스킬 | `HeewonChae/global-dev`의 `docs/guidelines/`와 `.claude/skills/`. 이 레포의 세션에는 보이지 않으므로, 이 레포의 본체 폴더 옆 `global-dev/`에서 읽는다. 팀장은 `main-session` 스킬부터 읽는다 |
 | 옮겨 오기 전의 이슈와 PR | `HeewonChae/global-dev`. 아래 "정하신 것"의 번호로 찾는다 |
 
 ## 게임을 돌리기
 
-node 22.18 이상에서 `npm install`을 한 번 한다.
+준비, 빌드, 검사, 띄우는 명령은 `README.md`의 "Run and check"에 있다. 아래는 팀이 시험할 때 아는 것이다.
 
-| 하는 일 | 명령 |
-|---|---|
-| 빌드 | `npm run build`. `src/`에서 `game/dist/`를 만든다. Forkomos는 빌드하지 않으므로 `src/`를 고친 커밋에 `game/dist/`도 넣는다 |
-| 검사 | `npm run typecheck`, `npm test`, `npm run check:build`(커밋할 `game/dist/`가 소스와 맞는가) |
-| 띄우기 | `python3 -m http.server 4741 --directory game` 뒤 `http://localhost:4741`. 같은 브라우저의 두 창에서 연다. 창은 하나씩 연다: 함께 열면 사이트 밖의 방이 두 창에 같은 자리 번호를 주어 판이 갈릴 수 있다(Forkomos의 사이트에서는 생기지 않는다). 첫 창을 열면 바로 판이 열리고, 끝나면 5초 뒤 다음 판이 이어진다. 판이 도는 중에 연 창은 다음 판부터 선다. 뛰던 창을 모두 닫으면 기다리던 창에서 1초 뒤 새 판이 열린다. 끊겼다 다시 붙는 것은 사이트 밖에서 일어나지 않는다 |
-
-- 방에 들어가려면 Forkomos의 스크립트 두 파일(`v1.js`, `v1-rooms.js`)이 `game/sdk/`에 있어야 한다. MIT가 아니고 Forkomos에서만 쓰므로 커밋하지 않는다(`.gitignore`). 없으면 게임이 방에 들어갈 수 없다고 알린다.
+- 같은 브라우저의 두 창에서 연다. 창은 하나씩 연다: 함께 열면 사이트 밖의 방이 두 창에 같은 자리 번호를 주어 판이 갈릴 수 있다(Forkomos의 사이트에서는 생기지 않는다).
+- 첫 창을 열면 바로 판이 열리고, 끝나면 5초 뒤 다음 판이 이어진다. 판이 도는 중에 연 창은 다음 판부터 선다. 뛰던 창을 모두 닫으면 기다리던 창에서 1초 뒤 새 판이 열린다. 끊겼다 다시 붙는 것은 사이트 밖에서 일어나지 않는다.
+- 방에 들어가려면 Forkomos의 스크립트 두 파일(`v1.js`, `v1-rooms.js`)이 `game/sdk/`에 있어야 한다. Forkomos에서만 쓰므로 커밋하지 않는다(`.gitignore`).
 - 두 창의 판이 같은지는 콘솔에서 견준다. 30걸음마다, 그리고 판의 끝에 걸음과 합이 한 줄씩 남는다. 판의 끝에는 누름 수, 제때 먹은 수, 왕복, 앞섬을 적은 줄과, 판의 길이, 탈락한 뒤 기다린 시간, AI가 버틴 걸음, 1등을 적은 줄도 남는다(멀티플레이 설계 5절). 결과 열 줄은 판에 서지 않은 창에도 남는다. 판을 내놓거나(다시 붙었다, 합이 다르다 등) 방이 닫히면 까닭을 적은 경고가 한 줄 남는다.
 - `game/index.html`은 손으로 쓰는 파일이다. 사이트가 방의 스크립트를 부르는 태그를 글에서 찾으므로 그 태그를 자바스크립트로 붙이지 않는다.
 
@@ -68,17 +63,13 @@ node 22.18 이상에서 `npm install`을 한 번 한다.
 
 ## 라이선스
 
-| 어디 | 라이선스 |
-|---|---|
-| 게임 코드(`src/`, `test/`, `game/`), 게임 그림, `prototype/`(코드와 그림), 그 밖에 따로 적지 않은 것 | MIT(`LICENSE`) |
-| 글꼴 프리텐다드 SemiBold(`game/fonts/`). 만든 이 Kil Hyung-jin, 받은 곳 `orioncactus/pretendard`의 배포본 1.3.9 | MIT가 아니다. SIL Open Font License 1.1(원문은 같은 폴더) |
-| `docs/` 전체(콘셉트, 기획서, 설계, `DESIGN.md`, 시안, 발주서) | MIT가 아니다. 모든 권리를 갖는다(`docs/README.md`) |
+어디에 어떤 라이선스가 걸리는지, 글꼴의 만든 이와 받은 곳은 `README.md`의 "License"에 있다.
 
 ## 리소스 출처
 
 | 무엇 | 둔 곳 | 레포 | 경로(그 커밋에서) | 커밋 | 라이선스 |
 |---|---|---|---|---|---|
-| 그림 묶음 1(71장)과 묶음 2의 담 여덟 색(88장). 한 칸 48점 | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `3abd6d5cd7daf403df19fb7456e6ce51ae16e374` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
+| 그림 묶음 1(71장)과 묶음 2의 담 여덟 색(88장). 한 칸 48점 | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `3abd6d5cd7daf403df19fb7456e6ce51ae16e374` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(`README.md`의 "License") |
 | 먼저 받은 그림 묶음 1(71장, 한 칸 24점) | `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 위와 같다 |
 | UI 그림(묶음 5의 30장) | `game/sprites/ui.png`, `game/sprites/ui.json` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-ui/export/` | `e4385af405518bb952efc3f135ee8c8303374796` | 위와 같다 |
 
