@@ -12,7 +12,7 @@ function cooling(t: any) {
   listen({ contains: (target: unknown) => target === "버튼" } as any, (move) => {
     asked.push(move);
     return move !== "jump";
-  });
+  }, new AbortController().signal);
   return {
     asked,
     down: (pointerId: number, target: string) => heard.pointerdown!({ pointerId, target, clientX: 0, clientY: 0 }),
@@ -46,7 +46,7 @@ function spectating() {
     asked.push(move);
     if (move === 1 || move === 3) letGo();
     return false;
-  });
+  }, new AbortController().signal);
   const pointer = (name: string, clientX: number, clientY: number) => heard[name]!({ pointerId: 1, target: "판", clientX, clientY, buttons: 1 });
   return { asked, letGo, pointer };
 }
@@ -77,11 +77,32 @@ test("손가락 하나만 놓으면 그 손가락만 받지 않는다", () => {
   const letGo = listen({ contains: () => false } as any, (move) => {
     asked.push(move);
     return true;
-  });
+  }, new AbortController().signal);
   for (const pointerId of [1, 2]) heard.pointerdown!({ pointerId, target: "판", clientX: 0, clientY: 0 });
   letGo(1);
   heard.pointermove!({ pointerId: 1, clientX: 60, clientY: 0, buttons: 1 });
   assert.deepEqual(asked, []);
   heard.pointermove!({ pointerId: 2, clientX: 0, clientY: 60, buttons: 1 });
   assert.deepEqual(asked, [2]);
+});
+
+test("방이 닫혀 멈춘 뒤에는 키와 손가락을 듣지 않고, 새 방에서 다시 들으면 한 번씩만 듣는다", () => {
+  const window = ((globalThis as any).window = new EventTarget());
+  const asked: string[] = [];
+  const hear = (room: string) => {
+    const over = new AbortController();
+    listen({ contains: () => false } as any, (move) => !asked.push(`${room} ${move}`), over.signal);
+    return over;
+  };
+  const press = () => {
+    for (const [name, own] of [
+      ["keydown", { code: "ArrowUp" }], ["pointerdown", { pointerId: 1, clientX: 0, clientY: 0 }], ["pointermove", { pointerId: 1, clientX: 60, clientY: 0, buttons: 1 }],
+    ] as const) window.dispatchEvent(Object.assign(new Event(name), own));
+  };
+  hear("옛 방").abort();
+  press();
+  assert.deepEqual(asked, []);
+  hear("새 방");
+  press();
+  assert.deepEqual(asked, ["새 방 0", "새 방 1"]);
 });

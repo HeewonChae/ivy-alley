@@ -6,14 +6,14 @@ const KEYS: Record<string, Move> = {
   ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3, Space: "jump",
 };
 
-// ask는 받았으면 참을 돌려준다. 돌려받은 함수를 부르면 지금 누르고 있는 손가락(번호를 주면 그 손가락)은 뗐다 다시 누를 때까지 받지 않는다.
-export function listen(jumpButton: HTMLElement, ask: (move: Move) => boolean) {
+// signal이 멈출 때까지 듣는다. ask는 받았으면 참을 돌려준다. 돌려받은 함수를 부르면 지금 누르고 있는 손가락(번호를 주면 그 손가락)은 뗐다 다시 누를 때까지 받지 않는다.
+export function listen(jumpButton: HTMLElement, ask: (move: Move) => boolean, signal: AbortSignal) {
   window.addEventListener("keydown", (e) => {
     const move = KEYS[e.code];
     if (move === undefined || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
     if (!e.repeat) ask(move);
-  });
+  }, { signal });
   // 버튼 위에서 시작한 밀기는 꺾기다. 그래서 넘기는 밀지 않은 것을 안 뒤에 하고, 넘은 손가락의 밀기는 받지 않는다.
   const from = new Map<number, { x: number; y: number; jumpTimer?: number }>();
   const jump = (id: number) => {
@@ -27,7 +27,7 @@ export function listen(jumpButton: HTMLElement, ask: (move: Move) => boolean) {
     const press = { x: e.clientX, y: e.clientY };
     const onButton = jumpButton.contains(e.target as Node);
     from.set(e.pointerId, onButton ? { ...press, jumpTimer: setTimeout(() => jump(e.pointerId), JUMP_PRESS_SECONDS * 1000) } : press);
-  });
+  }, { signal });
   window.addEventListener("pointermove", (e) => {
     const start = from.get(e.pointerId);
     if (!start || e.buttons === 0) return;
@@ -39,15 +39,15 @@ export function listen(jumpButton: HTMLElement, ask: (move: Move) => boolean) {
     for (const id of from.keys()) if (id !== e.pointerId) jump(id);
     from.set(e.pointerId, { x: e.clientX, y: e.clientY });
     ask(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0);
-  });
+  }, { signal });
   window.addEventListener("pointerup", (e) => {
     jump(e.pointerId);
     from.delete(e.pointerId);
-  });
+  }, { signal });
   window.addEventListener("pointercancel", (e) => {
     clearTimeout(from.get(e.pointerId)?.jumpTimer);
     from.delete(e.pointerId);
-  });
+  }, { signal });
   return (id?: number) => {
     if (id === undefined) from.clear();
     else from.delete(id);
