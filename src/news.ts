@@ -3,7 +3,7 @@ import type { Play, Result } from "./path.ts";
 import { ahead, type Round, type Runner } from "./round.ts";
 import type { Sound } from "./speaker.ts";
 import { fallen } from "./trails.ts";
-import { NOTICE_SECONDS, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS } from "./tuning.ts";
+import { NOTICE_SECONDS, POINTS_FOR_FIRST, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS } from "./tuning.ts";
 
 // 부딪힌 담의 주인은 생김새 번호로 알린다.
 export type Cause = "tree" | "rock" | "thing" | "edge" | "faded" | "exit" | { look: number };
@@ -47,8 +47,10 @@ export class News {
     this.play = play;
   }
 
+  // 1등 점수는 결과에서만 보인다.
   get score() {
-    return this.play.me.score;
+    const { score, rank } = this.play.me;
+    return rank === 1 ? score - POINTS_FOR_FIRST : score;
   }
 
   get alive() {

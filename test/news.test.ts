@@ -3,7 +3,7 @@ import test from "node:test";
 import { News, type Cause } from "../src/news.ts";
 import { RoundPath, type Play } from "../src/path.ts";
 import { Round, type Dir } from "../src/round.ts";
-import { GRID_CELLS, NOTICE_SECONDS, RUNNERS, SPECTATE_AFTER_SECONDS } from "../src/tuning.ts";
+import { GRID_CELLS, NOTICE_SECONDS, POINTS_FOR_FIRST, POINTS_PER_CRASH, RUNNERS, SPECTATE_AFTER_SECONDS } from "../src/tuning.ts";
 import { FakeRoom } from "./fake-room.ts";
 
 console.log = () => {};
@@ -123,6 +123,13 @@ test("알림과 오른 점수는 NOTICE_SECONDS 뒤에 사라지고, 이어 얻�
   assert.deepEqual([told(news), news.gain], [[[8, wallOf(ME)]], 30]);
   news.expire(11 + NOTICE_SECONDS);
   assert.deepEqual([news.notices, news.gain, news.score], [[], 0, 30]);
+});
+
+test("내가 1등이면 1등 점수를 뺀 내 점수를 알린다", () => {
+  const { round, play, news } = arrange({ [ME]: [11, 10, UP], 5: [10, 10, RIGHT] });
+  round.step([], EVERYONE.filter((id) => id !== ME && id !== 5));
+  news.settle(0);
+  assert.deepEqual([play.me.rank, play.me.score, news.score, news.gain], [1, POINTS_PER_CRASH + POINTS_FOR_FIRST, POINTS_PER_CRASH, POINTS_PER_CRASH]);
 });
 
 test("소리: 내 탈락, 내 담에 부딪힌 상대, 그 밖의 탈락, 나감", () => {

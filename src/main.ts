@@ -82,6 +82,14 @@ function start(room: RoomLike) {
     return false;
   }, signal);
 
+  // 내가 탈락하거나 결과가 보이면 부른다.
+  const endRun = () => {
+    if (jumpButton.hidden) return;
+    jumpButton.hidden = true;
+    // 부딪히지 않으려고 밀던 손가락이 구경할 상대를 바꾸지 않게 한다.
+    letGo();
+  };
+
   // 버튼에서 시작한 손가락과 버튼을 누르는 키는 버튼의 것이다. 뛰는 동안의 스페이스만 담 넘기다(DESIGN.md의 "Input").
   const listenTo = (button: HTMLElement, press: () => void) => {
     button.addEventListener("pointerdown", (e) => {
@@ -95,7 +103,7 @@ function start(room: RoomLike) {
     }, { signal });
     button.addEventListener("mousedown", (e) => e.preventDefault(), { signal });
     button.addEventListener("keydown", (e) => {
-      const running = path.play && !path.result && !fallen(path.play.me);
+      const running = path.play && !jumpButton.hidden;
       if (e.code === "Space" && !button.hidden && !running) e.stopPropagation();
       else if (e.repeat) e.preventDefault();
     }, { signal });
@@ -124,11 +132,7 @@ function start(room: RoomLike) {
       const now = performance.now() / 1000;
       board.settle(play.firm.round, play.gone);
       news.settle(now);
-      if ((fallen(play.me) || result) && !jumpButton.hidden) {
-        jumpButton.hidden = true;
-        // 부딪히지 않으려고 밀던 손가락이 구경할 상대를 바꾸지 않게 한다.
-        letGo();
-      }
+      if (fallen(play.me)) endRun();
       if (play.next) logPlay(play, path.roundTripMs, board.trails.corrections);
     }
     shown = play;
@@ -180,10 +184,13 @@ function start(room: RoomLike) {
     board.look(at, now / 1000, quiet.over(now / 1000));
     const crashing = round.ended && board.crashing(now / 1000);
     const result = crashing ? null : path.result;
-    if (!crashing) spectator.look(round, seconds);
+    if (result) endRun();
+    if (!crashing) {
+      spectator.look(round, seconds);
+      news.expire(now / 1000);
+    }
     const countdown = path.secondsToStart(now);
     cues.look(play, at, countdown, spectator.target);
-    news.expire(now / 1000);
     const phase: Phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
     board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);
     hud.draw(play, news, phase, round.runners[spectator.target]!.look, at, countdown, board.heightOf(play.me.id, at));
