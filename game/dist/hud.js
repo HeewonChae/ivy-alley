@@ -20,6 +20,8 @@ const ALIVE_HEIGHT = 20;
 const ALIVE_BELOW = 14;
 const COUNT_GAP = 2;
 const SAYS_GAP = 12;
+// "…"의 점 하나가 늘 때까지의 단
+const DOT_STEPS = 6;
 const CHIP = { gap: 6, below: 3, height: 18, pad: 5, bounce: 2 };
 const NOTICE = { height: 22, gap: 2, every: 20, top: 3, slide: 8, steps: 3 };
 const GUIDE = { top: 46, lower: 20 };
@@ -34,6 +36,7 @@ const canvasOf = (id) => byId(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const keys = matchMedia("(hover: hover) and (pointer: fine)");
 const ruler = layer();
+export const controlsText = () => (keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘는다" : "밀어서 꺾고, 버튼으로 담을 넘는다");
 // 받지 못하면 기기의 글꼴로 간다. 늦게 와서 두 글꼴이 섞이지 않게, 다 받은 뒤에만 쓴다.
 export async function loadFont() {
     try {
@@ -124,11 +127,6 @@ export class Hud {
                     this.pressedBy = null;
             });
         }
-        // 판이 없으면 Board가 그리지 않아 크기를 알아채지 못한다. 글 상자는 그때도 보인다.
-        window.addEventListener("resize", () => {
-            if (byId("hud").hidden)
-                this.fit(Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio));
-        });
     }
     // 왼쪽 열과 오른쪽 열 가운데 넓은 쪽이 창의 끝에서 차지하는 폭(기기의 픽셀). 감춘 버튼은 치지 않는다.
     get column() {
@@ -139,7 +137,7 @@ export class Hud {
     bandBelow(phase) {
         return spectating(phase) ? this.inset.bottom + bandHeight(this.tier, phase === "out") * this.u : 0;
     }
-    // 판이 있는 동안에는 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
+    // 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
     fit(width, height) {
         const safe = getComputedStyle(document.body);
         const inset = (side) => Math.round(parseFloat(safe[`padding${side}`]) * devicePixelRatio);
@@ -175,6 +173,37 @@ export class Hud {
         this.drawScore(running ? news.score : null, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
         this.drawGuide(play, running && waiting, myHeight);
         this.drawJump(Math.floor(JUMP_SIZE * jumpFilled(play.ahead.runners[play.me.id], at - play.aheadSteps)));
+    }
+    // 판이 없을 때 가운데에 놓는 판. 첫 줄이 큰 글이다. null이면 감춘다.
+    drawCard(lines) {
+        const card = canvasOf("card");
+        card.hidden = lines === null;
+        if (!lines || this.same(card, lines.join("\n")))
+            return;
+        this.centerPanel(card, lines.map((text, i) => line([[text, INK]], this.u, i === 0 ? BIG : TEXT)));
+    }
+    // 다시 붙는 중. "…"은 STEP_MS의 여섯 단마다 점 하나씩 는다. now는 밀리초다.
+    drawAway(away, now) {
+        byId("veil").hidden = !away;
+        const card = canvasOf("away");
+        const dots = calm.matches ? 3 : (Math.floor(now / (DOT_STEPS * STEP_MS)) % 3) + 1;
+        if (!away || this.same(card, `${dots}`))
+            return;
+        const { u } = this;
+        const all = line([["…", INK]], u, BIG);
+        const shown = {
+            ...all,
+            write: (g, left, middle) => {
+                g.save();
+                g.beginPath();
+                g.rect(left, middle - (BIG_ROW / 2) * u, (all.width * dots) / 3, BIG_ROW * u);
+                g.clip();
+                all.write(g, left, middle);
+                g.restore();
+            },
+        };
+        const title = { ...joined([line([["다시 붙는 중", INK]], u, BIG), shown], 0), height: BIG_ROW };
+        this.centerPanel(card, [title, line([["붙을 때까지 조작이 먹지 않는다", INK]], u)]);
     }
     // 머리 위의 연승. 판의 캔버스에 1:1로 놓는다.
     mark(streak) {
@@ -318,7 +347,7 @@ export class Hud {
         }
         const guide = canvasOf("guide");
         guide.hidden = !shown;
-        const text = keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘는다" : "밀어서 꺾고, 버튼으로 담을 넘는다";
+        const text = controlsText();
         if (!shown || this.same(guide, `${this.guideOnTop} ${text}`))
             return;
         const { width, write } = line([[text, INK]], u);
@@ -353,7 +382,7 @@ export class Hud {
         paint(pressed ? "jump-pressed" : "jump", write, JUMP_SIZE - filled, filled);
     }
     // 줄을 위에서부터 놓은 판. 한 줄이면 낮은 판이다. place는 판의 크기(u)를 받아 왼쪽 위의 자리(기기의 픽셀)를 정한다.
-    textPanel(canvas, rows, place) {
+    textPanel(canvas, rows, place, centered = false) {
         const { tier: { short }, u } = this;
         const low = rows.length === 1;
         const text = Math.max(...rows.map((row) => row.width));
@@ -364,9 +393,12 @@ export class Hud {
         const g = this.panel(canvas, low ? "panel-low" : "panel", Math.round(x), Math.round(y), wide, high);
         let top = pad.top;
         for (const { width, height, write } of rows) {
-            write(g, low ? (wide * u - width) / 2 : PAD_SIDE * u, (top + height / 2) * u);
+            write(g, low || centered ? (wide * u - width) / 2 : PAD_SIDE * u, (top + height / 2) * u);
             top += height;
         }
+    }
+    centerPanel(canvas, rows) {
+        this.textPanel(canvas, rows, (wide, high) => [(this.width - wide * this.u) / 2, (this.height - high * this.u) / 2], true);
     }
     // 마지막으로 그린 것과 같으면 참이다.
     same(part, value) {
