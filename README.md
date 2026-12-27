@@ -52,6 +52,6 @@ Forkomos publishes the `game/` folder as it is and does not build it. Commit `ga
 
 | What | License |
 |---|---|
-| Code, game art and everything not listed below | [MIT](LICENSE) |
+| Code, game art, sound and everything not listed below | [MIT](LICENSE) |
 | The font in `game/fonts/`: Pretendard SemiBold 1.3.9 by Kil Hyung-jin, from [orioncactus/pretendard](https://github.com/orioncactus/pretendard/releases/tag/v1.3.9) | [SIL Open Font License 1.1](game/fonts/Pretendard-LICENSE.txt) |
 | `docs/` | All rights reserved. You may read it, but not copy, change or reuse it. See [docs/README.md](docs/README.md) |
