@@ -9,7 +9,7 @@
 | 요청한 프로젝트 | 글로벌 개발팀(global-dev) 자체(희원님의 요청) |
 | 마친 차례 | 1 콘셉트, 2 시제품, 3 기획서, 3-1 화면 디자인 |
 | 지금 차례 | 4 만들기 |
-| 만드는 것 | 지금 그림으로 방에서 여럿이 뛰는 판을 멀티플레이 설계의 일감 차례(8절)대로 만든다(이 레포의 #9). 새 화면은 UI 그림(묶음 5, 이 레포의 #36)이 온 뒤에 만든다. 새 묶음 1(48점)은 게임에 넣었고(이 레포의 #29), 바위 한 장(#41)과 묶음 2(#42)를 내고 받는 중이다(발주서의 "차례와 목록") |
+| 만드는 것 | 지금 그림으로 방에서 여럿이 뛰는 판을 멀티플레이 설계의 일감 차례(8절)대로 만든다(이 레포의 #9). 새 화면은 UI 그림(묶음 5, 이 레포의 #36)이 와서 판, 구경, 결과, 처음의 차례로 만든다(이 레포의 #40부터). 새 묶음 1(48점)은 짙게 고친 바위까지 게임에 넣었고(이 레포의 #29, #41), 묶음 2(#42)를 내고 받는 중이다(발주서의 "차례와 목록") |
 | Forkomos | 올리지 않았다 |
 
 차례의 뜻은 global-dev의 `docs/guidelines/역할과-일하는-방식.md` "차례"에 있다.
@@ -71,15 +71,16 @@ node 22.18 이상에서 `npm install`을 한 번 한다.
 | 어디 | 라이선스 |
 |---|---|
 | 게임 코드(`src/`, `test/`, `game/`), 게임 그림, `prototype/`(코드와 그림), 그 밖에 따로 적지 않은 것 | MIT(`LICENSE`) |
-| 글꼴 프리텐다드 SemiBold(`game/fonts/`. 화면을 만들 때 들어온다). 만든 이 Kil Hyung-jin, 받은 곳 `orioncactus/pretendard`의 배포본 1.3.9 | MIT가 아니다. SIL Open Font License 1.1(원문은 같은 폴더) |
+| 글꼴 프리텐다드 SemiBold(`game/fonts/`). 만든 이 Kil Hyung-jin, 받은 곳 `orioncactus/pretendard`의 배포본 1.3.9 | MIT가 아니다. SIL Open Font License 1.1(원문은 같은 폴더) |
 | `docs/` 전체(콘셉트, 기획서, 설계, `DESIGN.md`, 시안, 발주서) | MIT가 아니다. 모든 권리를 갖는다(`docs/README.md`) |
 
 ## 리소스 출처
 
 | 무엇 | 둔 곳 | 레포 | 경로(그 커밋에서) | 커밋 | 라이선스 |
 |---|---|---|---|---|---|
-| 그림 묶음 1(71장, 한 칸 48점) | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `0acea6c69073dfde5310c79f347db17c1967fd60` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
+| 그림 묶음 1(71장, 한 칸 48점) | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `383743e500731137a12aa16585e032b2c044c612` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
 | 먼저 받은 그림 묶음 1(71장, 한 칸 24점) | `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 위와 같다 |
+| UI 그림(묶음 5의 30장) | `game/sprites/ui.png`, `game/sprites/ui.json` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-ui/export/` | `e4385af405518bb952efc3f135ee8c8303374796` | 위와 같다 |
 
 ## 이 게임에만 있는 규칙
 

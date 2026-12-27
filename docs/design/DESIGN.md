@@ -85,8 +85,8 @@ Known limits inside the supported range. c = one cell in u (see Scale); the top 
 
 | Where | What is not kept | Windows it touches |
 |---|---|---|
-| c < 24 | While I run in the top row of the map the top band can cover my streak mark. c = 12: anything in the band covers it. c = 16: the mark's top is 30 u from the window top, so only what reaches lower covers it: the score strip and chip in the regular tier (32 u), and, in a solo round, the solo tool while it shows text in a window 480 u or wider (36 u). Spectate has the same limit for the one I follow: at c = 12 the notices, which sit in the top band in the short tier, cover its streak mark while it runs in the top row | c = 12: windows at DPR above 1 up to 2 whose short side is under 540 device px (under 432 CSS px at DPR 1.25, 360 at 1.5, 270 at 2), among the frames 343×257. c = 16: layouts 270–299 u tall, or 480 u or wider in a solo round; among the frames 373×280, 443×332 and 398×299, where the strip covers the top 2 u of the mark |
-| `Hu < 7c + 110` | While I run toward the bottom edge the top band can cover my streak mark | Layouts shorter than 278 u (c = 24) or 222 u (c = 16). No phone frame |
+| c < 24 | While I run in the top row of the map my streak mark stops under the top band (see Play) and covers part of my character: about 1 u of the hat at c = 16, more than half of the character at c = 12 | c = 12: windows at DPR above 1 up to 2 whose short side is under 540 device px (under 432 CSS px at DPR 1.25, 360 at 1.5, 270 at 2), among the frames 343×257. c = 16: DPR above 2 up to 3, short side under 900 device px |
+| `Hu < 7c + 110` | While I run toward the bottom edge my streak mark can stop under the top band and cover part of my character | Layouts shorter than 278 u (c = 24) or 222 u (c = 16). No phone frame |
 | `Hu < 7c + 76` | The top band reaches into the clear zone. At 300×220 at DPR 1 it covers my character while I run toward the bottom edge | Layouts shorter than 244 u at c = 24: low windows at DPR 1, no phone frame |
 | `Hu < 7c + 100` | The countdown controls line reaches into the far edge of the clear zone | Layouts shorter than 268 u at c = 24: low windows at DPR 1, no phone frame |
 | `Wu < 7c + 148` | The jump button reaches into the side of the clear zone | Layouts 300–315 u wide at c = 24. No phone, no frame |
@@ -217,14 +217,14 @@ The limits are in "Supported window range".
 |---|---|---|
 | Map panel | Top left, at (`EDGE`, `EDGE`) | `MAP` wide, `MAP + 20` tall. Map square `MAP − 12` u (56 u, 48 u in small) at 6 u from the panel edge on every side; the alive count under it, its middle 14 u above the panel's bottom edge |
 | Score strip | Right of the map panel, 4 u gap, top at `EDGE` | 24 u tall, width by content ("999999점" = 76 u; see `panel-low` under Components for the formula) |
-| Chip slot | Right of the score strip, 6 u gap, 3 u below its top | 18 u tall. Holds the gain ("+10") or the countdown ("출발 2"), never both |
+| Chip slot | Right of the score strip, 6 u gap, 3 u below its top | 18 u tall. Holds the gain ("+10") or the countdown ("출발 2"), never both. The gain stays `NOTICE_SECONDS`; what I gain meanwhile is added to it ("+20") |
 | Notices | Under the map panel, 4 u gap | `MAP` wide, 22 u each, 2 u apart: portrait, icon and icon every 20 u, the three together in the middle (56 u, which leaves 2 u at each end in small). 3 at most; 2 in short and portrait tiers |
 | Tools | Top right, 8 u from both edges | 28 u tall, 16 u apart: sound (28 u square) and, in a solo round only, the solo tool to its left (90 u with its text, 28 u without) |
 | Armed solo tool | The same tool, its right edge where it was. Nothing else appears | 49 u wide: "한 번 더" alone, no icon, in every tier. Stack tier: alone in the corner (the sound tool hides until it disarms), so the top band still holds the score strip and the chip in the narrowest window |
 | Jump | Bottom right, `EDGE + JUMP_PAD` from both edges | 64 u; touch target `64 + 2 × JUMP_PAD` (80 u, 72 u in small) |
 | Countdown controls line | Bottom band: centred between the left edge and the right column, bottom at `EDGE`. When my character's centre is lower than `Hu / 2 + 20`: top zone, centred between the map panel and the right edge, top at 46 u | One line, 24 u tall, 204 u wide with the keyboard wording and 180 u with the touch wording; it fits in every supported window |
 | Reconnecting | Scrim over everything, panel in the centre | Panel by content |
-| Streak mark | Centred above each human's head, 1 u above the sprite | 16 u tall, `14 + 10 × digits` u wide (34 u for "99") |
+| Streak mark | Centred above each human's head, 1 u above the sprite. It goes no higher than the lower edge of the top band (36 u), also during a jump, and covers the hat instead; it leaves the window together with a character that runs up out of it | 16 u tall, `14 + 10 × digits` u wide (34 u for "99") |
 
 Keyboard devices keep the jump button (it shows how far the jump has filled up again and takes mouse clicks).
 
@@ -350,13 +350,24 @@ Most values were made for the UI and are not in the art style's palette; the own
 | `MINE` | `#d9ebba` | My row in the list | |
 | `NIGHT` | `#1f3f36` | Streak mark plate, logo outline, the ground where there is no board | |
 | `SCRIM` | `NIGHT` at 72% | Behind menus and the reconnecting panel | |
-| `MAP_GROUND` | `#0e120c` | Map square, opaque. Dark so that all ten owner colours stay apart from it without an outline (OKLab distance × 100: 17 for the black owner, 29 or more for the other nine, also with red–green colour blindness) | |
+| `MAP_GROUND` | `#28593b` at 72% | Map square. The board shows through it. Over the worst spot of the board every owner colour stays 19 or more from it (OKLab distance × 100; teal is the closest) for normal colour vision. See "Map colours" for colour blindness | |
 | `BAR_TRACK` | `#d3cfbe` | Empty part of the time bar | |
-| Owner colours | The ten ramps of the art style | Map squares, portraits | Never used for UI chrome |
+| Owner colours | The ten ramps of the art style. On the map one step of each: see "Map colours" | Map squares, portraits | Never used for UI chrome |
 
 - Text on `ACTION` is `ON_ACTION`, never `INK` or `PAPER`.
 - `MUTED` on `PAPER` and `VALUE` on `MINE` have little to spare: neither ground gets darker.
 - Panels have to read over paving, faded walls and all ten wall colours: the `LINE` around them is what separates the plaster from light roofs and paving.
+
+### Map colours
+
+The middle step of each owner's ramp, except where it comes too close to `MAP_GROUND`: blue and teal are one step lighter, black is the darkest step.
+
+| Orange | Red | Purple | Blue | Pink | Teal | Yellow | White | Black | Sky |
+|---|---|---|---|---|---|---|---|---|---|
+| `#ee7a2c` | `#cf3140` | `#7d50c8` | `#5f99ec` | `#ee82b0` | `#4cc6a6` | `#f4c232` | `#f1e6da` | `#17131f` | `#7dcdec` |
+
+- **On the map only**, the rule that the ten colours also stay apart for red–green colour blindness is given up: the red square falls to 0 from the ground over a tree or a red wall for protan eyes, and to 4 for deutan eyes. The user knew this and chose it (2026-12-27, #43). Characters and walls on the board keep the rule.
+- The mock still draws the map in its old colours. For the map this section wins.
 
 ## Type
 
@@ -394,7 +405,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Jump button | Round, 64 × 64 u, not stretched: outline, a raised rim, an inner line, the fill. The jump icon is part of the art, its top 8 u down. The game draws "담 넘기" with its middle 34 u down. From 44 u down it stays empty | Ready, pressed (everything inside 3 u lower), and refilling: the spent picture, with the ready picture over it showing only its lowest `floor(64 × elapsed / cooldown)` u, so it fills from the bottom up in whole u. Just used, nothing is filled; full, it is ready again. The label follows the picture under it: `ON_SPENT` on the spent part, `ON_ACTION` on the filled part. No number. The cooldown and what a press does meanwhile are rules of the game design doc | Board | Art: 3 pictures (ready, pressed, spent). Label and filling: code |
 | Chip | Flat `ACTION` rectangle 18 u tall with 5 u side padding, text in `ON_ACTION`, and a 1 u `ACTION_DARK` line outside that size, leaving out its four 1 u corners | Gain, countdown | Board | Code |
 | Notice | `panel-low`, `MAP` × 22 u: portrait of who went out, crash icon, then the owner's portrait or a cause icon (tree, rock, village thing, map wall, faded wall) or the exit icon (left the room) | One; removed after `NOTICE_SECONDS` | Board | Frame art + icons |
-| Map square | `MAP_GROUND` square. Others: 4 u squares. Me (or the one I follow): 7 u, drawn above the others. Each is the owner's colour alone, with no line and no ring, so size is what tells mine from the rest. No walls or obstacles | — | Panel | Code |
+| Map square | `MAP_GROUND` square over a hole in the panel, so the board shows through. Others: 4 u squares. Me (or the one I follow): 7 u, drawn above the others. Each is the owner's colour alone, with no line and no ring, so size is what tells mine from the rest. No walls or obstacles | — | Panel | Code |
 | Alive count | Alive icon + "10/10" (alive in `VALUE`). The lobby's head count is the same icon before "10/10명" | — | Map panel, lobby card | Icon art + text |
 | Streak mark | `NIGHT` plate without its four 1 u corners, 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top; the number in 12 u `ON_ACTION` text, each digit in the middle of a 10 u cell, the cells in the middle of what the flame leaves. Humans only, 0 included; an AI never has one, not even when it wins. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
 | Tool: sound | 28 u button, 16 u icon | On, off (icon changes), pressed, focused | Board | Button frame + 2 icons |

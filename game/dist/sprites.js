@@ -10,8 +10,8 @@ const SHADOW_THICKNESS = 3;
 export const layer = (width = 0, height = width) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
 // color는 지도 위의 점에 쓴다.
 const LOOKS = [
-    { character: "wizard", wall: "purple", color: "#8b57d0" },
-    { character: "postman", wall: "blue", color: "#3b78dc" },
+    { character: "wizard", wall: "purple", color: "#7d50c8" },
+    { character: "postman", wall: "blue", color: "#5f99ec" },
 ];
 // 생김새는 열이고 그림은 아직 둘이라 나머지로 나눠 쓴다.
 export const lookOf = (look) => LOOKS[look % LOOKS.length];
@@ -26,25 +26,19 @@ export class Sprites {
     // 배치하는 단위 하나가 차지하는 화면의 픽셀. fit 전에는 0
     zoom = 0;
     enlarged = layer();
-    constructor({ cell, sprites, animations }, sheets) {
+    constructor({ cell, sprites, animations = {} }, sheets) {
         this.animations = animations;
         const dots = this.dots = cell / CELL;
         for (const [name, { sheet, x, y, w, h, ax, ay }] of Object.entries(sprites)) {
             this.byName[name] = this.add(sheets[sheet], x, y, w / dots, h / dots, ax / dots, ay / dots);
         }
     }
-    static async load() {
-        const answer = await fetch("sprites/sprites.json", { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
-        const atlas = await answer.json();
-        const sheets = {};
-        for (const { sheet } of Object.values(atlas.sprites)) {
-            if (sheets[sheet])
-                continue;
-            sheets[sheet] = new Image();
-            sheets[sheet].src = `sprites/${sheet}`;
-        }
-        await Promise.all(Object.values(sheets).map((image) => image.decode()));
-        return new Sprites(atlas, sheets);
+    static async load(name) {
+        const get = (file) => fetch(`sprites/${file}`, { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
+        const atlas = await (await get(`${name}.json`)).json();
+        const files = [...new Set(Object.values(atlas.sprites).map(({ sheet }) => sheet))];
+        const sheets = await Promise.all(files.map(async (file) => [file, await createImageBitmap(await (await get(file)).blob())]));
+        return new Sprites(atlas, Object.fromEntries(sheets));
     }
     named(name) {
         return this.byName[name];

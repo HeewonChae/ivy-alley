@@ -1,11 +1,13 @@
 import { Board } from "./board.js";
 import { listen } from "./controls.js";
+import { COUNTDOWN_TICKS } from "./firm.js";
+import { Hud, loadFont } from "./hud.js";
+import { News } from "./news.js";
 import { RoundPath } from "./path.js";
-import { JUMP_COOLDOWN_STEPS } from "./round.js";
 import { Spectator } from "./spectate.js";
 import { Sprites } from "./sprites.js";
 import { fallen } from "./trails.js";
-import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.js";
+import { AWAY_SECONDS, CELLS_PER_SECOND, TICKS_PER_SECOND } from "./tuning.js";
 const byId = (id) => document.getElementById(id);
 const jumpButton = byId("jump");
 // 글이 비면 자리도 비운다.
@@ -13,10 +15,6 @@ function say(headline, detail = "") {
     byId("headline").textContent = headline;
     byId("detail").textContent = detail;
     byId("message").hidden = headline === "";
-}
-function showCooldown(steps) {
-    jumpButton.classList.toggle("cooling", steps > 0);
-    jumpButton.style.setProperty("--filled", `${100 - (steps / JUMP_COOLDOWN_STEPS) * 100}%`);
 }
 function sayState({ play, result, secondsToOpen, away }) {
     if (away)
@@ -35,8 +33,6 @@ function sayState({ play, result, secondsToOpen, away }) {
         say("다음 판을 기다리는 중");
     else if (play.me.rank !== null)
         say("탈락", "판이 끝날 때까지 이어진다");
-    else if (play.aheadSteps === 0)
-        say("곧 출발", "방향키나 밀기로 꺾고, 스페이스나 버튼으로 담을 넘는다");
     else
         say("");
 }
@@ -57,7 +53,7 @@ function logResult({ number, lines }) {
     console.log(`결과 ${number}판: ${texts.join(", ")}`);
 }
 // 방의 알림을 놓치지 않게, 방을 받은 그 자리에서 부른다.
-function start(room, board) {
+function start(room, board, hud) {
     const path = new RoundPath(room);
     // 화면에 펼친 판과 콘솔에 적은 결과
     let shown = null;
@@ -67,6 +63,7 @@ function start(room, board) {
     let before = 0;
     // 판이 열리면 있다.
     let spectator;
+    let news;
     const letGo = listen(jumpButton, (move) => {
         const { play } = path;
         if (!play || path.away || !fallen(play.me))
@@ -80,20 +77,20 @@ function start(room, board) {
     });
     room.on("tick", () => {
         const { play, result } = path;
-        if (!play)
-            jumpButton.hidden = true;
-        else if (play !== shown) {
+        if (play && play !== shown) {
             at = 0;
             jumpButton.hidden = false;
             board.open(play.firm.round, play.me);
             spectator = new Spectator(play.me.id);
+            news = new News(play);
             if (before === 0) {
                 before = performance.now();
                 requestAnimationFrame(frame);
             }
         }
-        else if (play.firm.steps > board.trails.steps) {
+        else if (play && play.firm.steps > board.trails.steps) {
             board.settle(play.firm.round);
+            news.settle(performance.now() / 1000);
             if (fallen(play.me) && !jumpButton.hidden) {
                 jumpButton.hidden = true;
                 // 부딪히지 않으려고 밀던 손가락이 구경할 상대를 바꾸지 않게 한다.
@@ -103,6 +100,7 @@ function start(room, board) {
                 logPlay(play, path.roundTripMs, board.trails.corrections);
         }
         shown = play;
+        byId("hud").hidden = !play;
         if (result && result !== logged)
             logResult(result);
         logged = result;
@@ -111,7 +109,7 @@ function start(room, board) {
     // 다시 붙을 때까지 박자가 오지 않는다.
     room.on("away", () => sayState(path));
     room.on("close", (reason) => {
-        jumpButton.hidden = true;
+        byId("hud").hidden = true;
         say("방이 닫혔다", `까닭: ${reason}`);
     });
     function frame(now) {
@@ -125,12 +123,14 @@ function start(room, board) {
         at = path.look(now, seconds, away);
         const { round, steps } = play.firm;
         const step = Math.max(Math.floor(at), steps);
-        if (play.stale || step !== play.aheadSteps || away) {
+        if (play.stale || step !== play.aheadSteps || away)
             board.foresee(round, at, away, (passed) => path.foresee(step, passed));
-            showCooldown(play.ahead.runners[play.me.id].cooldown);
-        }
         spectator.look(round, seconds);
         board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, at }, seconds);
+        news.expire(now / 1000);
+        const ticks = (room.syncTick - play.opensAt) & 65535;
+        const countdown = Math.max(Math.ceil((COUNTDOWN_TICKS - ticks) / TICKS_PER_SECOND), 1);
+        hud.draw(play, news, at, countdown, board.heightOf(play.me.id, at), path.away);
     }
     window.render_game_to_text = () => {
         const { play, result, secondsToOpen } = path;
@@ -149,11 +149,13 @@ function start(room, board) {
         });
     };
 }
-const board = new Board(byId("board"), byId("map"), jumpButton, await Sprites.load());
+const [sprites, art] = await Promise.all([Sprites.load("sprites"), Sprites.load("ui"), loadFont()]);
+const hud = new Hud(art, sprites);
+const board = new Board(byId("board"), hud, sprites);
 if (window.forkomos) {
     const opened = await window.forkomos.rooms.match({ ticks: true });
     if (opened.ok)
-        start(opened.room, board);
+        start(opened.room, board, hud);
     else
         say("방에 들어갈 수 없다", `까닭: ${opened.reason}`);
 }
