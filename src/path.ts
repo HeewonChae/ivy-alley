@@ -56,7 +56,7 @@ export class Play {
   readonly row: Player[];
   readonly opensAt: number;
   readonly inputs = new Inputs();
-  // 판이 끝나면 콘솔과 화면에 적는 것
+  // 판이 끝나면 콘솔에 적는 것
   readonly tally = { pressed: 0, onTime: 0, frames: 0, leadSumMs: 0, leadMaxMs: 0, longestTickMs: 0 };
   // 판이 열린 뒤 나갔거나 자리를 비운 사람의 자리 번호
   readonly gone: number[] = [];
@@ -175,9 +175,13 @@ export class RoundPath {
     });
   }
 
-  // 결과가 보이는 동안 다음 판까지 남은 초
+  // 결과가 보이는 동안 다음 판이 열리는 박자까지 남은 박자
+  get ticksToOpen() {
+    return this.result && Math.max(this.result.opensAt - this.now, 0);
+  }
+
   get secondsToOpen() {
-    return this.result && Math.max(Math.ceil((this.result.opensAt - this.now) / TICKS_PER_SECOND), 0);
+    return this.ticksToOpen === null ? null : Math.ceil(this.ticksToOpen / TICKS_PER_SECOND);
   }
 
   // 내 연결이 끊겨 방의 스크립트가 다시 붙는 중이다.

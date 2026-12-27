@@ -102,6 +102,11 @@ export class Board {
   private watched = 0;
   // 판을 가린 단계(실수). 0이면 다 열렸고 COVER_STEPS면 다 가렸다.
   private cover = 0;
+  // 결과에서 비출 쪽을 비추고 있다. 맵의 끝에서 멈추지 않는다.
+  private staged = false;
+  // 1등 동작을 시작한 때(초)와 이번 프레임의 장. 시작하기 전에는 null
+  private wonAt: number | null = null;
+  private won: string | null = null;
   // 화면의 가운데가 나보다 앞선 만큼(칸). below는 구경의 안내 때문에 맵의 아래를 더 보이는 만큼이다.
   private lead = { x: 0, y: 0, below: 0 };
   private leadSpeed = { x: 0, y: 0, below: 0 };
@@ -162,10 +167,10 @@ export class Board {
     const { width, height } = s.canvas;
     const tile = TILE * this.zoom;
     const stones = this.sprites.named("ground");
-    const right = Math.min(Math.floor((width - corner.x) / tile), ALLEY_TILES);
-    const bottom = Math.min(Math.floor((height - corner.y) / tile), ALLEY_TILES);
-    for (let y = Math.max(Math.floor(-corner.y / tile), -1); y <= bottom; y++) {
-      for (let x = Math.max(Math.floor(-corner.x / tile), -1); x <= right; x++) {
+    const right = Math.floor((width - corner.x) / tile);
+    const bottom = Math.floor((height - corner.y) / tile);
+    for (let y = Math.floor(-corner.y / tile); y <= bottom; y++) {
+      for (let x = Math.floor(-corner.x / tile); x <= right; x++) {
         const inside = x >= 0 && y >= 0 && x < ALLEY_TILES && y < ALLEY_TILES;
         this.sprites.draw(s, inside ? stones : this.outside, x * TILE, y * TILE);
       }
@@ -207,6 +212,9 @@ export class Board {
     this.widen();
     this.watched = me.id;
     this.cover = 0;
+    this.staged = false;
+    this.wonAt = null;
+    this.won = null;
     this.lead = { ...this.wantedLead(me), below: 0 };
     this.leadSpeed = { x: 0, y: 0, below: 0 };
   }
@@ -270,17 +278,25 @@ export class Board {
   draw({ ahead, firm, me, target, phase, at, now }: View, seconds: number) {
     const fitted = this.fit();
     const turned = this.turnTo(target, seconds);
-    const below = this.hud.bandBelow(phase) / this.zoom / CELL;
-    if (fitted || turned) Object.assign(this.lead, { below });
+    const over = phase === "over";
     const watched = ahead.runners[this.watched]!;
-    const out = fallen(firm.runners[me]!);
-    this.moveLead({ ...(out ? NO_LEAD : this.wantedLead(watched)), below }, seconds);
     const spot = this.middle(watched.id, at);
+    const out = fallen(firm.runners[me]!);
+    if (over && this.watched === target) this.stage(firm.runners[target]!, spot, fitted || turned, seconds);
+    else {
+      const below = this.hud.bandBelow(phase) / this.zoom / CELL;
+      if (fitted || turned) Object.assign(this.lead, { below });
+      this.moveLead({ ...(out ? NO_LEAD : this.wantedLead(watched)), below }, seconds);
+    }
     this.follow(spot);
     const s = this.screen;
     const { width, height } = s.canvas;
     const corner = this.toScreen({ x: 0, y: 0 });
     const running = ahead.runners.filter((r) => !fallen(firm.runners[r.id]!));
+    if (over) for (const { id, look } of running) if (this.trails.rests(id, at)) {
+      this.wonAt ??= now;
+      this.won = this.sprites.timed(look, "win", calm.matches ? Infinity : now - this.wonAt);
+    }
     s.imageSmoothingEnabled = false;
     s.clearRect(0, 0, width, height);
     s.setTransform(this.zoom, 0, 0, this.zoom, corner.x, corner.y);
@@ -290,7 +306,7 @@ export class Board {
     const standing = running.map((r) => ({ r, ...this.rowsOf(r, at), y: this.trails.place(r.id, at).y })).sort((a, b) => a.y - b.y);
     const { from, to } = this.trails.leg(watched.id, Math.floor(at));
     // 고리는 달리는 내 발밑에만 있다.
-    const ringRow = out ? Infinity : from.y;
+    const ringRow = out || over ? Infinity : from.y;
     const cell = CELL * this.zoom;
     const left = Math.max(Math.floor(-corner.x / cell), -1);
     const right = Math.min(Math.floor((width - corner.x) / cell), GRID_CELLS);
@@ -313,7 +329,8 @@ export class Board {
       }
     }
     s.resetTransform();
-    for (const r of running) if (r.seat !== null) this.streak(r, at);
+    // 결과의 연승은 판이 끝난 뒤의 수다. 그때 서 있는 쪽은 1등뿐이다.
+    for (const r of running) if (r.seat !== null) this.streak(r, r.streak + Number(over), at);
     if (this.cover > 0) {
       s.globalAlpha = Math.ceil(this.cover) / COVER_STEPS;
       s.fillStyle = NIGHT;
@@ -397,10 +414,11 @@ export class Board {
     s.restore();
   }
 
-  // 땅에 멈춰 있으면 달리기의 첫 장이다.
+  // 땅에 멈춰 있으면 달리기의 첫 장이다. 멈춘 채 떠 있는 것은 뜬 채로 1등이 되어 내려앉는 동안이다.
   private pose(r: Runner, at: number) {
+    if (this.won) return { name: this.won, flipped: false };
     const { from, to } = this.trails.leg(r.id, Math.floor(at));
-    if (from.air || to.air) return this.sprites.jumping(r.look, r.dir);
+    if (from.air || to.air || (from === to && this.trails.place(r.id, at).up > 0)) return this.sprites.jumping(r.look, r.dir);
     return this.sprites.running(r.look, r.dir, from === to ? 0 : at - 1);
   }
 
@@ -429,8 +447,30 @@ export class Board {
   // 따라가는 쪽의 자리는 늦지 않게 따라간다. 늦으면 꺾을 때마다 화면이 쏠린다.
   private follow(watched: Spot) {
     const { width, height } = this.screen.canvas;
+    if (this.staged) {
+      this.eye = { x: watched.x + this.lead.x, y: watched.y + this.lead.y };
+      return;
+    }
     this.eye.x = this.kept(watched.x + this.lead.x, width, this.beside, this.beside);
     this.eye.y = this.kept(watched.y + this.lead.y, height, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS + this.lead.below);
+  }
+
+  // 결과에서 비출 쪽과 그 머리 위의 연승을 판이 비운 자리의 가운데에 둔다. 따라가던 쪽이면 지금 보이는 데서 옮겨 가고, now면 바로 둔다.
+  private stage(r: Runner, spot: Spot, now: boolean, seconds: number) {
+    const { width, height } = this.screen.canvas;
+    const { h } = this.sprites.named(this.sprites.timed(r.look, "win", 0));
+    const foot = (fallen(r) ? CELL / 2 - OUT_LIFT : bodyBelow(0)) * this.zoom;
+    const above = r.rank === 1 && r.seat !== null ? this.hud.mark(0).height + this.hud.u : 0;
+    const middle = foot - (h * this.zoom + above) / 2;
+    const { x, y } = this.hud.winnerAt;
+    const cell = CELL * this.zoom;
+    const wanted = { x: (width / 2 - x) / cell, y: (height / 2 + middle - y) / cell, below: 0 };
+    if (now) {
+      this.lead = wanted;
+      this.leadSpeed = { x: 0, y: 0, below: 0 };
+    } else if (!this.staged) this.lead = { x: this.eye.x - spot.x, y: this.eye.y - spot.y, below: 0 };
+    this.staged = true;
+    this.moveLead(wanted, seconds);
   }
 
   // 골목 밖이 앞쪽으로 before칸, 뒤쪽으로 after칸 넘게 보이지 않게 멈춘다. 그보다 화면이 크면 가운데에 둔다.
@@ -540,14 +580,14 @@ export class Board {
 
   private fallenRunner(r: Runner, at: number, seconds: number) {
     // 프레임의 때가 박자를 받은 때보다 조금 앞설 수 있다.
-    const name = this.sprites.falling(r.look, calm.matches ? Infinity : Math.max(seconds, 0));
+    const name = this.sprites.timed(r.look, "out", calm.matches ? Infinity : Math.max(seconds, 0));
     this.around(this.middle(r.id, at), (s) => this.sprites.draw(s, this.sprites.named(name), 0, CELL / 2 - OUT_LIFT));
   }
 
   // 위로 달릴 때는 머리 위의 연승이 덮지 않게 그 바로 위에 둔다.
   private arrow(me: Runner, at: number) {
     const spot = this.middle(me.id, at);
-    const aboveStreak = (this.toScreen(spot).y - this.streakTop(me, at)) / this.zoom + DROP + CELL / 2;
+    const aboveStreak = (this.toScreen(spot).y - this.streakTop(me, me.streak, at)) / this.zoom + DROP + CELL / 2;
     this.around(spot, (s) => {
       s.translate(0, DROP);
       s.rotate((me.dir * Math.PI) / 2);
@@ -561,14 +601,14 @@ export class Board {
   }
 
   // 머리 위의 연승. 위쪽 띠에 닿으면 멈추고, 몸까지 띠로 올라가면 함께 올라간다.
-  private streak(r: Runner, at: number) {
-    const mark = this.hud.mark(r.streak);
+  private streak(r: Runner, count: number, at: number) {
+    const mark = this.hud.mark(count);
     const { x } = this.toScreen(this.middle(r.id, at));
-    this.screen.drawImage(mark, x - Math.round(mark.width / 2), this.streakTop(r, at));
+    this.screen.drawImage(mark, x - Math.round(mark.width / 2), this.streakTop(r, count, at));
   }
 
-  private streakTop(r: Runner, at: number) {
-    const { height } = this.hud.mark(r.streak);
+  private streakTop(r: Runner, count: number, at: number) {
+    const { height } = this.hud.mark(count);
     const spot = this.middle(r.id, at);
     const { y } = this.toScreen(spot);
     const { h } = this.sprites.named(this.pose(r, at).name);

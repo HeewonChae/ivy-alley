@@ -30,10 +30,11 @@ export class Trails {
         for (const path of this.paths)
             path.length = Math.min(path.length, this.steps + 1);
     }
+    // 떠 있는 채로 1등이 되면 그 칸에 내려놓는다.
     extend(round) {
         for (const r of round.runners)
             if (!fallen(r))
-                this.paths[r.id].push({ x: r.x, y: r.y, air: r.inAir });
+                this.paths[r.id].push({ x: r.x, y: r.y, air: r.inAir && r.rank === null });
     }
     // 길을 다시 이은 뒤에 부른다. 이미 그린 데까지의 자리가 달라졌으면 한 걸음에 걸쳐 옮긴다. at은 화면의 걸음(실수)이다.
     correct(at, jumped) {
@@ -71,6 +72,11 @@ export class Trails {
         place.y += shift.y * left;
         place.up = Math.min(Math.max(place.up + shift.up * left, 0), 1);
         return place;
+    }
+    // 길의 끝에 다 와 멈춰 있다.
+    rests(id, at) {
+        const { from, to } = this.leg(id, Math.floor(at));
+        return from === to && this.shiftLeft(id, at) === 0;
     }
     // 뜨는 걸음의 앞쪽에서 빠르게 오르고 내려앉는 걸음의 뒤쪽에서 빠르게 내린다.
     along({ from, to }, progress) {

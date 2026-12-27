@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { bestWith } from "../src/news.ts";
 import { RoundPath, type Play, type Player, type Result } from "../src/path.ts";
 import { randomFrom, type Dir } from "../src/round.ts";
 import { AI_NAMES, RUNNERS } from "../src/tuning.ts";
@@ -215,6 +216,9 @@ test("판이 도는 중에 온 창은 안내를 보다 결과를 보고 다음 �
     assert.ok(path.result!.lines.every((line) => !line.mine));
     assert.equal(path.secondsToOpen, 5);
   }
+  const left = stage.screens.map(({ path }) => path.ticksToOpen!);
+  stage.tick(20);
+  assert.deepEqual(stage.screens.map(({ path }) => path.ticksToOpen), left.map((ticks) => ticks - 20));
   stage.toRound(2);
   stage.until(() => stage.screens.every(({ ended }) => ended[2]));
   assert.deepEqual(agreed(stage.screens.map(({ rows }) => rows[2]!.map(({ login }) => login))), ["player-0", "player-1", "third", "fourth"]);
@@ -260,6 +264,23 @@ test("사람인 1등만 점수와 연승을 안고 시작하고, 이기는 동�
     // 안고 있던 점수로 진 사람은 그 점수가 결과에 남고, 다음 판은 0에서 시작한다.
     [["player-1", 20, 1], ["player-0", 60, 0]],
   ]);
+});
+
+test("내 최고 점수는 이겨서 안고 간 점수까지 치고, 져서 0이 된 뒤에도 남는다", () => {
+  const stage = new Stage(2);
+  const winners = [0, 0, 1, 1, 1, 1, 0];
+  stage.arrange = (play) => crownSeat(winners[play.number - 1]!)(play);
+  stage.toRound(winners.length);
+  const bests = stage.screens.map(({ results }) => {
+    let best = 0;
+    return Object.values(results).map((result) => (best = bestWith(result, best)));
+  });
+  // 자리 0은 20, 40으로 이기다 안고 있던 40으로 지고, 그 뒤로는 0점이다.
+  assert.deepEqual(bests, [[20, 40, 40, 40, 40, 40], [0, 0, 20, 40, 60, 80]]);
+  // 뛰지 않은 판의 결과로는 바뀌지 않는다.
+  const late = stage.enter("late");
+  stage.until(() => late.path.result !== null);
+  assert.equal(bestWith(late.path.result!, 7), 7);
 });
 
 for (const [name, arrange, ranks] of [["AI가 1등인", crownAi, [1, 10]], ["1등이 없는", crownNobody, [2, 2]]] as const) {

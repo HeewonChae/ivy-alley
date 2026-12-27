@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jumpFilled, measure } from "../src/layout.ts";
+import { jumpFilled, measure, placeResult } from "../src/layout.ts";
 import { JUMP_COOLDOWN_STEPS } from "../src/round.ts";
 import { REGULAR, SMALL } from "../src/tuning.ts";
 
@@ -37,3 +37,41 @@ test("담 넘기는 넘은 걸음에 비어 있고, 달리는 동안 걸음의 �
 test("담 넘기는 이기거나 탈락한 뒤 그 자리에 멈춘다", () => {
   for (const rank of [1, 4]) assert.equal(jumpFilled({ cooldown: 40, rank }, 0.9), jumpFilled({ cooldown: 40, rank }, 0));
 });
+
+// DESIGN.md의 "Checked sizes"와 "Result". 뒤는 배치, 줄의 높이, 판의 폭과 높이(u), 1등이 서는 쪽이다.
+type Side = "옆" | "아래" | "뒤";
+const RESULTS: [width: number, height: number, dpr: number, kind: string, row: number, w: number, h: number, side: Side][] = [
+  [360, 640, 3, "regular", 24, 300, 344, "아래"], [375, 667, 2, "regular", 24, 300, 344, "아래"], [390, 844, 3, "regular", 24, 300, 344, "아래"],
+  [412, 915, 2.625, "regular", 24, 300, 344, "아래"], [430, 932, 3, "regular", 24, 300, 344, "아래"],
+  [640, 360, 3, "regular", 24, 300, 344, "옆"], [667, 375, 2, "regular", 24, 300, 344, "옆"], [844, 390, 3, "regular", 24, 300, 344, "옆"],
+  [915, 412, 2.625, "regular", 24, 300, 344, "옆"], [932, 430, 3, "tight", 21, 300, 304, "옆"],
+  [640, 310, 3, "tight", 20, 300, 294, "옆"], [667, 325, 2, "tight", 21, 300, 304, "옆"], [844, 340, 3, "tight", 23, 300, 324, "옆"],
+  [915, 362, 2.625, "tight", 20, 300, 294, "옆"], [932, 380, 3, "regular", 24, 300, 344, "옆"],
+  [1024, 768, 2, "regular", 24, 300, 344, "옆"], [1180, 820, 2, "tight", 21, 300, 304, "옆"],
+  [820, 1180, 2, "tight", 23, 300, 324, "아래"], [810, 1080, 2, "tight", 19, 300, 284, "아래"], [1024, 1366, 2, "tight", 21, 300, 304, "아래"],
+  [1280, 720, 1, "regular", 24, 300, 344, "옆"], [1280, 800, 1, "regular", 24, 300, 344, "옆"], [1920, 1080, 1, "regular", 24, 300, 344, "옆"],
+  [1440, 900, 1, "tight", 19, 300, 284, "옆"], [1600, 900, 1, "tight", 19, 300, 284, "옆"], [1280, 1024, 1, "tight", 23, 300, 324, "옆"],
+  [1470, 840, 2, "tight", 22, 300, 314, "옆"],
+  [328, 246, 3, "line", 18, 280, 227, "뒤"], [343, 257, 2, "line", 19, 295, 237, "뒤"], [358, 269, 3, "line", 20, 300, 247, "뒤"],
+  [380, 285, 2.625, "line", 18, 284, 227, "뒤"], [398, 299, 3, "tight", 18, 300, 274, "옆"],
+  [409, 230, 3, "line", 17, 300, 217, "옆"], [462, 260, 3, "line", 19, 300, 237, "옆"], [498, 280, 3, "tight", 17, 300, 264, "옆"],
+  [524, 295, 2, "tight", 18, 300, 274, "옆"], [551, 310, 3, "tight", 20, 300, 294, "옆"], [590, 332, 2.625, "tight", 18, 300, 274, "옆"],
+  [622, 350, 3, "tight", 24, 300, 334, "옆"],
+  [640, 480, 1, "regular", 24, 300, 344, "옆"], [800, 600, 1, "tight", 19, 300, 284, "옆"], [1024, 768, 1, "regular", 24, 300, 344, "옆"],
+  [307, 230, 3, "line", 17, 259, 217, "뒤"],
+];
+for (const [width, height, dpr, kind, row, w, h, side] of RESULTS) {
+  test(`결과의 판: ${width}×${height}(${dpr})`, () => {
+    const W = Math.round(width * dpr), H = Math.round(height * dpr);
+    const { u } = measure(W, H, dpr);
+    const place = placeResult(W, H, dpr, true);
+    assert.deepEqual([place.kind, place.row, place.w, place.h], [kind, row, w, h]);
+    // 위로 40u 안까지 올라가고 오른쪽 끝이 소리 버튼의 자리에 닿는 판은 그 왼쪽에 선다.
+    const right = (H / u - h) / 2 < 40 && (W / u + w) / 2 > W / u - 40 ? W / u - 40 : (W / u + w) / 2;
+    assert.ok(Math.abs(place.x / u + w - right) <= 0.5 && Math.abs(place.y / u + h / 2 - H / u / 2) <= 0.5);
+    assert.deepEqual([place.winner.x > place.x + w * u, place.winner.y > place.y + h * u], [side === "옆", side === "아래"]);
+    // 내 결과의 줄이 없으면 그 줄과 사이만큼 낮고, 줄의 높이는 그대로다.
+    const bare = placeResult(W, H, dpr, false);
+    assert.deepEqual([bare.kind, bare.row, place.h - bare.h], [kind, row, { regular: 19, tight: 17, line: 0 }[kind]]);
+  });
+}
