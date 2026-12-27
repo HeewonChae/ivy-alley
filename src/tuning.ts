@@ -83,6 +83,11 @@ export const MINE = "#d9ebba";
 export const BAR_TRACK = "#d3cfbe";
 export const MAP_GROUND = "rgba(40, 89, 59, 0.72)";
 
+// 꺾기 소리는 틀 때마다 빠르기와 크기(dB)를 이 안에서 아무렇게나 고른다. 바로 앞과 이보다 가까운 빠르기는 다시 뽑는다.
+export const TURN_RATE_SPREAD = 0.04;
+export const TURN_VOLUME_SPREAD_DB = 1.5;
+export const TURN_RATE_APART = 0.013;
+
 // 조작
 export const SWIPE_PX = 18;
 export const TURNS_AHEAD = 2;

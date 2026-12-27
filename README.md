@@ -44,7 +44,7 @@ Forkomos publishes the `game/` folder as it is and does not build it. Commit `ga
 |---|---|
 | `src/` | The game in TypeScript. The numbers that set how it feels are in `src/tuning.ts` |
 | `test/` | Tests for the rules, the netcode and the layout |
-| `game/` | What gets published: `index.html`, the built code, art and font |
+| `game/` | What gets published: `index.html`, the built code, art, sound and font |
 | `docs/` | Design documents and notes, mostly in Korean |
 | `media/`, `RECIPE.md` | The cover image and the recipe for the game page on Forkomos |
 

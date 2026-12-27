@@ -1,9 +1,11 @@
 // 효과음을 튼다. 브라우저가 소리를 열어 주기 전의 것은 버린다.
+import { TURN_RATE_APART, TURN_RATE_SPREAD, TURN_VOLUME_SPREAD_DB } from "./tuning.js";
 const SOUNDS = ["count", "start", "turn", "jump", "land", "out", "hit", "fall", "win"];
 const LOAD_SECONDS = 20;
 const SAMPLE_RATE = 48000;
 // 마우스와 키보드는 누를 때, 터치는 뗄 때 열린다. 읽어 주는 도구는 click만 보낸다.
 const PRESSES = ["pointerdown", "touchend", "click", "keydown"];
+const within = (spread) => (Math.random() * 2 - 1) * spread;
 async function load(sound) {
     const answer = await fetch(`sounds/${sound}.m4a`, { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
     if (!answer.ok)
@@ -15,6 +17,8 @@ export class Speaker {
     loaded = new Map();
     // 첫 누름에 만든다.
     volume = null;
+    // 바로 앞에 튼 꺾기의 빠르기
+    turnRate = 0;
     constructor() {
         if (!("AudioContext" in window))
             return;
@@ -34,8 +38,19 @@ export class Speaker {
         if (!buffer || this.volume?.context.state !== "running")
             return;
         const source = new AudioBufferSourceNode(this.volume.context, { buffer });
-        source.connect(this.volume);
+        if (sound === "turn")
+            this.vary(source).connect(this.volume);
+        else
+            source.connect(this.volume);
         source.start();
+    }
+    vary(source) {
+        const before = this.turnRate;
+        do
+            this.turnRate = 1 + within(TURN_RATE_SPREAD);
+        while (Math.abs(this.turnRate - before) < TURN_RATE_APART);
+        source.playbackRate.value = this.turnRate;
+        return source.connect(new GainNode(source.context, { gain: 10 ** (within(TURN_VOLUME_SPREAD_DB) / 20) }));
     }
     // 전화나 다른 앱에 끊긴 뒤에도 다음 누름에 다시 연다.
     open() {
