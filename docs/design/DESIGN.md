@@ -360,7 +360,7 @@ Most values were made for the UI and are not in the art style's palette; the own
 
 ### Map colours
 
-One step of each owner's ramp, the one that stands out most from `MAP_GROUND`: blue and teal are one step lighter than the middle, black is the darkest step.
+The middle step of each owner's ramp, except where it comes too close to `MAP_GROUND`: blue and teal are one step lighter, black is the darkest step.
 
 | Orange | Red | Purple | Blue | Pink | Teal | Yellow | White | Black | Sky |
 |---|---|---|---|---|---|---|---|---|---|

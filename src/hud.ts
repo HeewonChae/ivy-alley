@@ -118,6 +118,10 @@ export class Hud {
         if (e.pointerId === this.pressedBy) this.pressedBy = null;
       });
     }
+    // 판이 없으면 Board가 그리지 않아 크기를 알아채지 못한다. 글 상자는 그때도 보인다.
+    window.addEventListener("resize", () => {
+      if (byId("hud").hidden) this.fit(Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio));
+    });
   }
 
   // 왼쪽 열과 오른쪽 열 가운데 넓은 쪽이 창의 끝에서 차지하는 폭(기기의 픽셀). 감춘 버튼은 치지 않는다.
@@ -126,7 +130,7 @@ export class Hud {
     return Math.max(inset.left + (EDGE + MAP) * u, this.jump.hidden ? 0 : inset.right + (EDGE + JUMP_SIZE + 2 * JUMP_PAD) * u);
   }
 
-  // 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
+  // 판이 있는 동안에는 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
   fit(width: number, height: number) {
     const safe = getComputedStyle(document.body);
     const inset = (side: "Left" | "Top" | "Right" | "Bottom") => Math.round(parseFloat(safe[`padding${side}`]) * devicePixelRatio);
