@@ -64,6 +64,21 @@ export const COVER_STEP_SECONDS = 0.05;
 // 담이 보이는 때. 0이면 칸을 떠나기 시작할 때, 1이면 한 칸을 다 간 뒤. 부딪히는 때는 어느 쪽이든 같다.
 export const WALL_RISES_AFTER_CELLS: 0 | 1 = 0;
 
+// 겹쳐 놓는 화면. 이름과 뜻은 DESIGN.md의 "Tiers", "Motion", "Color"에 있다. 길이는 u다.
+export const REGULAR = { EDGE: 8, MAP: 68, JUMP_PAD: 8 };
+export const SMALL = { EDGE: 6, MAP: 60, JUMP_PAD: 4 };
+export const NOTICE_SECONDS = 3;
+export const STEP_MS = 50;
+export const INK = "#25423a";
+export const LINE = "#1f3f36";
+export const ACTION = "#3a7a40";
+export const ACTION_DARK = "#1f3f36";
+export const ON_ACTION = "#fffdf4";
+export const VALUE = "#2f7038";
+export const ON_SPENT = "#465249";
+export const NIGHT = "#1f3f36";
+export const MAP_GROUND = "#0e120c";
+
 // 조작
 export const SWIPE_PX = 18;
 export const TURNS_AHEAD = 2;
