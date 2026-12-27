@@ -88,6 +88,8 @@ export class Board {
   private unsettled: Spot[] = [];
   // 배치하는 단위 하나가 차지하는 화면의 픽셀
   private zoom = 0;
+  // 마지막으로 맞춘 DPR. 브라우저를 확대하면 창의 픽셀 수는 그대로이고 이것만 바뀐다.
+  private ratio = 0;
   // 좌우로 골목 밖을 이만큼(칸) 더 보인다. 구석에 겹친 지도, 글자, 버튼이 가장자리를 달리는 나를 가리지 않게 한다.
   private beside = 0;
   private eye: Spot = { x: 0, y: 0 };
@@ -126,11 +128,13 @@ export class Board {
     const { canvas } = this.screen;
     const width = Math.round(canvas.clientWidth * devicePixelRatio);
     const height = Math.round(canvas.clientHeight * devicePixelRatio);
-    if (this.zoom > 0 && canvas.width === width && canvas.height === height) return;
+    if (this.ratio === devicePixelRatio && canvas.width === width && canvas.height === height) return;
+    this.ratio = devicePixelRatio;
     canvas.width = width;
     canvas.height = height;
     this.zoom = boardScale(width, height);
     this.sprites.fit(this.zoom);
+    this.hud.fit(width, height);
     this.shadeNow.canvas.width = width;
     this.shadeNow.canvas.height = height;
     this.shadeNow.imageSmoothingEnabled = false;

@@ -1,9 +1,8 @@
 // 판 위에 겹치는 화면(DESIGN.md의 "Play", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
-import { measure } from "./layout.ts";
+import { jumpFilled, measure } from "./layout.ts";
 import type { News, Notice } from "./news.ts";
 import type { Play } from "./path.ts";
-import { JUMP_COOLDOWN_STEPS } from "./round.ts";
-import { layer, LOAD_SECONDS, lookOf, type Sprites } from "./sprites.ts";
+import { layer, lookOf, type Sprites } from "./sprites.ts";
 import { ACTION, ACTION_DARK, INK, LINE, NIGHT, ON_ACTION, ON_SPENT, RUNNERS, STEP_MS, VALUE } from "./tuning.ts";
 
 // 아래의 길이는 모두 u다.
@@ -29,6 +28,8 @@ const LABEL = { middle: 34, drop: 3 };
 // flame은 불꽃의 오른쪽 끝이다.
 const MARK = { height: 16, base: 14, digit: 10, flame: 11 };
 
+const FONT_SECONDS = 8;
+
 type Words = [text: string, color: string][];
 type Pen = CanvasRenderingContext2D;
 
@@ -41,7 +42,7 @@ const ruler = layer();
 // 받지 못하면 기기의 글꼴로 간다. 늦게 와서 두 글꼴이 섞이지 않게, 다 받은 뒤에만 쓴다.
 export async function loadFont() {
   try {
-    const answer = await fetch("fonts/Pretendard-SemiBold.woff2", { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
+    const answer = await fetch("fonts/Pretendard-SemiBold.woff2", { signal: AbortSignal.timeout(FONT_SECONDS * 1000) });
     document.fonts.add(await new FontFace("Pretendard", await answer.arrayBuffer(), { weight: "600" }).load());
   } catch (error) {
     console.warn(`글꼴을 받지 못했다: ${error}`);
@@ -117,8 +118,6 @@ export class Hud {
         if (e.pointerId === this.pressedBy) this.pressedBy = null;
       });
     }
-    window.addEventListener("resize", () => this.fit());
-    this.fit();
   }
 
   // 왼쪽 열과 오른쪽 열 가운데 넓은 쪽이 창의 끝에서 차지하는 폭(기기의 픽셀). 감춘 버튼은 치지 않는다.
@@ -127,13 +126,14 @@ export class Hud {
     return Math.max(inset.left + (EDGE + MAP) * u, this.jump.hidden ? 0 : inset.right + (EDGE + JUMP_SIZE + 2 * JUMP_PAD) * u);
   }
 
-  private fit() {
+  // 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
+  fit(width: number, height: number) {
     const safe = getComputedStyle(document.body);
     const inset = (side: "Left" | "Top" | "Right" | "Bottom") => Math.round(parseFloat(safe[`padding${side}`]) * devicePixelRatio);
-    this.width = Math.round(innerWidth * devicePixelRatio);
-    this.height = Math.round(innerHeight * devicePixelRatio);
+    this.width = width;
+    this.height = height;
     this.inset = { left: inset("Left"), top: inset("Top"), right: inset("Right"), bottom: inset("Bottom") };
-    this.tier = measure(this.width, this.height, devicePixelRatio);
+    this.tier = measure(width, height, devicePixelRatio);
     const { EDGE, MAP, JUMP_PAD } = this.tier;
     const u = this.u = this.tier.u;
     this.band = this.inset.top + BAND * u;
@@ -160,10 +160,7 @@ export class Hud {
     this.drawNotices(news.notices);
     this.drawScore(running ? news.score : null, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
     this.drawGuide(play, running && waiting, myHeight);
-    // 넘은 걸음에 비어 있고, 다시 넘을 수 있는 걸음에 다 찬다.
-    const { cooldown } = play.ahead.runners[play.me.id]!;
-    const passed = JUMP_COOLDOWN_STEPS - 1 - cooldown + Math.min(Math.max(at - play.aheadSteps, 0), 1);
-    this.drawJump(cooldown === 0 ? JUMP_SIZE : Math.floor((JUMP_SIZE * passed) / (JUMP_COOLDOWN_STEPS - 1)));
+    this.drawJump(Math.floor(JUMP_SIZE * jumpFilled(play.ahead.runners[play.me.id]!, at - play.aheadSteps)));
   }
 
   // 머리 위의 연승. 판의 캔버스에 1:1로 놓는다.

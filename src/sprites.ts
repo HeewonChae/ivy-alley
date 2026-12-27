@@ -1,7 +1,7 @@
 // 리소스팀의 납품본(game/sprites/)을 읽어 그린다. 이름과 기준점의 뜻은 납품본의 README.md에 있다.
 import type { Dir } from "./round.ts";
 
-export const LOAD_SECONDS = 20;
+const LOAD_SECONDS = 20;
 // 배치하는 단위. 그림이 한 칸에 몇 점이든 한 칸은 24이고, 화면에서는 이것의 정수 배다(#27).
 export const CELL = 24;
 // 햇빛이 왼쪽 위에서 온다. 높이 1의 그림자가 옮겨 가는 만큼

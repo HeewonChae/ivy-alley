@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { measure } from "../src/layout.ts";
+import { jumpFilled, measure } from "../src/layout.ts";
+import { JUMP_COOLDOWN_STEPS } from "../src/round.ts";
 import { REGULAR, SMALL } from "../src/tuning.ts";
 
 // DESIGN.md의 "Scale"과 "Tiers"의 표. 크기는 CSS px이고, 뒤는 U, 단, 알림의 수다.
@@ -24,3 +25,15 @@ for (const [name, width, height, dpr, u, tier, notices] of SIZES) {
     assert.deepEqual(measure(Math.round(width * dpr), Math.round(height * dpr), dpr), { u, ...tier, notices });
   });
 }
+
+test("담 넘기는 넘은 걸음에 비어 있고, 달리는 동안 걸음의 사이에도 차오른다", () => {
+  const steps = JUMP_COOLDOWN_STEPS - 1;
+  assert.equal(jumpFilled({ cooldown: steps, rank: null }, 0), 0);
+  assert.equal(jumpFilled({ cooldown: steps, rank: null }, 0.5), 0.5 / steps);
+  assert.equal(jumpFilled({ cooldown: 1, rank: null }, 1), 1);
+  assert.equal(jumpFilled({ cooldown: 0, rank: null }, 0), 1);
+});
+
+test("담 넘기는 이기거나 탈락한 뒤 그 자리에 멈춘다", () => {
+  for (const rank of [1, 4]) assert.equal(jumpFilled({ cooldown: 40, rank }, 0.9), jumpFilled({ cooldown: 40, rank }, 0));
+});
