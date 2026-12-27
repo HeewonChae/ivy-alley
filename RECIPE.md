@@ -9,7 +9,7 @@
 
 ## Tools
 
-Claude Code (Opus 5.6 and Fable 5.2), TypeScript
+Claude Code (Opus 5.6 and Fable 5.2, high effort), TypeScript
 
 ## Prompt
 
