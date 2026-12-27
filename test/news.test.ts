@@ -125,6 +125,46 @@ test("알림과 오른 점수는 NOTICE_SECONDS 뒤에 사라지고, 이어 얻�
   assert.deepEqual([news.notices, news.gain, news.score], [[], 0, 30]);
 });
 
+test("소리: 내 탈락, 내 담에 부딪힌 상대, 그 밖의 탈락, 나감", () => {
+  const heard = (news: News) => {
+    const sounds = [...news.sounds.keys()];
+    news.sounds.clear();
+    return sounds;
+  };
+  const { round, play, news } = arrange({ [ME]: [11, 10, UP], 5: [10, 10, RIGHT], 7: [12, 10, LEFT], 8: [40, 40, RIGHT], 4: [9, 9, RIGHT] }, [[41, 40, TREE], [11, 7, TREE]]);
+  round.step([], []);
+  news.settle(0);
+  // 내 담에 둘이 부딪혀도 하나다.
+  assert.deepEqual(heard(news), ["hit", "fall"]);
+  play.gone.push(9);
+  round.step([], play.gone);
+  news.settle(0);
+  assert.deepEqual(heard(news).sort(), ["fall", "hit"]);
+  round.step([], []);
+  news.settle(0);
+  assert.deepEqual(heard(news), ["out"]);
+  // 내가 탈락한 뒤에는 내 담도 시든 담이다.
+  Object.assign(round.runners[3]!, { x: 10, y: 9, dir: RIGHT });
+  round.step([], []);
+  news.settle(0);
+  assert.deepEqual(heard(news), ["fall"]);
+});
+
+test("소리: 함께 탈락하면 내 탈락이고, 1등은 1등이 있을 때만 난다", () => {
+  const met = arrange({ [ME]: [10, 10, RIGHT], 7: [12, 10, LEFT] });
+  met.round.step([], []);
+  met.news.settle(0);
+  assert.deepEqual([...met.news.sounds.keys()], ["out", "fall"]);
+  const won = arrange({});
+  won.round.step([], EVERYONE.filter((id) => id !== 5));
+  won.news.settle(0);
+  assert.deepEqual([...won.news.sounds.keys()], ["fall", "out", "win"]);
+  const none = arrange({});
+  none.round.step([], EVERYONE);
+  none.news.settle(0);
+  assert.deepEqual([...none.news.sounds.keys()], ["fall", "out"]);
+});
+
 test("앞선 판에서만 탈락했다 고쳐지는 것은 알리지 않는다", () => {
   const room = new FakeRoom(2);
   const [mine, other] = room.windows.map((window) => new RoundPath(window));

@@ -36,6 +36,8 @@ const LABEL = { middle: 34 };
 const PRESS_DROP = 3;
 // 구경의 안내. 버튼은 side×side, 얼굴 판은 face×side, 그 안의 얼굴은 portrait×portrait이고, 그림의 가운데는 버튼의 위 끝에서 middle만큼 아래다.
 const SWITCH = { side: 44, face: 52, portrait: 32, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
+// 소리 버튼의 그림은 side×side고, 그 가운데에 두고 누르는 넓이는 target×target이다. icon은 그림의 위 끝에서 아이콘까지다.
+const TOOL = { side: 28, target: 44, icon: 5 };
 // flame은 불꽃의 오른쪽 끝이다.
 const MARK = { height: 16, base: 14, digit: 10, flame: 11 };
 // 결과의 줄. 등수의 오른쪽 끝(rank), 얼굴, 이름은 판의 왼쪽 끝에서 재고, 점수의 칸은 숫자 여섯과 한 자를 비운 폭이다. mine은 내 줄의 바탕이 판의 끝에서 떨어진 만큼과 왼쪽 막대의 폭이다.
@@ -134,6 +136,7 @@ export class Hud {
   private readonly slips = new Map<Notice, HTMLCanvasElement>();
   private readonly marks = new Map<number, HTMLCanvasElement>();
   private readonly jump = byId("jump");
+  private readonly sound = byId("sound");
   private readonly switches = [
     { button: byId("prev"), toward: -1, icon: "icon-prev", key: "←" },
     { button: byId("next"), toward: 1, icon: "icon-next", key: "→" },
@@ -157,7 +160,7 @@ export class Hud {
 
   constructor(art: Sprites) {
     this.art = art;
-    for (const button of [this.jump, ...this.switches.map(({ button }) => button)]) {
+    for (const button of [this.jump, this.sound, ...this.switches.map(({ button }) => button)]) {
       button.addEventListener("pointerdown", (e) => this.presses.set(e.pointerId, button));
     }
     for (const name of ["pointerup", "pointercancel"] as const) window.addEventListener(name, (e) => this.presses.delete(e.pointerId));
@@ -206,7 +209,11 @@ export class Hud {
       this.put(button, x, this.height - this.bandBelow("watch"), SWITCH.side * u, SWITCH.side * u);
       this.size(button.firstElementChild as HTMLCanvasElement, 0, 0, SWITCH.side * u, SWITCH.side * u);
     }
-    byId("hud").style.setProperty("--u", this.css(u));
+    const tool = TOOL.target * u;
+    this.put(this.sound, this.width - this.inset.right - tool, this.inset.top, tool, tool);
+    const around = ((TOOL.target - TOOL.side) / 2) * u;
+    this.size(this.sound.firstElementChild as HTMLCanvasElement, around, around, TOOL.side * u, TOOL.side * u);
+    document.body.style.setProperty("--u", this.css(u));
   }
 
   // 판이 있을 때 프레임마다 부른다. followed는 따라가는 쪽의 생김새 번호, at은 화면의 걸음, countdown은 출발까지 남은 초, myHeight는 창에서 내 가운데의 높이다.
@@ -331,6 +338,19 @@ export class Hud {
   private icon(name: string): Row {
     const { image } = this.art.named(name);
     return { width: image.width, height: ROW, write: (g, left, middle) => g.drawImage(image, Math.round(left), Math.round(middle - image.height / 2)) };
+  }
+
+  drawSound(on: boolean, shown: boolean) {
+    this.sound.hidden = !shown;
+    const pressed = this.pressing(this.sound);
+    if (this.same(this.sound, `${on} ${pressed}`)) return;
+    this.sound.setAttribute("aria-pressed", `${on}`);
+    const { u } = this;
+    const g = (this.sound.firstElementChild as HTMLCanvasElement).getContext("2d")!;
+    g.clearRect(0, 0, TOOL.side * u, TOOL.side * u);
+    this.frame(g, pressed ? "button-pressed" : "button", TOOL.side, TOOL.side);
+    const { image } = this.art.named(on ? "icon-sound" : "icon-sound-off");
+    g.drawImage(image, ((TOOL.side - ICON) / 2) * u, (TOOL.icon + (pressed ? PRESS_DROP : 0)) * u);
   }
 
   // 다시 붙는 중. "…"은 STEP_MS의 여섯 단마다 점 하나씩 는다. now는 밀리초다.

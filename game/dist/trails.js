@@ -1,3 +1,5 @@
+// 지나온 길과 화면의 자리. 굳은 판이 간 길 뒤에 앞선 판의 길을 이어 두고, 길이 고쳐지면 새 자리로 옮겨 가게 한다.
+import { ahead } from "./round.js";
 export const fallen = (r) => r.rank !== null && r.rank > 1;
 const between = (from, to, progress) => from + (to - from) * progress;
 export class Trails {
@@ -72,6 +74,27 @@ export class Trails {
         place.y += shift.y * left;
         place.up = Math.min(Math.max(place.up + shift.up * left, 0), 1);
         return place;
+    }
+    // 걸음 step의 시작에 땅에서 뜬다.
+    rises(id, step) {
+        const { from, to } = this.leg(id, step);
+        return !from.air && to.air;
+    }
+    // 걸음 step의 시작에 발이 땅에 닿는다.
+    lands(id, step) {
+        const { from, to } = this.leg(id, step - 1);
+        return from.air && !to.air;
+    }
+    // 걸음 step까지 꺾은 수. 막힌 칸으로 꺾은 것도 세고, 출발할 쪽을 고른 것은 세지 않는다.
+    turns(r, step) {
+        const path = this.paths[r.id];
+        const x = (i) => (path[i] ?? ahead(r, r.dir)).x;
+        const last = Math.min(step, path.length - Number(!fallen(r)));
+        let turns = 0;
+        for (let i = 2; i <= last; i++)
+            if (x(i) - x(i - 1) !== x(i - 1) - x(i - 2))
+                turns++;
+        return turns;
     }
     // 길의 끝에 다 와 멈춰 있다.
     rests(id, at) {

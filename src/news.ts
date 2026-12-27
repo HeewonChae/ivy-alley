@@ -1,6 +1,7 @@
 // 달리는 동안 화면이 알리는 값. 앞선 판은 고쳐질 수 있어 모두 굳은 판에서 읽는다.
 import type { Play, Result } from "./path.ts";
 import { ahead, type Round, type Runner } from "./round.ts";
+import type { Sound } from "./speaker.ts";
 import { fallen } from "./trails.ts";
 import { NOTICE_SECONDS, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS } from "./tuning.ts";
 
@@ -34,6 +35,8 @@ export class News {
   gain = 0;
   // 방금 탈락해 구경의 안내가 아직 없다.
   fresh = false;
+  // 굳은 판이 낸 소리와 그 걸음. Cues가 틀고 비운다.
+  readonly sounds = new Map<Sound, number>();
   private freshUntil = 0;
   private gainUntil = 0;
   private crashes = 0;
@@ -54,17 +57,19 @@ export class News {
 
   // 굳은 판이 간 뒤에 부른다. 때는 초다.
   settle(now: number) {
-    const { round } = this.play.firm;
+    const { me, firm: { round, steps } } = this.play;
     const until = now + NOTICE_SECONDS;
     for (const r of round.runners) {
       if (!fallen(r) || this.out.has(r)) continue;
       this.out.add(r);
       this.notices.push({ look: r.look, cause: causeOf(round, r, r.seat !== null && this.play.gone.includes(r.seat)), until });
-      if (r !== this.play.me) continue;
+      this.sounds.set(r === me ? "out" : r.crashedInto === me.id && !fallen(me) ? "hit" : "fall", steps);
+      if (r !== me) continue;
       this.fresh = true;
       this.freshUntil = now + SPECTATE_AFTER_SECONDS;
     }
-    const { crashes } = this.play.me;
+    if (round.ended && round.runners.some(({ rank }) => rank === 1)) this.sounds.set("win", steps);
+    const { crashes } = me;
     if (crashes === this.crashes) return;
     this.gain += (crashes - this.crashes) * POINTS_PER_CRASH;
     this.gainUntil = until;
