@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>담쟁이 골목</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #1f3f36; color: #fff6dc; font: 600 clamp(15px, 4.5vmin, 24px)/1.3 Pretendard, system-ui, sans-serif;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+#board { position: fixed; inset: 0; width: 100%; height: 100%; }
+/* 자리와 크기는 src/hud.ts가 정한다. */
+#hud canvas, #hud button, #card, #result, #time, #away { position: fixed; }
+/* 판이 없는 동안의 민바닥과, 다시 붙는 중의 가림막 */
+#ground, #veil { position: fixed; inset: 0; }
+#ground { background: inherit; }
+#veil { background: rgba(31, 63, 54, 0.72); }
+#hud button { padding: 0; border: 0; outline: none; background: none; touch-action: none; }
+#hud button canvas { position: absolute; }
+#prev:focus-visible, #next:focus-visible { outline: calc(2 * var(--u)) solid #25423a; outline-offset: calc(2 * var(--u)); }
+#message { position: fixed; inset: 10px 10px auto; width: fit-content; margin: 0 auto; padding: 0.3em 0.6em; background: rgba(43, 29, 24, 0.72); font-size: 1.3em; }
+</style>
+</head>
+<body>
+<canvas id="board"></canvas>
+<div id="hud" hidden>
+<canvas id="panel"></canvas>
+<canvas id="map"></canvas>
+<canvas id="strip"></canvas>
+<canvas id="chip"></canvas>
+<div id="notices"></div>
+<canvas id="guide"></canvas>
+<button id="prev" type="button" aria-label="앞 사람 보기" hidden><canvas></canvas></button>
+<canvas id="follow" hidden></canvas>
+<button id="next" type="button" aria-label="다음 사람 보기" hidden><canvas></canvas></button>
+<button id="jump" type="button" tabindex="-1" aria-label="담 넘기"><canvas id="jump-face"></canvas></button>
+</div>
+<div id="ground"><canvas id="card" hidden></canvas></div>
+<canvas id="result" hidden></canvas>
+<canvas id="time" hidden></canvas>
+<div id="message">불러오는 중</div>
+<div id="veil" hidden><canvas id="away"></canvas></div>
+<script src="sdk/v1.js" data-rooms="10" data-rooms-tick="10"></script>
+<script type="module" src="dist/main.js"></script>
+</body>
+</html>

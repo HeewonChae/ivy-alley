@@ -1,0 +1,407 @@
+// 판의 길. 방의 알림으로 판 머리를 쓰고 받고, 열을 세워 굳은 판을 열고 민다. 내 입력과 합을 방에 싣고 앞선 판을 만든다.
+import { aheadOf } from "./ahead.js";
+import { ScreenClock } from "./clock.js";
+import { aiNamesOf, COUNTDOWN_TICKS, FirmRound, looksOf } from "./firm.js";
+import { Inputs } from "./inputs.js";
+import { CELLS_PER_SECOND, CHECK_EVERY_STEPS, HOLDER_GRACE_TICKS, PING_MAX_MS, PING_MIN_MS, REOPEN_WAIT_TICKS, RESULT_SECONDS, ROUND_MAX_STEPS, RUNNERS, TICKS_PER_SECOND, WRITE_STAGGER_TICKS, } from "./tuning.js";
+import { HEADER_KEY, readHeader, readRoom, readState, ROOM_KEY, ROUND_NUMBERS, roundByteOf, shorten, STATE_KEY, unwrap, writeHeader, writeRoom, writeState, } from "./values.js";
+const RESULT_TICKS = RESULT_SECONDS * TICKS_PER_SECOND;
+const ROUND_MAX_TICKS = COUNTDOWN_TICKS + Math.ceil((ROUND_MAX_STEPS * TICKS_PER_SECOND) / CELLS_PER_SECOND);
+// 방에 온 뒤 알림을 빠짐없이 받는 첫 박자까지(멀티플레이 설계 2.6의 "열")
+const STANDS_AFTER_TICKS = 2;
+// 한 판의 것. 판이 열릴 때마다 새로 만든다.
+export class Play {
+    number;
+    firm;
+    // 열에 선 사람
+    row;
+    opensAt;
+    inputs = new Inputs();
+    // 판이 끝나면 콘솔에 적는 것
+    tally = { pressed: 0, onTime: 0, frames: 0, leadSumMs: 0, leadMaxMs: 0, longestTickMs: 0 };
+    // 판이 열린 뒤 나갔거나 자리를 비운 사람의 자리 번호
+    gone = [];
+    // 화면이 그리는 앞선 판과 그 걸음
+    ahead;
+    aheadSteps = 0;
+    // 앞선 판을 만든 뒤에 박자가 닿았거나 내 입력이 바뀌었다.
+    stale = true;
+    // look이 앞에 돌려준 걸음
+    shown = 0;
+    checked = 0;
+    checksum = 0;
+    // 이 판이 끝난 박자와 그때 셈한 다음 판 머리
+    endedAt = 0;
+    next = null;
+    seat;
+    constructor(header, row, roomSeed, opensAt, seat) {
+        this.number = header.number;
+        this.firm = new FirmRound(header, row.map((p) => p.seat), roomSeed);
+        this.row = row;
+        this.opensAt = opensAt;
+        this.seat = seat;
+        const first = header.lines.find(({ rank }) => rank === 1);
+        if (first && row.some((p) => p.seat === first.who && shorten(p.login) === header.winner)) {
+            const heir = this.firm.round.runners.find((r) => r.seat === first.who);
+            heir.carried = first.score;
+            heir.streak = header.streak;
+        }
+        this.ahead = this.firm.round.copy();
+    }
+    get me() {
+        return this.firm.round.runners.find((r) => r.seat === this.seat);
+    }
+    // 끝난 굳은 판에서만 셈해, 어느 창이 써도 바이트까지 같다. 줄의 차례는 기획서의 규칙 13이다.
+    end(now) {
+        const { runners } = this.firm.round;
+        const loginOf = (seat) => this.row.find((p) => p.seat === seat).login;
+        const winner = runners.find((r) => r.rank === 1 && r.seat !== null);
+        this.endedAt = now;
+        this.next = {
+            number: (this.number + 1) % ROUND_NUMBERS,
+            opensAt: now + RESULT_TICKS,
+            streak: winner ? winner.streak + 1 : 0,
+            winner: winner ? shorten(loginOf(winner.seat)) : 0,
+            lines: [...runners].sort((a, b) => a.rank - b.rank || b.score - a.score || a.id - b.id).map((r) => ({
+                who: r.seat ?? RUNNERS + r.id - this.row.length,
+                rank: r.rank,
+                score: r.score,
+                name: r.seat === null ? 0 : shorten(loginOf(r.seat)) & 65535,
+            })),
+        };
+    }
+}
+const emptyHeader = (number, opensAt) => ({ number, opensAt, streak: 0, winner: 0, lines: [] });
+const same = (a, b) => String(writeHeader(a)) === String(writeHeader(b));
+export class RoundPath {
+    // 서 있거나 방금 끝낸 판. 서지 못했으면 null
+    play = null;
+    // 끝난 판의 결과. 다음 판이 열리면 null
+    result = null;
+    room;
+    time;
+    clock = new ScreenClock();
+    now;
+    // 그 박자가 닿은 때
+    tickedAt = 0;
+    // 자리마다 들어오거나 돌아온 때(박자)
+    joinedAt = new Map();
+    roomSeed = null;
+    // 따르는 판 머리와 그 판이 열렸는가
+    header = null;
+    opened = false;
+    // 열린 판을 가진 사람이 있다고 본 마지막 박자
+    heldAt = 0;
+    // 가진 사람이 있는 판이 없을 때 쓸 판 머리와, 없다고 본 박자
+    reopen = null;
+    wroteRoom = false;
+    // 다음 판 머리를 썼다.
+    wroteHeader = false;
+    returned;
+    pingAt = 0;
+    sent = 0;
+    constructor(room, time = () => performance.now()) {
+        this.room = room;
+        this.time = time;
+        this.now = room.syncTick;
+        // 나감 없이 죽은 앞 페이지의 값이다.
+        if (room.states[room.me])
+            this.release("앞 페이지의 값이 남아 있다");
+        this.enter();
+        room.on("join", ({ seat }) => this.joinedAt.set(seat, this.now));
+        room.on("back", (seat) => this.joinedAt.set(seat, this.now));
+        room.on("leave", (seat) => this.play?.gone.push(seat));
+        room.on("away", (seat) => this.play?.gone.push(seat));
+        room.on("resync", () => {
+            this.release("다시 붙었다");
+            this.enter();
+        });
+        room.on("close", (reason) => {
+            console.warn(`방이 닫혔다: ${reason}`);
+            this.play = null;
+            this.result = null;
+        });
+        room.on("shared", (key, value) => {
+            if (key === ROOM_KEY)
+                this.roomSeed = readRoom(value) ?? this.roomSeed;
+            if (key === HEADER_KEY)
+                this.follow(readHeader(value, this.now));
+        });
+        room.on("tick", (tick) => {
+            const from = time();
+            this.tick(tick, from);
+            const tally = this.play?.tally;
+            if (tally)
+                tally.longestTickMs = Math.max(tally.longestTickMs, time() - from);
+        });
+    }
+    // 결과가 보이는 동안 다음 판까지 남은 초
+    get secondsToOpen() {
+        return this.result && Math.ceil(this.ticksToOpen(this.tickedAt) / TICKS_PER_SECOND);
+    }
+    // 결과가 보이는 동안 다음 판까지 남은 박자(실수)
+    ticksToOpen(now) {
+        return this.result ? this.ticksTo(this.result.opensAt, now) : 0;
+    }
+    // 서 있는 판의 출발까지 남은 초. 출발할 때까지 1이다.
+    secondsToStart(now) {
+        return Math.max(Math.ceil(this.ticksTo(this.play.opensAt + COUNTDOWN_TICKS, now) / TICKS_PER_SECOND), 1);
+    }
+    // 그 박자까지 남은 박자(실수). 박자와 박자 사이에도 준다. 방의 syncTick은 붙을 때만 바뀌어 쓰지 않는다.
+    ticksTo(tick, now) {
+        const since = Math.min(Math.max(((now - this.tickedAt) * TICKS_PER_SECOND) / 1000, 0), 1);
+        return Math.max(tick - this.now - since, 0);
+    }
+    // 내 연결이 끊겨 방의 스크립트가 다시 붙는 중이다.
+    get away() {
+        return this.room.players.some(({ seat, away }) => seat === this.room.me && away);
+    }
+    get roundTripMs() {
+        return this.clock.roundTripMs;
+    }
+    ask(move) {
+        const { play } = this;
+        if (!play || this.away || !play.inputs.ask(move, play.ahead.runners[play.me.id], play.aheadSteps))
+            return false;
+        play.stale = true;
+        this.send(play);
+        return true;
+    }
+    // 판에 서 있을 때, 그리는 프레임마다 부른다. 화면이 그릴 걸음(실수)을 돌려준다. away면 한동안 그리지 못했다.
+    look(now, seconds, away) {
+        const play = this.play;
+        const { tally } = play;
+        if (away)
+            this.clock.jump();
+        const running = this.stepAt(play, now) > 0;
+        this.clock.moveLead(seconds, running);
+        if (play.me.rank === null) {
+            if (now >= this.pingAt)
+                this.send(play);
+            if (running) {
+                tally.frames++;
+                tally.leadSumMs += this.clock.leadMs;
+                tally.leadMaxMs = Math.max(tally.leadMaxMs, this.clock.leadMs);
+            }
+        }
+        play.shown = Math.max(this.stepAt(play, now), away ? 0 : play.shown);
+        return play.shown;
+    }
+    // 앞선 판을 다시 만든다. passed는 굳은 판 뒤의 걸음마다 그 걸음을 간 판을 받는다.
+    foresee(upToStep, passed) {
+        const play = this.play;
+        const { me } = this.room;
+        const { start, kept } = play.inputs;
+        const inputs = { ...play.firm.waiting(this.room.states), [me]: [...kept] };
+        play.ahead = aheadOf(play.firm, upToStep, { starts: start === null ? {} : { [me]: start }, inputs }, passed);
+        play.aheadSteps = Math.max(upToStep, play.firm.steps);
+        play.inputs.waiting = inputs[me];
+        play.stale = false;
+    }
+    stepAt({ opensAt }, now) {
+        return ((this.clock.tickAt(now) - opensAt - COUNTDOWN_TICKS) * CELLS_PER_SECOND) / TICKS_PER_SECOND;
+    }
+    // 방이 든 값에서 시작한다. 방에 왔을 때와 다시 붙었을 때가 같다(멀티플레이 설계 2.6).
+    enter() {
+        const { room } = this;
+        this.now = unwrap(room.syncTick, this.now);
+        this.tickedAt = this.time();
+        this.clock = new ScreenClock();
+        this.joinedAt.clear();
+        for (const { seat } of room.players)
+            this.joinedAt.set(seat, this.now);
+        this.roomSeed = readRoom(room.shared[ROOM_KEY]);
+        this.header = readHeader(room.shared[HEADER_KEY], this.now);
+        this.opened = this.header !== null && this.header.opensAt <= this.now;
+        this.result = this.header && !this.opened ? this.resultOf(this.header) : null;
+        this.heldAt = this.now;
+        this.reopen = null;
+        this.wroteRoom = false;
+        this.wroteHeader = false;
+    }
+    // 판을 내놓는다. 판 번호 바이트 0을 써서 남이 나를 판을 가진 사람으로 세지 않게 한다.
+    release(why) {
+        console.warn(`판을 내놓는다: ${why}`);
+        this.play = null;
+        this.result = null;
+        this.send(null);
+    }
+    // 받은 판 머리를 따른다(멀티플레이 설계 2.6). 옛 판의 것, 이미 따르는 것, 이미 열린 판의 것은 버린다.
+    follow(header) {
+        if (!header)
+            return;
+        if (this.header) {
+            const newer = (header.number - this.header.number + ROUND_NUMBERS) % ROUND_NUMBERS;
+            if (newer >= ROUND_NUMBERS / 2 || (newer === 0 && (this.opened || same(header, this.header))))
+                return;
+        }
+        this.header = header;
+        this.opened = false;
+        this.reopen = null;
+        // 내가 셈한 것과 같으면 결과는 이미 보이고 있다.
+        if (!this.play?.next || !same(header, this.play.next))
+            this.result = this.resultOf(header);
+        if (!this.play?.next)
+            this.play = null;
+    }
+    // 결과가 실리지 않았으면 null이다. 줄인 이름이 맞는 사람만 이름을 보인다.
+    resultOf({ number, opensAt, streak, lines }) {
+        if (lines.length === 0 || this.roomSeed === null)
+            return null;
+        const ended = (number + ROUND_NUMBERS - 1) % ROUND_NUMBERS;
+        const seated = this.play?.row ?? this.room.players;
+        const people = lines.map(({ who }) => who).filter((who) => who < RUNNERS).sort((a, b) => a - b);
+        const looks = looksOf(this.roomSeed, people);
+        const aiNames = aiNamesOf(this.roomSeed, ended);
+        return {
+            number: ended,
+            opensAt,
+            lines: lines.map(({ who, rank, score, name }) => {
+                const ai = who - RUNNERS;
+                if (ai >= 0)
+                    return { rank, name: aiNames[ai], score, streak: null, look: looks[people.length + ai], mine: false };
+                const person = seated.find((p) => p.seat === who && (shorten(p.login) & 65535) === name);
+                return {
+                    rank, name: person?.login ?? "", score, streak: rank === 1 ? streak : 0, look: looks[people.indexOf(who)], mine: person?.seat === this.room.me,
+                };
+            }),
+        };
+    }
+    tick(tick, now) {
+        this.now = unwrap(tick, this.now);
+        this.tickedAt = now;
+        this.clock.hear(this.now, now);
+        const returned = readState(this.room.states[this.room.me]?.[STATE_KEY])?.sent;
+        if (returned !== undefined && returned !== this.returned)
+            this.clock.returned(returned, this.now);
+        this.returned = returned;
+        if (this.header && !this.opened && this.now >= this.header.opensAt)
+            this.open(this.header);
+        else if (this.play && !this.play.next)
+            this.push(this.play);
+        this.watch();
+        this.write();
+    }
+    // 붙어 있는 사람 가운데 열린 판을 가진 사람과 그 상태 값. 자리 번호가 작은 차례다.
+    holders() {
+        const { players, states } = this.room;
+        return players.flatMap(({ seat, away }) => {
+            const state = away ? null : readState(states[seat]?.[STATE_KEY]);
+            return state?.roundByte === roundByteOf(this.header.number) ? [{ seat, state }] : [];
+        });
+    }
+    // 가진 사람이 있는 판이 없으면 다음 판 머리를 셈해 둔다(멀티플레이 설계 2.6의 "판을 가진 사람이 없을 때").
+    watch() {
+        const { header, now } = this;
+        if (!header) {
+            if (this.roomSeed !== null)
+                this.reopen ??= { next: emptyHeader(1, now), since: now };
+        }
+        else if (this.opened) {
+            if (now - header.opensAt < ROUND_MAX_TICKS + RESULT_TICKS && this.holders().length > 0) {
+                this.heldAt = now;
+                this.reopen = null;
+            }
+            else if (now - this.heldAt >= HOLDER_GRACE_TICKS) {
+                const wait = this.room.players.some(({ away }) => away) ? REOPEN_WAIT_TICKS : 0;
+                this.reopen ??= { next: emptyHeader((header.number + 1) % ROUND_NUMBERS, now + wait), since: now };
+            }
+        }
+    }
+    open(header) {
+        const { me, players } = this.room;
+        const row = players.filter(({ seat, away }) => !away && this.joinedAt.get(seat) + STANDS_AFTER_TICKS <= this.now);
+        this.opened = true;
+        this.heldAt = this.now;
+        this.wroteHeader = false;
+        this.result = null;
+        this.play = null;
+        // 이미 돌고 있는 판에는 서지 않는다(멀티플레이 설계 2.6의 "열").
+        if (this.roomSeed === null || this.holders().length > 0 || !row.some(({ seat }) => seat === me))
+            return;
+        this.play = new Play(header, row, this.roomSeed, this.now, me);
+        this.send(this.play);
+    }
+    // 굳은 판을 한 박자 민다. 합이 기준인 사람의 것과 다르면 내놓는다(멀티플레이 설계 4.3).
+    push(play) {
+        const [first] = this.holders();
+        if (first && first.state.checked === play.checked && first.state.checksum !== play.checksum) {
+            return this.release(`걸음 ${play.checked}의 합이 자리 ${first.seat}의 것과 다르다`);
+        }
+        play.stale = true;
+        const { firm } = play;
+        const { round, steps } = firm;
+        firm.tick(this.room.states, play.gone);
+        if (firm.steps === steps)
+            return;
+        this.eat(play);
+        const checks = firm.steps % CHECK_EVERY_STEPS === 0;
+        if (!checks && !round.ended)
+            return;
+        const checksum = round.checksum();
+        console.log(`${round.ended ? "끝" : "합"} ${firm.steps} ${checksum.toString(16).padStart(8, "0")}`);
+        if (checks) {
+            play.checked = firm.steps;
+            play.checksum = checksum;
+            this.send(play);
+        }
+        if (!round.ended)
+            return;
+        play.end(this.now);
+        this.result = this.resultOf(play.next);
+    }
+    // 방의 씨앗이나 다음 판 머리가 없으면 내 차례에 쓴다(멀티플레이 설계 2.6의 "쓰는 차례").
+    write() {
+        const { room, play } = this;
+        if (this.roomSeed === null) {
+            if (room.host === room.me && !this.wroteRoom)
+                this.wroteRoom = this.share(ROOM_KEY, writeRoom(Math.floor(Math.random() * 2 ** 32)));
+            return;
+        }
+        const next = play ? play.next : this.reopen?.next;
+        if (!next || next.number === this.header?.number || this.wroteHeader)
+            return;
+        const since = play ? play.endedAt : this.reopen.since;
+        const able = play ? play.row.filter(({ seat }) => !play.gone.includes(seat)) : room.players.filter(({ away }) => !away);
+        const writers = able.map(({ seat }) => seat).sort((a, b) => Number(b === room.host) - Number(a === room.host));
+        if (this.now - since >= writers.indexOf(room.me) * WRITE_STAGGER_TICKS)
+            this.wroteHeader = this.share(HEADER_KEY, writeHeader(next));
+    }
+    // 굳은 판이 내 입력을 먹었으면 실은 걸음에 먹었는지 센다.
+    eat({ firm, inputs, tally }) {
+        const eaten = firm.eatenBy(this.room.me);
+        if (eaten === inputs.first)
+            return;
+        const onTime = inputs.kept[0]?.step === firm.steps;
+        inputs.drop(eaten);
+        this.clock.ate(onTime);
+        tally.pressed++;
+        if (onTime)
+            tally.onTime++;
+    }
+    // 판을 내놓을 때는 null이다.
+    send(play) {
+        const now = this.time();
+        this.sent = (this.sent + 1) & 255;
+        this.clock.sent(this.sent, now);
+        // 박자와 어긋난 때에 재야 왕복이 크게 잡히지 않는다.
+        this.pingAt = now + PING_MIN_MS + Math.random() * (PING_MAX_MS - PING_MIN_MS);
+        this.warnUnsent(this.room.set(STATE_KEY, writeState({
+            roundByte: play ? roundByteOf(play.number) : 0,
+            sent: this.sent,
+            checked: play?.checked ?? 0,
+            checksum: play?.checksum ?? 0,
+            start: play?.inputs.start ?? null,
+            first: (play?.inputs.first ?? 0) & 255,
+            inputs: play?.inputs.kept ?? [],
+        })));
+    }
+    share(key, value) {
+        return this.warnUnsent(this.room.setShared(key, value));
+    }
+    warnUnsent(answer) {
+        if (!answer.sent)
+            console.warn(`방에 보내지 못했다: ${answer.reason}`);
+        return answer.sent;
+    }
+}

@@ -1,0 +1,188 @@
+import { Board } from "./board.js";
+import { listen } from "./controls.js";
+import { controlsText, Hud, loadFont } from "./hud.js";
+import { bestWith, News } from "./news.js";
+import { RoundPath } from "./path.js";
+import { closedText, refusedText } from "./reasons.js";
+import { Spectator } from "./spectate.js";
+import { Sprites } from "./sprites.js";
+import { fallen } from "./trails.js";
+import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.js";
+const byId = (id) => document.getElementById(id);
+const jumpButton = byId("jump");
+// 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다.
+function show({ play }) {
+    byId("hud").hidden = !play;
+    byId("ground").hidden = play !== null;
+}
+function logPlay({ tally, firm, me }, roundTripMs, corrections) {
+    const { pressed, onTime, frames, leadSumMs, leadMaxMs, longestTickMs } = tally;
+    console.log(`판 누름 ${pressed}, 제때 ${onTime}, 왕복 ${roundTripMs?.toFixed(0)}ms, 앞섬 평균 ${(leadSumMs / frames).toFixed(0)}ms, 앞섬 가장 큼 ${leadMaxMs.toFixed(0)}ms, `
+        + `남을 고쳐 그림 ${corrections}, 한 박자 가장 김 ${longestTickMs.toFixed(1)}ms`);
+    const { runners } = firm.round;
+    const seconds = (steps) => (steps / CELLS_PER_SECOND).toFixed(1);
+    const first = runners.find((r) => r.rank === 1);
+    // 탈락한 걸음은 버틴 걸음의 다음이다.
+    const waited = fallen(me) ? firm.steps - me.steps - 1 : 0;
+    console.log(`길이 ${firm.steps}걸음(${seconds(firm.steps)}초), 탈락한 뒤 기다림 ${seconds(waited)}초, `
+        + `AI가 버틴 걸음 ${runners.filter((r) => r.skill).map((r) => `${r.skill.name} ${r.steps}`).join(" ")}, 1등 ${first ? (first.skill?.name ?? "사람") : "없음"}`);
+}
+function logResult({ number, lines }) {
+    const texts = lines.map(({ rank, name, score, streak, mine }) => `${rank}등 ${name} ${score}점${streak === null ? "" : ` ${streak}연승`}${mine ? "(나)" : ""}`);
+    console.log(`결과 ${number}판: ${texts.join(", ")}`);
+}
+// 방의 알림을 놓치지 않게, 방을 받은 그 자리에서 부른다.
+function start(room, board, hud) {
+    const path = new RoundPath(room);
+    // 화면에 펼친 판과 콘솔에 적은 결과
+    let shown = null;
+    let logged = null;
+    // 이 방문의 내 최고 점수
+    let best = 0;
+    // 화면의 걸음(실수)
+    let at = 0;
+    let before = performance.now();
+    // 방이 닫힌 까닭
+    let closed = null;
+    // 판이 열리면 있다.
+    let spectator;
+    let news;
+    const letGo = listen(jumpButton, (move) => {
+        const { play } = path;
+        if (!play || path.away || !fallen(play.me))
+            return path.ask(move);
+        if (move === 1 || move === 3) {
+            spectator.turn(play.firm.round, move === 1 ? 1 : -1);
+            // 길게 민 손가락 하나가 상대를 여럿 넘기지 않게 한다.
+            letGo();
+        }
+        return false;
+    });
+    for (const [id, by] of [["prev", -1], ["next", 1]]) {
+        const button = byId(id);
+        const turn = () => {
+            if (path.play && !path.away && !button.hidden)
+                spectator.turn(path.play.firm.round, by);
+        };
+        // 버튼에서 시작한 손가락과 버튼을 누르는 키는 버튼의 것이다(DESIGN.md의 "Input").
+        button.addEventListener("pointerdown", (e) => {
+            e.stopPropagation();
+            letGo(e.pointerId);
+            if (e.button === 0)
+                turn();
+        });
+        // 다른 손가락이 닿아 있으면 브라우저가 click을 보내지 않는다. 그래서 여기서는 키보드의 것만 받는다.
+        button.addEventListener("click", (e) => {
+            if (e.detail === 0)
+                turn();
+        });
+        button.addEventListener("mousedown", (e) => e.preventDefault());
+        button.addEventListener("keydown", (e) => {
+            if (e.code === "Space" && !button.hidden)
+                e.stopPropagation();
+            else if (e.repeat)
+                e.preventDefault();
+        });
+    }
+    room.on("tick", () => {
+        const { play, result } = path;
+        if (play && play !== shown) {
+            at = 0;
+            jumpButton.hidden = false;
+            board.open(play.firm.round, play.me);
+            spectator = new Spectator(play.me.id);
+            news = new News(play);
+        }
+        else if (play && play.firm.steps > board.trails.steps) {
+            const now = performance.now() / 1000;
+            board.settle(play.firm.round, now);
+            news.settle(now);
+            if ((fallen(play.me) || result) && !jumpButton.hidden) {
+                jumpButton.hidden = true;
+                // 부딪히지 않으려고 밀던 손가락이 구경할 상대를 바꾸지 않게 한다.
+                letGo();
+            }
+            if (play.next)
+                logPlay(play, path.roundTripMs, board.trails.corrections);
+        }
+        shown = play;
+        if (result && result !== logged) {
+            logResult(result);
+            best = bestWith(result, best);
+        }
+        logged = result;
+        show(path);
+    });
+    // 다음 박자를 기다리면 그동안 옛 판이 보인다.
+    room.on("resync", () => show(path));
+    room.on("close", (reason) => {
+        closed = closedText(reason);
+        show(path);
+    });
+    function frame(now) {
+        requestAnimationFrame(frame);
+        const seconds = Math.max(now - before, 0) / 1000;
+        before = now;
+        drawPlay(now, seconds);
+        const { play, result } = path;
+        const away = closed === null && path.away;
+        if (closed !== null)
+            hud.drawCard(["방이 닫혔다", closed]);
+        else
+            hud.drawCard(play || result || away ? null : ["다음 판을 기다리는 중", "다음 판이 열리면 함께 출발한다", controlsText()]);
+        hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
+        hud.drawAway(away, now);
+    }
+    function drawPlay(now, seconds) {
+        const { play, result } = path;
+        if (!play) {
+            board.fit();
+            return;
+        }
+        const away = seconds > AWAY_SECONDS;
+        at = path.look(now, seconds, away);
+        const { round, steps } = play.firm;
+        const step = Math.max(Math.floor(at), steps);
+        if (play.stale || step !== play.aheadSteps || away)
+            board.foresee(round, at, away, (passed) => path.foresee(step, passed));
+        spectator.look(round, seconds);
+        news.expire(now / 1000);
+        const phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
+        board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);
+        hud.draw(play, news, phase, round.runners[spectator.target].look, at, path.secondsToStart(now), board.heightOf(play.me.id, at));
+    }
+    show(path);
+    requestAnimationFrame(frame);
+    window.render_game_to_text = () => {
+        const { play, result, secondsToOpen } = path;
+        return JSON.stringify({
+            me: room.me,
+            round: play?.number ?? null,
+            steps: play?.firm.steps ?? 0,
+            ended: play?.firm.round.ended ?? false,
+            target: play ? spectator.target : null,
+            runners: play?.firm.round.runners.map(({ seat, look, x, y, dir, inAir, cooldown, rank, score, streak }) => ({ seat, look, x, y, dir, inAir, cooldown, rank, score, streak })) ?? [],
+            result,
+            secondsToOpen,
+            // 화면이 그리는 앞선 판
+            at,
+            drawn: play?.ahead.runners.map(({ id, x, y, dir, cooldown, rank }) => ({ ...board.trails.place(id, at), cell: [x, y], dir, cooldown, rank })) ?? [],
+        });
+    };
+}
+const [sprites, art] = await Promise.all([Sprites.load("sprites"), Sprites.load("ui"), loadFont()]);
+const hud = new Hud(art);
+const board = new Board(byId("board"), hud, sprites);
+const opened = await window.forkomos?.rooms.match({ ticks: true });
+byId("message").hidden = true;
+if (opened?.ok)
+    start(opened.room, board, hud);
+else {
+    const reason = opened?.reason ?? "방의 스크립트(sdk/v1.js)가 없다";
+    console.warn(`방에 들어가지 못했다: ${reason}`);
+    requestAnimationFrame(function frame() {
+        requestAnimationFrame(frame);
+        board.fit();
+        hud.drawCard(["방에 들어갈 수 없다", refusedText(reason)]);
+    });
+}
