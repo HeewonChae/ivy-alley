@@ -15,13 +15,14 @@ body {
 }
 #board { position: fixed; inset: 0; width: 100%; height: 100%; }
 /* 자리와 크기는 src/hud.ts가 정한다. */
-#hud canvas, #jump, #card, #away { position: fixed; }
+#hud canvas, #hud button, #card, #away { position: fixed; }
 /* 판이 없는 동안의 민바닥과, 다시 붙는 중의 가림막 */
 #ground, #veil { position: fixed; inset: 0; }
 #ground { background: inherit; }
 #veil { background: rgba(31, 63, 54, 0.72); }
-#jump { padding: 0; border: 0; outline: none; background: none; touch-action: none; }
-#jump canvas { position: absolute; }
+#hud button { padding: 0; border: 0; outline: none; background: none; touch-action: none; }
+#hud button canvas { position: absolute; }
+#prev:focus-visible, #next:focus-visible { outline: calc(2 * var(--u)) solid #25423a; outline-offset: calc(2 * var(--u)); }
 #message { position: fixed; inset: 10px 10px auto; width: fit-content; margin: 0 auto; padding: 0.4em 0.8em; background: rgba(43, 29, 24, 0.72); text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
 #headline { font-size: 1.3em; }
 #detail { font-size: 0.88em; white-space: pre-line; }
@@ -36,8 +37,9 @@ body {
 <canvas id="chip"></canvas>
 <div id="notices"></div>
 <canvas id="guide"></canvas>
-<canvas id="mine"></canvas>
-<canvas id="follow"></canvas>
+<button id="prev" type="button" aria-label="앞 사람 보기" hidden><canvas></canvas></button>
+<canvas id="follow" hidden></canvas>
+<button id="next" type="button" aria-label="다음 사람 보기" hidden><canvas></canvas></button>
 <button id="jump" type="button" tabindex="-1" aria-label="담 넘기"><canvas id="jump-face"></canvas></button>
 </div>
 <div id="ground"><canvas id="card" hidden></canvas></div>

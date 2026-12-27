@@ -73,6 +73,22 @@ function start(room, board, hud) {
         }
         return false;
     });
+    for (const [id, by] of [["prev", -1], ["next", 1]]) {
+        const button = byId(id);
+        button.addEventListener("click", () => {
+            if (path.play && !path.away)
+                spectator.turn(path.play.firm.round, by);
+        });
+        // 버튼에서 시작한 손가락과 버튼을 누르는 키는 버튼의 것이다(DESIGN.md의 "Input").
+        button.addEventListener("pointerdown", (e) => e.stopPropagation());
+        button.addEventListener("mousedown", (e) => e.preventDefault());
+        button.addEventListener("keydown", (e) => {
+            if (e.code === "Space")
+                e.stopPropagation();
+            else if (e.repeat)
+                e.preventDefault();
+        });
+    }
     room.on("tick", () => {
         const { play, result } = path;
         if (play && play !== shown) {

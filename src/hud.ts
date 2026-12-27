@@ -1,6 +1,6 @@
 // 판 위에 겹치는 화면(DESIGN.md의 "Play", "Spectate", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
-import { bandHeight, GAP, jumpFilled, LOW_HEIGHT, measure, ROW, textPad } from "./layout.ts";
-import { crashText, type Cause, type News, type Notice } from "./news.ts";
+import { jumpFilled, measure } from "./layout.ts";
+import type { News, Notice } from "./news.ts";
 import type { Play } from "./path.ts";
 import { layer, lookOf, type Sprite, type Sprites } from "./sprites.ts";
 import { ACTION, ACTION_DARK, INK, LINE, NIGHT, ON_ACTION, ON_SPENT, RUNNERS, STEP_MS, VALUE } from "./tuning.ts";
@@ -16,6 +16,9 @@ const CORNER = 8;
 const ICON = 16;
 // 달리는 그림에서 모자와 얼굴만 드는 네모(배치하는 단위). 맨 윗줄은 그림 사이의 빈 줄이다.
 const HEAD = { x: 2, y: -1, size: 32 };
+const LOW_HEIGHT = 24;
+const GAP = 4;
+const ROW = 18;
 const PAD_SIDE = 11;
 const BAND = 36;
 const MAP_PAD = 6;
@@ -28,7 +31,10 @@ const CHIP = { gap: 6, below: 3, height: 18, pad: 5, bounce: 2 };
 const NOTICE = { height: 22, gap: 2, every: 20, top: 3, slide: 8, steps: 3 };
 const GUIDE = { top: 46, lower: 20 };
 const JUMP_SIZE = 64;
-const LABEL = { middle: 34, drop: 3 };
+const LABEL = { middle: 34 };
+const PRESS_DROP = 3;
+// 구경의 안내. 버튼은 side×side, 얼굴 판은 face×side이고, 그림의 가운데는 버튼의 위 끝에서 middle만큼 아래다.
+const SWITCH = { side: 44, face: 52, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
 // flame은 불꽃의 오른쪽 끝이다.
 const MARK = { height: 16, base: 14, digit: 10, flame: 11 };
 
@@ -80,10 +86,6 @@ function line(words: Words, u: number, size = TEXT): Row {
   return { width, height: size === BIG ? BIG_ROW : ROW, write };
 }
 
-function icon({ image }: Sprite, u: number): Row {
-  return { width: ICON * u, height: ROW, write: (g, left, middle) => g.drawImage(image, Math.round(left), Math.round(middle - (ICON / 2) * u)) };
-}
-
 // 옆으로 gap(기기의 픽셀)씩 띄워 한 줄로 잇는다.
 function joined(parts: Row[], gap: number): Row {
   const width = parts.reduce((sum, part) => sum + part.width, gap * (parts.length - 1));
@@ -115,12 +117,19 @@ export class Hud {
   private readonly art: Sprites;
   // 생김새 번호마다의 얼굴. 얼굴 그림이 오기 전까지 달리는 그림에서 자른다.
   private readonly heads;
+  // 안내에 크게 놓는 얼굴. 그림의 크기 그대로다.
+  private readonly faces;
   private readonly slips = new Map<Notice, HTMLCanvasElement>();
   private readonly marks = new Map<number, HTMLCanvasElement>();
   private readonly jump = byId("jump");
+  private readonly switches = [
+    { button: byId("prev"), toward: -1, icon: "icon-prev", key: "←" },
+    { button: byId("next"), toward: 1, icon: "icon-next", key: "→" },
+  ];
   // 요소마다 마지막으로 그린 값
   private readonly drawn = new Map<HTMLElement, string>();
-  private pressedBy: number | null = null;
+  // 손가락마다 누르고 있는 버튼
+  private readonly presses = new Map<number, HTMLElement>();
   private stripWidth = 0;
   private chip = "";
   // 조작 안내의 자리를 고른 판과, 위에 두는가
@@ -133,17 +142,17 @@ export class Hud {
 
   constructor(art: Sprites, runners: Sprites) {
     this.art = art;
-    this.heads = Array.from({ length: RUNNERS }, (_, look) => art.make(ICON, ICON, 0, 0, (g, dots) => {
+    const headsOf = (wide: number) => Array.from({ length: RUNNERS }, (_, look) => art.make(wide, wide, 0, 0, (g, dots) => {
       const { art: sheet, x, y } = runners.named(`${lookOf(look).character}-run-down-0`);
       const size = HEAD.size * runners.dots;
-      g.drawImage(sheet, x + HEAD.x * runners.dots, y + HEAD.y * runners.dots, size, size, 0, 0, ICON * dots, ICON * dots);
+      g.drawImage(sheet, x + HEAD.x * runners.dots, y + HEAD.y * runners.dots, size, size, 0, 0, wide * dots, wide * dots);
     }));
-    this.jump.addEventListener("pointerdown", (e) => (this.pressedBy = e.pointerId));
-    for (const name of ["pointerup", "pointercancel"] as const) {
-      window.addEventListener(name, (e) => {
-        if (e.pointerId === this.pressedBy) this.pressedBy = null;
-      });
+    this.heads = headsOf(ICON);
+    this.faces = headsOf(HEAD.size);
+    for (const button of [this.jump, ...this.switches.map(({ button }) => button)]) {
+      button.addEventListener("pointerdown", (e) => this.presses.set(e.pointerId, button));
     }
+    for (const name of ["pointerup", "pointercancel"] as const) window.addEventListener(name, (e) => this.presses.delete(e.pointerId));
   }
 
   // 왼쪽 열과 오른쪽 열 가운데 넓은 쪽이 창의 끝에서 차지하는 폭(기기의 픽셀). 감춘 버튼은 치지 않는다.
@@ -152,9 +161,9 @@ export class Hud {
     return Math.max(inset.left + (EDGE + MAP) * u, this.jump.hidden ? 0 : inset.right + (EDGE + JUMP_SIZE + 2 * JUMP_PAD) * u);
   }
 
-  // 구경의 아래 띠가 창의 아래 끝에서 차지하는 높이(기기의 픽셀)
+  // 구경의 안내가 창의 아래 끝에서 차지하는 높이(기기의 픽셀)
   bandBelow(phase: Phase) {
-    return spectating(phase) ? this.inset.bottom + bandHeight(this.tier, phase === "watch") * this.u : 0;
+    return phase === "watch" ? this.inset.bottom + (this.tier.EDGE + SWITCH.side) * this.u : 0;
   }
 
   // 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
@@ -177,6 +186,13 @@ export class Hud {
     const target = (JUMP_SIZE + 2 * JUMP_PAD) * u;
     this.put(this.jump, this.width - this.inset.right - EDGE * u - target, this.height - this.inset.bottom - EDGE * u - target, target, target);
     this.size(canvasOf("jump-face"), JUMP_PAD * u, JUMP_PAD * u, JUMP_SIZE * u, JUMP_SIZE * u);
+    const middle = Math.round(this.width / 2);
+    for (const { button, toward } of this.switches) {
+      const x = middle + (toward * (SWITCH.face / 2 + GAP) - (toward < 0 ? SWITCH.side : 0)) * u;
+      this.put(button, x, this.height - this.bandBelow("watch"), SWITCH.side * u, SWITCH.side * u);
+      this.size(button.firstElementChild as HTMLCanvasElement, 0, 0, SWITCH.side * u, SWITCH.side * u);
+    }
+    byId("hud").style.setProperty("--u", this.css(u));
     const message = byId("message").style;
     message.left = this.css(left + (MAP + GAP) * u);
     message.right = this.css(this.inset.right + EDGE * u);
@@ -188,8 +204,7 @@ export class Hud {
     const waiting = play.aheadSteps === 0;
     this.drawPanel(news.alive);
     this.drawStrip(phase, spectating(phase) ? play.me.rank! : news.score, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
-    this.drawNotices(news.notices, phase);
-    this.drawMine(play.me, news.crash, phase);
+    this.drawNotices(news.notices);
     this.drawFollow(followed, phase);
     this.drawGuide(play, phase === "run" && waiting, myHeight);
     this.drawJump(Math.floor(JUMP_SIZE * jumpFilled(play.ahead.runners[play.me.id]!, at - play.aheadSteps)));
@@ -287,11 +302,8 @@ export class Hud {
     this.chip = chip;
   }
 
-  private drawNotices(notices: Notice[], phase: Phase) {
-    const { height, inset, tier: { EDGE, MAP, notices: most, short }, u } = this;
-    // 낮은 창의 구경에서는 아래 띠에 자리를 내주고 등수의 오른쪽에 나란히 선다.
-    const beside = short && spectating(phase);
-    const lowest = height - this.bandBelow(phase) - GAP * u;
+  private drawNotices(notices: Notice[]) {
+    const { inset, tier: { EDGE, MAP, notices: most }, u } = this;
     const shown = notices.slice(-most);
     for (const [notice, slip] of this.slips) {
       if (shown.includes(notice)) continue;
@@ -301,14 +313,14 @@ export class Hud {
     }
     shown.forEach((notice, i) => {
       const slip = this.slips.get(notice) ?? document.createElement("canvas");
-      const x = EDGE + (beside ? MAP + GAP + this.stripWidth + GAP + i * (MAP + NOTICE.gap) : 0);
-      const y = EDGE + (beside ? 0 : MAP + ALIVE_HEIGHT + GAP + i * (NOTICE.height + NOTICE.gap));
-      slip.hidden = inset.top + (y + NOTICE.height) * u > lowest;
-      if (this.same(slip, `${i} ${beside}`)) return;
-      const g = this.panel(slip, "panel-low", inset.left + x * u, inset.top + y * u, MAP, NOTICE.height);
+      if (this.same(slip, `${i}`)) return;
+      const y = EDGE + MAP + ALIVE_HEIGHT + GAP + i * (NOTICE.height + NOTICE.gap);
+      const g = this.panel(slip, "panel-low", inset.left + EDGE * u, inset.top + y * u, MAP, NOTICE.height);
       const { look, cause } = notice;
+      const icon = (name: string) => this.art.named(name);
+      const why = typeof cause === "object" ? this.heads[cause.look]! : icon(cause === "exit" ? "icon-exit" : `icon-cause-${cause}`);
       const left = (MAP - 2 * NOTICE.every - ICON) / 2;
-      [this.heads[look]!, this.art.named("icon-crash"), this.causeIcon(cause)].forEach(({ image }, k) => g.drawImage(image, (left + k * NOTICE.every) * u, NOTICE.top * u));
+      [this.heads[look]!, icon("icon-crash"), why].forEach(({ image }, k) => g.drawImage(image, (left + k * NOTICE.every) * u, NOTICE.top * u));
       if (this.slips.has(notice)) return;
       this.slips.set(notice, slip);
       byId("notices").append(slip);
@@ -316,43 +328,55 @@ export class Hud {
     });
   }
 
-  private causeIcon(cause: Cause) {
-    return typeof cause === "object" ? this.heads[cause.look]! : this.art.named(cause === "exit" ? "icon-exit" : `icon-cause-${cause}`);
-  }
-
-  private drawMine({ score, streak, look }: Play["me"], crash: News["crash"], phase: Phase) {
-    const mine = canvasOf("mine");
-    mine.hidden = !spectating(phase);
-    if (mine.hidden || crash === null) return;
-    const { height, inset, tier: { EDGE, short }, u } = this;
-    if (this.same(mine, `${phase} ${score} ${streak} ${JSON.stringify(crash)}`)) return;
-    const gap = GAP * u;
-    const numbers = [
-      line([[`${score}`, VALUE], ["점", INK]], u),
-      joined([icon(this.art.named("icon-streak"), u), line([[`${streak}`, VALUE]], u)], COUNT_GAP * u),
-    ];
-    const face = icon(this.causeIcon(crash), u);
-    const text = line([[crashText(crash, look), INK]], u);
-    const rows = short
-      ? [joined([...numbers, icon(this.art.named("icon-crash"), u), face], gap)]
-      : [joined(numbers, gap), typeof crash === "object" && crash.look !== look ? joined([face, text], gap) : text];
-    // 단이 쌓이면 안내의 위에 온다.
-    this.textPanel(mine, rows, () => [inset.left + EDGE * u, height - this.bandBelow(phase)]);
-  }
-
-  // 구경의 안내
+  // 구경의 안내. 앞과 다음 상대로 바꾸는 버튼 사이에 따라가는 상대의 얼굴이 있다.
   private drawFollow(followed: number, phase: Phase) {
+    const { u } = this;
     const follow = canvasOf("follow");
+    const appears = phase === "watch" && follow.hidden;
     follow.hidden = phase !== "watch";
-    const how = keys.matches ? "방향키로 바꾸기" : "밀어서 바꾸기";
-    if (follow.hidden || this.same(follow, `${followed} ${how}`)) return;
-    const { width, height, inset, tier: { EDGE, short, stack }, u } = this;
-    const says = line([["구경 중", INK]], u);
-    const faces = [this.art.named("icon-prev"), this.heads[followed]!, this.art.named("icon-next")].map((sprite) => icon(sprite, u));
-    const rows = short ? [joined([...faces, says], GAP * u)] : [says, joined([...faces, line([[how, INK]], u)], GAP * u)];
-    this.textPanel(follow, rows, (wide, high) => [
-      stack ? inset.left + EDGE * u : width - inset.right - (EDGE + wide) * u, height - inset.bottom - (EDGE + high) * u,
-    ]);
+    for (const { button } of this.switches) button.hidden = follow.hidden;
+    if (follow.hidden) return;
+    if (!this.same(follow, `${followed}`)) {
+      const x = Math.round(this.width / 2) - (SWITCH.face / 2) * u;
+      const g = this.panel(follow, "panel-low", x, this.height - this.bandBelow(phase), SWITCH.face, SWITCH.side);
+      g.drawImage(this.faces[followed]!.image, ((SWITCH.face - HEAD.size) / 2) * u, ((SWITCH.side - HEAD.size) / 2) * u);
+    }
+    for (const { button, toward, icon, key } of this.switches) {
+      const picture = button.firstElementChild as HTMLCanvasElement;
+      const pressed = this.pressing(button);
+      if (!this.same(button, `${pressed} ${keys.matches}`)) this.drawSwitch(picture.getContext("2d")!, pressed, keys.matches ? key : this.art.named(icon));
+      if (appears) this.sway(picture, toward);
+    }
+  }
+
+  private drawSwitch(g: Pen, pressed: boolean, sign: string | Sprite) {
+    const { u } = this;
+    const side = SWITCH.side * u;
+    const middle = (SWITCH.middle + (pressed ? PRESS_DROP : 0)) * u;
+    g.clearRect(0, 0, side, side);
+    this.frame(g, pressed ? "button-pressed" : "button", SWITCH.side, SWITCH.side);
+    if (typeof sign === "string") {
+      const { width, write } = line([[sign, INK]], u, BIG);
+      return write(g, (side - width) / 2, middle);
+    }
+    // 점을 고르게 세 배로 키운 뒤 줄여야 점마다의 크기가 같다.
+    const { art, x, y, w, h } = sign;
+    const { dots } = this.art;
+    const big = layer(w * dots * 3, h * dots * 3);
+    big.imageSmoothingEnabled = false;
+    big.drawImage(art, x, y, w * dots, h * dots, 0, 0, big.canvas.width, big.canvas.height);
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+    const size = SWITCH.icon * u;
+    g.drawImage(big.canvas, (side - size) / 2, middle - size / 2, size, size);
+  }
+
+  // 처음 나타날 때 바깥쪽으로 갔다 온다. 한 번에 네 단이다.
+  private sway(picture: HTMLElement, toward: number) {
+    if (calm.matches) return;
+    const steps = [0, SWITCH.sway / 2, SWITCH.sway, SWITCH.sway / 2, 0];
+    const transform = steps.map((far) => `translateX(${this.css(toward * Math.round(far * this.u))})`);
+    picture.animate({ transform, easing: "step-end" }, { duration: SWITCH.swayMs, iterations: SWITCH.sways });
   }
 
   // 자리는 셈이 시작될 때 한 번 고른다.
@@ -377,13 +401,13 @@ export class Hud {
   // filled는 아래에서 차오른 높이(u)다.
   private drawJump(filled: number) {
     const face = canvasOf("jump-face");
-    const pressed = this.pressedBy !== null && filled === JUMP_SIZE;
+    const pressed = this.pressing(this.jump) && filled === JUMP_SIZE;
     if (this.same(face, `${filled} ${pressed}`)) return;
     const { u } = this;
     const g = face.getContext("2d")!;
     const { width, write } = line([["담 넘기", ON_ACTION]], u);
     const spent = line([["담 넘기", ON_SPENT]], u);
-    const middle = LABEL.middle + (pressed ? LABEL.drop : 0);
+    const middle = LABEL.middle + (pressed ? PRESS_DROP : 0);
     const paint = (name: string, label: typeof write, top: number, height: number) => {
       g.save();
       g.beginPath();
@@ -398,25 +422,22 @@ export class Hud {
     paint(pressed ? "jump-pressed" : "jump", write, JUMP_SIZE - filled, filled);
   }
 
-  // 줄을 위에서부터 놓은 판. 한 줄이면 낮은 판이다. place는 판의 크기(u)를 받아 왼쪽 위의 자리(기기의 픽셀)를 정한다.
-  private textPanel(canvas: HTMLCanvasElement, rows: Row[], place: (wide: number, high: number) => [x: number, y: number], centered = false) {
+  // 줄을 위에서부터 놓아 창의 가운데에 두는 판
+  private centerPanel(canvas: HTMLCanvasElement, rows: Row[]) {
     const { tier: { short }, u } = this;
-    const low = rows.length === 1;
-    const text = Math.max(...rows.map((row) => row.width));
-    const pad = low ? { top: (LOW_HEIGHT - ROW) / 2, bottom: (LOW_HEIGHT - ROW) / 2 } : textPad(short);
-    const wide = low ? lowPanelWidth(text / u) : Math.ceil(text / u) + 2 * PAD_SIDE;
+    const pad = short ? { top: 7, bottom: 7 } : { top: 9, bottom: 8 };
+    const wide = Math.ceil(Math.max(...rows.map((row) => row.width)) / u) + 2 * PAD_SIDE;
     const high = rows.reduce((sum, row) => sum + row.height, pad.top + pad.bottom);
-    const [x, y] = place(wide, high);
-    const g = this.panel(canvas, low ? "panel-low" : "panel", Math.round(x), Math.round(y), wide, high);
+    const g = this.panel(canvas, "panel", Math.round((this.width - wide * u) / 2), Math.round((this.height - high * u) / 2), wide, high);
     let top = pad.top;
     for (const { width, height, write } of rows) {
-      write(g, low || centered ? (wide * u - width) / 2 : PAD_SIDE * u, (top + height / 2) * u);
+      write(g, (wide * u - width) / 2, (top + height / 2) * u);
       top += height;
     }
   }
 
-  private centerPanel(canvas: HTMLCanvasElement, rows: Row[]) {
-    this.textPanel(canvas, rows, (wide, high) => [(this.width - wide * this.u) / 2, (this.height - high * this.u) / 2], true);
+  private pressing(button: HTMLElement) {
+    return [...this.presses.values()].includes(button);
   }
 
   // 마지막으로 그린 것과 같으면 참이다.
@@ -434,7 +455,13 @@ export class Hud {
   // 판의 틀을 그리고, 왼쪽 위 귀퉁이가 (0, 0)인 펜을 돌려준다. (x, y)는 기기의 픽셀, w와 h는 u다.
   private panel(canvas: HTMLCanvasElement, name: "panel" | "panel-low", x: number, y: number, w: number, h: number) {
     const g = this.box(canvas, x, y, w, h, LINE);
+    this.frame(g, name, w, h);
+    return g;
+  }
+
+  private frame(g: Pen, name: "panel" | "panel-low" | "button" | "button-pressed", w: number, h: number) {
     const { image } = this.art.named(name);
+    const tiled = name.startsWith("panel");
     const c = CORNER * this.u;
     const right = w * this.u - c;
     const bottom = h * this.u - c;
@@ -442,14 +469,14 @@ export class Hud {
     for (const [from, to, height] of [[0, 0, c], [c, c, bottom - c], [2 * c, bottom, c]] as const) {
       g.drawImage(image, 0, from, c, c, 0, to, c, height);
       g.drawImage(image, 2 * c, from, c, c, right, to, c, height);
-      if (to > 0) g.drawImage(image, c, from, c, c, c, to, right - c, height);
+      if (to > 0 || !tiled) g.drawImage(image, c, from, c, c, c, to, right - c, height);
     }
+    if (!tiled) return;
     // 위쪽의 기와는 늘리지 않고 되풀이한다.
     for (let to = c; to < right; to += c) {
       const width = Math.min(c, right - to);
       g.drawImage(image, c, 0, width, c, to, 0, width, c);
     }
-    return g;
   }
 
   // 크기가 w×h이고 그 바깥에 1u의 줄을 두른 네모
