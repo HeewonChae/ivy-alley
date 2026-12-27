@@ -404,6 +404,21 @@ for (const ms of [500, 700, 900]) {
   });
 }
 
+for (const ms of [2000, 3000, 5000]) {
+  test(`박자가 ${ms}ms 밀렸다 한꺼번에 닿으면 0.5초 안에 화면이 지금의 걸음에 있다. 가렸다 연 첫 프레임이 밀린 박자보다 먼저여도 같다`, () => {
+    for (const hidden of [false, true]) {
+      const { room, path, tick } = listening();
+      tick(OPENS_AT + 30);
+      const count = ms / 100;
+      const now = (room.now + count) * 100;
+      path.look(now, hidden ? ms / 1000 : 1 / 60, hidden);
+      tick(count, (i) => (count - 1 - i) * 100);
+      tick(5);
+      shows(path.look(now + 500, 1 / 60, false), ((room.now - OPENS_AT - 20) * 6) / 10 + (path["clock"].leadMs * 6) / 1000);
+    }
+  });
+}
+
 test("왕복은 보낸 값이 돌아온 박자마다 한 번씩만 잰다", () => {
   const { path, tick, at } = listening();
   tick(OPENS_AT + 6);
