@@ -2,7 +2,7 @@
 
 A browser game for up to ten players. You never stop running, and an ivy-covered wall rises on every cell you leave behind. Crash into a wall and you are out. The last one still running wins the round.
 
-It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no title screen, private room, solo mode or sound yet. All text in the game is Korean.
+It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no title screen, private room, solo mode or music yet. All text in the game is Korean.
 
 ## Rules
 
@@ -20,6 +20,7 @@ It is made for the multiplayer rooms of Forkomos, a site for browser games. It i
 | Turn (before the start: choose which way to run) | Arrow keys or WASD, or drag | Swipe anywhere |
 | Jump | Space, or click the jump button | Tap the jump button |
 | Watch another runner after you are out | Left / right arrow or A / D, or drag, or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
+| Turn sound on or off | M, or click the sound button | Tap the sound button |
 
 ## Run and check
 
@@ -43,7 +44,7 @@ Forkomos publishes the `game/` folder as it is and does not build it. Commit `ga
 |---|---|
 | `src/` | The game in TypeScript. The numbers that set how it feels are in `src/tuning.ts` |
 | `test/` | Tests for the rules, the netcode and the layout |
-| `game/` | What gets published: `index.html`, the built code, art and font |
+| `game/` | What gets published: `index.html`, the built code, art, sound and font |
 | `docs/` | Design documents and notes, mostly in Korean |
 | `media/`, `RECIPE.md` | The cover image and the recipe for the game page on Forkomos |
 
@@ -51,6 +52,6 @@ Forkomos publishes the `game/` folder as it is and does not build it. Commit `ga
 
 | What | License |
 |---|---|
-| Code, game art and everything not listed below | [MIT](LICENSE) |
+| Code, game art, sound and everything not listed below | [MIT](LICENSE) |
 | The font in `game/fonts/`: Pretendard SemiBold 1.3.9 by Kil Hyung-jin, from [orioncactus/pretendard](https://github.com/orioncactus/pretendard/releases/tag/v1.3.9) | [SIL Open Font License 1.1](game/fonts/Pretendard-LICENSE.txt) |
 | `docs/` | All rights reserved. You may read it, but not copy, change or reuse it. See [docs/README.md](docs/README.md) |

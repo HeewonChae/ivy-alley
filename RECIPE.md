@@ -6,6 +6,7 @@
 | Turn | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
 | Jump over walls | `Space` or click the jump button | Tap the jump button |
 | Watch another runner after you are out | `←` `→`, `A` `D`, drag sideways or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
+| Turn sound on or off | `M` or click the sound button | Tap the sound button |
 
 ## Tools
 
@@ -47,4 +48,4 @@ The build must:
 **What a fork could try.**
 - Change `src/tuning.ts` first: `GRID_CELLS`, `VIEW_CELLS`, `AI_ORDER`. `TICKS_PER_SECOND` must match `data-rooms-tick` in `game/index.html`.
 - Let people who join late watch the round. They only see a waiting message now. A browser that has the round could send them the seed and all turns so far.
-- Add private rooms, a solo mode and sound.
+- Add private rooms, a solo mode and music.

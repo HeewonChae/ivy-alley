@@ -1,9 +1,11 @@
 import { Board } from "./board.js";
 import { listen } from "./controls.js";
+import { Cues, Quiet } from "./cues.js";
 import { controlsText, Hud, loadFont } from "./hud.js";
 import { bestWith, News } from "./news.js";
 import { RoundPath } from "./path.js";
 import { closedText, refusedText } from "./reasons.js";
+import { Speaker } from "./speaker.js";
 import { Spectator } from "./spectate.js";
 import { Sprites } from "./sprites.js";
 import { fallen } from "./trails.js";
@@ -32,7 +34,7 @@ function logResult({ number, lines }) {
     console.log(`결과 ${number}판: ${texts.join(", ")}`);
 }
 // 방의 알림을 놓치지 않게, 방을 받은 그 자리에서 부른다.
-function start(room, board, hud) {
+function start(room, board, hud, speaker) {
     const path = new RoundPath(room);
     // 화면에 펼친 판과 콘솔에 적은 결과
     let shown = null;
@@ -47,6 +49,8 @@ function start(room, board, hud) {
     // 판이 열리면 있다.
     let spectator;
     let news;
+    let cues;
+    const quiet = new Quiet();
     const letGo = listen(jumpButton, (move) => {
         const { play } = path;
         if (!play || path.away || !fallen(play.me))
@@ -58,33 +62,38 @@ function start(room, board, hud) {
         }
         return false;
     });
-    for (const [id, by] of [["prev", -1], ["next", 1]]) {
-        const button = byId(id);
-        const turn = () => {
-            if (path.play && !path.away && !button.hidden)
-                spectator.turn(path.play.firm.round, by);
-        };
-        // 버튼에서 시작한 손가락과 버튼을 누르는 키는 버튼의 것이다(DESIGN.md의 "Input").
+    // 버튼에서 시작한 손가락과 버튼을 누르는 키는 버튼의 것이다. 뛰는 동안의 스페이스만 담 넘기다(DESIGN.md의 "Input").
+    const listenTo = (button, press) => {
         button.addEventListener("pointerdown", (e) => {
             e.stopPropagation();
             letGo(e.pointerId);
             if (e.button === 0)
-                turn();
+                press();
         });
         // 다른 손가락이 닿아 있으면 브라우저가 click을 보내지 않는다. 그래서 여기서는 키보드의 것만 받는다.
         button.addEventListener("click", (e) => {
             if (e.detail === 0)
-                turn();
+                press();
         });
         button.addEventListener("mousedown", (e) => e.preventDefault());
         button.addEventListener("keydown", (e) => {
-            if (e.code === "Space" && !button.hidden)
+            const running = path.play && !path.result && !fallen(path.play.me);
+            if (e.code === "Space" && !button.hidden && !running)
                 e.stopPropagation();
             else if (e.repeat)
                 e.preventDefault();
         });
+    };
+    listenTo(byId("sound"), () => speaker.toggle());
+    for (const [id, by] of [["prev", -1], ["next", 1]]) {
+        const button = byId(id);
+        listenTo(button, () => {
+            if (path.play && !path.away && !button.hidden)
+                spectator.turn(path.play.firm.round, by);
+        });
     }
     room.on("tick", () => {
+        quiet.tick(performance.now() / 1000);
         const { play, result } = path;
         if (play && play !== shown) {
             at = 0;
@@ -92,6 +101,10 @@ function start(room, board, hud) {
             board.open(play.firm.round, play.me);
             spectator = new Spectator(play.me.id);
             news = new News(play);
+            cues = new Cues(board.trails, news, (sound) => {
+                if (quiet.over(performance.now() / 1000))
+                    speaker.play(sound);
+            });
         }
         else if (play && play.firm.steps > board.trails.steps) {
             const now = performance.now() / 1000;
@@ -123,6 +136,8 @@ function start(room, board, hud) {
         requestAnimationFrame(frame);
         const seconds = Math.max(now - before, 0) / 1000;
         before = now;
+        if (seconds > AWAY_SECONDS)
+            quiet.begin();
         drawPlay(now, seconds);
         const { play, result } = path;
         const away = closed === null && path.away;
@@ -131,6 +146,7 @@ function start(room, board, hud) {
         else
             hud.drawCard(play || result || away ? null : ["다음 판을 기다리는 중", "다음 판이 열리면 함께 출발한다", controlsText()]);
         hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
+        hud.drawSound(speaker.on, closed === null);
         hud.drawAway(away, now);
     }
     function drawPlay(now, seconds) {
@@ -146,10 +162,12 @@ function start(room, board, hud) {
         if (play.stale || step !== play.aheadSteps || away)
             board.foresee(round, at, away, (passed) => path.foresee(step, passed));
         spectator.look(round, seconds);
+        const countdown = path.secondsToStart(now);
+        cues.look(play, at, countdown, spectator.target);
         news.expire(now / 1000);
         const phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
         board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);
-        hud.draw(play, news, phase, round.runners[spectator.target].look, at, path.secondsToStart(now), board.heightOf(play.me.id, at));
+        hud.draw(play, news, phase, round.runners[spectator.target].look, at, countdown, board.heightOf(play.me.id, at));
     }
     show(path);
     requestAnimationFrame(frame);
@@ -170,13 +188,18 @@ function start(room, board, hud) {
         });
     };
 }
+const speaker = new Speaker();
+window.addEventListener("keydown", (e) => {
+    if (e.code === "KeyM" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey)
+        speaker.toggle();
+});
 const [sprites, art] = await Promise.all([Sprites.load("sprites"), Sprites.load("ui"), loadFont()]);
 const hud = new Hud(art);
 const board = new Board(byId("board"), hud, sprites);
 const opened = await window.forkomos?.rooms.match({ ticks: true });
 byId("message").hidden = true;
 if (opened?.ok)
-    start(opened.room, board, hud);
+    start(opened.room, board, hud, speaker);
 else {
     const reason = opened?.reason ?? "방의 스크립트(sdk/v1.js)가 없다";
     console.warn(`방에 들어가지 못했다: ${reason}`);
