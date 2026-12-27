@@ -161,6 +161,6 @@ m.innerHTML = `<div class="changed"><b>바꾼 조건</b> ${c.changed}</div>
 <h2>조작과 점수</h2>${rows([["키보드", c.keys], ["터치", c.touch], ["점수", c.score], ["1등", c.first], ["탈락한 뒤", c.after]])}
 <h2>시제품에서 볼 것</h2>${rows([["계속할 신호", c.go], ["접을 신호", c.stop], ["함께 볼 것", both]])}
 <h2>멀티플레이에서 쓰는 것</h2>${rows(c.multi)}
-<h2>지금 방 기능으로 되는 것과 되지 않는 것</h2>${rows([["되는 것", c.works], ["모자란 것", bullets(c.lacks)], ["확인한 곳", "Forkomos 문서 <code>project-setup/multiplayer</code>, <code>project-setup/leaderboards</code>. 방장, 끊김, 순서는 project-ag의 방 서버 설계 6·7·8절. '따져 본 것'은 문서의 한도로 셈했고 돌려 보지 않았다"]])}
+<h2>지금 방 기능으로 되는 것과 되지 않는 것</h2>${rows([["되는 것", c.works], ["모자란 것", bullets(c.lacks)], ["확인한 곳", "Forkomos 문서 <code>project-setup/multiplayer</code>, <code>project-setup/leaderboards</code>. 방장, 끊김, 순서는 Forkomos 팀의 방 서버 설계(공개되지 않은 문서). '따져 본 것'은 문서의 한도로 셈했고 돌려 보지 않았다"]])}
 <h2>근거</h2>${bullets([...c.refs.map(([n, u, t]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>: ${t}`), c.own, "Forkomos에는 함께 하는 게임으로 표시된 것이 아직 없다(<code>search_games</code>)"])}<p>모두 2026-12-26에 봤다. 소개 글만 읽었고 플레이해 보지는 않았다.</p>`;
 </script></body></html>
