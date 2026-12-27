@@ -56,7 +56,7 @@ These are the game design doc's rules ("판이 보이는 범위와 배율"). Thi
 
 ### Supported window range
 
-The layout is defined for a layout space **300 u wide and 220 u tall or larger** (u is defined in Scale). Below that the game still runs but nothing here is promised. The two numbers were measured on the mock: under 300 u wide the lobby's link box no longer fits, and the result needs 219 u (217 u and the 1 u outer line above and below). They hold the smallest frames a 360 px wide phone gets, 328×246 upright and about 307×230 sideways with the address bar showing. A phone 320 px wide is not a target; it is not blocked either.
+The layout is defined for a layout space **300 u wide and 220 u tall or larger** (u is defined in Scale). Below that the game still runs but nothing here is promised. The two numbers were measured on the mock: under 300 u wide the lobby's link box no longer fits, and the result needs 219 u (217 u and the 1 u outer line above and below). They hold the smallest frames a 360 px wide phone gets, 328×246 upright and about 409×230 sideways with the address bar showing. No frame is as small as 307×230 any more; it stays among the checked sizes as the sample close to the limit. A phone 320 px wide is not a target; it is not blocked either.
 
 Checked sizes (CSS px, DPR):
 
@@ -68,18 +68,17 @@ Checked sizes (CSS px, DPR):
 | Tablet, portrait | 820×1180 (2), 810×1080 (2), 1024×1366 (2) |
 | PC | 1280×720 (1), 1280×800 (1), 1920×1080 (1), 1440×900 (1), 1600×900 (1), 1280×1024 (1), and the browser window of a 13-inch laptop, 1470×840 (2) |
 | 4:3 frame, phone upright | 328×246 (3), 343×257 (2), 358×269 (3), 380×285 (2.625), 398×299 (3) |
-| 4:3 frame, phone sideways | 307×230 (3), 347×260 (3), 373×280 (3), 393×295 (2), 413×310 (3), 443×332 (2.625), 467×350 (3). All but 347×260 are estimates (the screen less the 80 px the page takes above and below) |
+| 16:9 frame, phone sideways | 409×230 (3), 462×260 (3), 498×280 (3), 524×295 (2), 551×310 (3), 590×332 (2.625), 622×350 (3). All are estimates: the height is the screen less the 80 px the page takes above and below, the width is 16:9 of it |
 | 4:3 frame, PC | 640×480 (1), 800×600 (1), 1024×768 (1) |
+| Close to the smallest window, not a frame | 307×230 (3) |
 
-Forkomos opens the game in a frame before full screen. Every frame is 4:3:
+Forkomos opens the game in a frame before full screen. It is 16:9 on a phone held sideways, no taller than fits the screen, and 4:3 everywhere else:
 
 | Frame | Typical size | Layout space | What changes |
 |---|---|---|---|
 | On a phone held upright | 328–398 × 246–299 CSS px | 328–398 × 246–299 u, cell 12 u or 16 u | Short tier (see Layout), and the result in its "line" arrangement with the winner behind the panel. Only 398×299 is taller: regular tier, "tight", the winner beside the panel |
-| On a phone held sideways | about 307–467 × 230–350 CSS px | 307–467 × 230–350 u, cell 16 u or 24 u | Short tier under 270 u tall. The winner is beside the result at 413×310, 443×332 and 467×350 and behind it in the rest |
+| On a phone held sideways | about 409–622 × 230–350 CSS px | 409–622 × 230–350 u, cell 16 u or 24 u | Short tier under 270 u tall (409×230 and 462×260). The winner is beside the result in all of them |
 | On a desktop page | about 640×480 to 1024×768 CSS px | 360–719 × 270–539 u at DPR 1, 420–559 × 315–419 u at DPR 2 | Regular tier; narrow ones use the tight home |
-
-The 4:3 frame on phones is not live yet. Until it is, a phone gets a 16:9 frame 203–242 u tall. Those under 220 u are smaller than the supported range, and under 219 u the result does not fit.
 
 Known limits inside the supported range. c = one cell in u (see Scale); the top band is 36 u tall. Every width, height and overlap here and in "Clear zone" is counted from the size of a panel or chip. The 1 u outer line the game draws outside that size (see Components) is not counted: it reaches 1 u further than these figures, so in any window it can lap 1 u onto a wall cell at the map's edge or onto the edge of a streak mark.
 
@@ -288,10 +287,10 @@ The winner's character. The camera shows the winner, human or AI, in the strip t
 | 2 | Under the panel, full window width. It is `49/24 × c + 25` u tall: the character with its mark and 4 u above and below | Not 1, and `Hu ≥ 314 + 49/12 × c`: 412 u at c = 24. No supported window with c < 24 is that tall |
 | 3 | None: the window centre, behind the panel | The rest |
 
-- Order 3 is every window narrower than 396 u and shorter than 412 u at c = 24, and narrower than 384 u at c < 24. No checked full-screen size is in it; these 4:3 phone frames are: 328×246, 343×257, 358×269 and 380×285 upright, 307×230, 347×260, 373×280 and 393×295 sideways.
+- Order 3 is every window narrower than 396 u and shorter than 412 u at c = 24, and narrower than 384 u at c < 24. No checked full-screen size and no frame of a phone held sideways is in it. The upright phone frames 328×246, 343×257, 358×269 and 380×285 are, and so is 307×230.
 - On this screen the camera is not held at the map's edges (the limits in "How much of the board shows" are for play and spectate): it shows as much of the outside of the map as it takes to put the winner in the strip, wherever on the map the winner stands.
 - What the 4 u rule gives at c = 24, to within 1 u of rounding: the map shows from 460 u wide (440 u in the small tier). In narrower windows it shows from 504 u tall, or from 412 u where `Wu < 360`. The notices show with it from 460 u wide, and in narrower windows from 604 u tall (584 u where `Wu < 360`). Among the checked sizes both are gone at 1280×1024 and in every frame narrower than 460 u, and the three upright tablet sizes show the map without the notices; both show at the rest.
-- Names are cut with "…" at the end; the full name is never wrapped. In a 300 u panel with six-digit scores a human's name has 145 u beside the "0" that everyone but the winner shows and 137 u beside a winner's two-digit streak, and an AI's name 178 u. A narrower panel takes the difference from the name: 96 u is left beside a two-digit streak in the narrowest frame, 307×230. A four-character Korean name (the longest an AI has, 42 u) is always whole.
+- Names are cut with "…" at the end; the full name is never wrapped. In a 300 u panel with six-digit scores a human's name has 145 u beside the "0" that everyone but the winner shows and 137 u beside a winner's two-digit streak, and an AI's name 178 u. A narrower panel takes the difference from the name: beside a two-digit streak 117 u is left in the narrowest frame, 328×246, and 96 u at 307×230. A four-character Korean name (the longest an AI has, 42 u) is always whole.
 - Streaks are the numbers after the round (game design doc, "결과"): the winner's is one more than it was above their head in play, every other human's is 0, and an AI has none. The list, the winner line and the mark above the winner's head on the board show the same number, so that mark goes up by one as the result appears. With no winner every human's is 0. Play and spectate show the number carried into the round.
 - My row has the `MINE` background, from 3 u inside the panel's left edge to 3 u inside its right edge, and a 3 u `ACTION` bar at its left end.
 - Every row has a rank. With no winner, those who were left all went out in the same step and share a rank by rule 13 of the game design doc (two share rank 2, three share rank 3); the one with the higher score is on top, and the list goes on from the next rank.
