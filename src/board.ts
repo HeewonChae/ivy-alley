@@ -96,7 +96,7 @@ export class Board {
   private watched = 0;
   // 판을 가린 단계(실수). 0이면 다 열렸고 COVER_STEPS면 다 가렸다.
   private cover = 0;
-  // 화면의 가운데가 나보다 앞선 만큼(칸). below는 아래 띠 때문에 맵의 아래를 더 보이는 만큼이다.
+  // 화면의 가운데가 나보다 앞선 만큼(칸). below는 구경의 안내 때문에 맵의 아래를 더 보이는 만큼이다.
   private lead = { x: 0, y: 0, below: 0 };
   private leadSpeed = { x: 0, y: 0, below: 0 };
 

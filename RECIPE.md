@@ -5,7 +5,7 @@
 | Choose which way to run, before the start | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
 | Turn | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
 | Jump over walls | `Space` or click the jump button | Tap the jump button |
-| Watch another runner after you are out | `←` `→`, `A` `D` or drag sideways | Swipe left or right |
+| Watch another runner after you are out | `←` `→`, `A` `D`, drag sideways or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
 
 ## Tools
 

@@ -75,15 +75,25 @@ function start(room, board, hud) {
     });
     for (const [id, by] of [["prev", -1], ["next", 1]]) {
         const button = byId(id);
-        button.addEventListener("click", () => {
-            if (path.play && !path.away)
+        const turn = () => {
+            if (path.play && !path.away && !button.hidden)
                 spectator.turn(path.play.firm.round, by);
-        });
+        };
         // 버튼에서 시작한 손가락과 버튼을 누르는 키는 버튼의 것이다(DESIGN.md의 "Input").
-        button.addEventListener("pointerdown", (e) => e.stopPropagation());
+        button.addEventListener("pointerdown", (e) => {
+            e.stopPropagation();
+            letGo(e.pointerId);
+            if (e.button === 0)
+                turn();
+        });
+        // 다른 손가락이 닿아 있으면 브라우저가 click을 보내지 않는다. 그래서 여기서는 키보드의 것만 받는다.
+        button.addEventListener("click", (e) => {
+            if (e.detail === 0)
+                turn();
+        });
         button.addEventListener("mousedown", (e) => e.preventDefault());
         button.addEventListener("keydown", (e) => {
-            if (e.code === "Space")
+            if (e.code === "Space" && !button.hidden)
                 e.stopPropagation();
             else if (e.repeat)
                 e.preventDefault();

@@ -19,7 +19,7 @@ It is made for the multiplayer rooms of Forkomos, a site for browser games. It i
 |---|---|---|
 | Turn (before the start: choose which way to run) | Arrow keys or WASD, or drag | Swipe anywhere |
 | Jump | Space, or click the jump button | Tap the jump button |
-| Watch another runner after you are out | Left / right arrow or A / D, or drag | Swipe left or right |
+| Watch another runner after you are out | Left / right arrow or A / D, or drag, or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
 
 ## Run and check
 
