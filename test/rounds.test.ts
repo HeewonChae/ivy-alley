@@ -109,10 +109,18 @@ const crownNobody = (play: Play) => {
 const carriedIn = (play: Play) => play.firm.round.runners.map(({ carried, streak }) => [carried, streak]);
 const nobody = Array.from({ length: RUNNERS }, () => [0, 0]);
 
-test("첫 판은 방에 들어온 지 네 박자 안에 열리고, 세 판을 내리 뛰어도 판마다 합과 판 머리와 결과가 창마다 같다", () => {
+const seedsIn = (stage: Stage) => stage.room.log.flatMap(({ told }) => told.filter((each) => each.name === "shared" && each.key === ROOM_KEY));
+
+test("빈 방에서는 방장이 씨앗을 한 번 쓰고, 첫 판이 들어온 지 네 박자 안에 열린다", () => {
   const stage = new Stage(3, { shared: {} });
   stage.toRound(1);
   assert.ok(stage.room.now <= 4);
+  assert.equal(seedsIn(stage).length, 1);
+  agreed(stage.screens.map(({ path }) => path.play!.firm.round.checksum()));
+});
+
+test("세 판을 내리 뛰어도 판마다 합과 판 머리와 결과가 창마다 같다", () => {
+  const stage = new Stage(3);
   stage.until(() => {
     // 자리마다 다른 때에 꺾는다.
     for (const { path, window } of stage.screens) {
@@ -126,11 +134,10 @@ test("첫 판은 방에 들어온 지 네 박자 안에 열리고, 세 판을 �
   const results = agreed(stage.screens.map(({ results }) => Object.values(results).map(({ number, lines }) => ({ number, lines: lines.map(({ mine, ...line }) => line) }))));
   assert.deepEqual(results.map(({ number, lines }) => [number, lines.length]), [[1, 10], [2, 10], [3, 10]]);
   for (const number of [1, 2, 3]) {
-    const { path: { play }, sums, results: mine } = stage.screens[1]!;
+    const { sums, results: mine } = stage.screens[1]!;
     assert.ok(sums[number]!.length > 50);
     assert.deepEqual(mine[number]!.lines.filter((line) => line.mine).map(({ name }) => name), ["player-1"]);
     if (number > 1) assert.equal(opened[number]! - opened[number - 1]!, 20 + Math.ceil((sums[number - 1]!.length * 10) / 6) + RESULT_TICKS);
-    assert.ok(play);
   }
   // 등수가 같으면 점수가 높은 쪽이 위다.
   for (const { lines } of results) {
@@ -369,7 +376,6 @@ test("첫 판도 방장이 쓰지 못하면 다음 차례가 열고, 판이 끝�
 });
 
 test("방의 씨앗은 방장이 한 번 쓰고, 쓰기 전에 방장이 나가면 새 방장이 쓴다", () => {
-  const seeds = (stage: Stage) => stage.room.log.flatMap(({ told }) => told.filter((each) => each.name === "shared" && each.key === ROOM_KEY));
   const stage = new Stage(2, { shared: {} });
   const [first] = stage.screens as [Screen];
   let tried = 0;
@@ -378,10 +384,10 @@ test("방의 씨앗은 방장이 한 번 쓰고, 쓰기 전에 방장이 나가�
     return { sent: true };
   };
   stage.tick(3);
-  assert.deepEqual([tried, seeds(stage).length], [1, 0]);
+  assert.deepEqual([tried, seedsIn(stage).length], [1, 0]);
   stage.leave(first);
   stage.toRound(1);
-  assert.equal(seeds(stage).length, 1);
+  assert.equal(seedsIn(stage).length, 1);
   assert.notEqual(readRoom(stage.screens[0]!.window.shared[ROOM_KEY]), null);
 });
 
