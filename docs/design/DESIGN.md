@@ -23,7 +23,7 @@ What matters most on each screen, most important first (the "중요한 차례" c
 | Home | Join, controls line, logo, private room, code, solo. While they show: progress is first, the reason line second |
 | Private room lobby | Start (host) or waiting for the host, invite link, code, head count, controls line |
 | Play | Board, my ring, jump and how full it is, countdown guide, start arrow, streak marks, my score, alive count, map, notices, gain, sound, solo |
-| Spectate | Board (or "waiting for the board"), my result (first for `SPECTATE_AFTER_SECONDS`), spectate guide, then alive count, map, notices, streak marks, sound and solo |
+| Spectate | Board (or "waiting for the board"), my rank and my result (first for `SPECTATE_AFTER_SECONDS`), spectate guide, then alive count, map, notices, streak marks, sound and solo |
 | Result | Winner, list of ten, my result, time to next round, then map, notices, sound and solo |
 | Any room screen | Reconnecting is first while it shows |
 
@@ -229,16 +229,19 @@ Keyboard devices keep the jump button (it shows how far the jump has filled up a
 
 ### Spectate
 
-Map panel with the alive count, notices, tools and streak marks as in play; in a solo round the solo tool is there too. No score strip, no jump, no ring. The one I follow can be a human or an AI. An AI has no streak mark, so once every human is out the board shows none. Who I follow first, who comes next when the one I follow goes out, and the order the switch goes through are rules of the game design doc ("구경"); this file only places them.
+Map panel with the alive count, notices, tools and streak marks as in play; in a solo round the solo tool is there too. Where the score strip was stands my rank (someone who was not eliminated has nothing there). No jump, no ring. The one I follow can be a human or an AI. An AI has no streak mark, so once every human is out the board shows none. Who I follow first, who comes next when the one I follow goes out, and the order the switch goes through are rules of the game design doc ("구경"); this file only places them.
+
+The mock still draws a large "탈락" and the rank inside "my result". For my rank, my result and the notices of the short tier this section wins.
 
 | Thing | Place | Size |
 |---|---|---|
-| My result | Bottom band, left | Two lines: rank, score, streak / what I hit. "탈락" in 24 u above them for the first `SPECTATE_AFTER_SECONDS`. Short tier: one line in `panel-low`, the cause as icons; while "탈락" shows it is a `panel`, 56 u tall |
+| My rank | The place of the score strip: right of the map panel, 4 u gap, top at `EDGE`. From the moment I am eliminated until the result. It takes the strip's place at once, without motion. It is the rank of the settled round, never a predicted one | "7등", built like the score strip: `panel-low`, 24 u tall, width by content ("10등" = 44 u), the number in `VALUE` |
+| My result | Bottom band, left | Two lines: score, streak / what I hit. Short tier: one line in `panel-low`: score, streak, crash icon, the cause as an icon |
 | Spectate guide | Bottom band, right, also when there is no "my result" (someone who joined mid-round or came back). Stack tier: bottom left, under my result when there is one. Not shown for the first `SPECTATE_AFTER_SECONDS` after I am eliminated | Two lines: why I am watching ("구경 중", "판이 도는 중에 들어왔다" or "끊겼다 돌아왔다") and "다음 판부터 뛴다", 12 u apart / the portrait of the one I follow between the two switch icons, and how to switch. Short tier: one line in `panel-low`, with the follow icons first (284 u at its longest) |
 | Notices | As in play. A notice whose place comes within 4 u of the bottom band is not shown; it is not moved. That happens to the third one where the band stacks and `Hu < 292` (280 where `Wu < 360`) | Same |
-| Notices (short tier) | In the top band, right of the map panel, side by side | `MAP` wide each |
+| Notices (short tier) | In the top band, side by side, the first 4 u right of my rank (of the map panel where there is none). One that comes within 4 u of a tool is not shown: the second one, in a solo round narrower than 324 u beside "10등" | `MAP` wide each |
 | Camera | The one I follow stays in the centre of the window, up to the camera's limits. The camera never leads here: the lead (`VIEW_LEAD_CELLS`) is for the one who steers, and here it would put the character behind the bottom band in some windows (1180×820, the 800×600 frame, the low phone frames) | — |
-| Board under the bottom band | The camera's lower limit is counted from the top of the bottom band, not from the bottom of the window: below the map it shows as much more as the band is tall, so the bottom row of the map stops above "my result" and the guide, and the one I follow is not behind them. Only this limit moves: the camera's values and its limits at the top and the sides stay as they are, and play keeps its own limit | The band's height: its tallest panel, or all of them where they stack, plus `EDGE`. With `EDGE` at 8 u: 61 u with two-line panels, 85 u with "탈락", 118 u where two panels stack. In the short tier: 30 u with one one-line panel, 58 u with two stacked, 62 u with "탈락" |
+| Board under the bottom band | The camera's lower limit is counted from the top of the bottom band, not from the bottom of the window: below the map it shows as much more as the band is tall, so the bottom row of the map stops above "my result" and the guide, and the one I follow is not behind them. Only this limit moves: the camera's values and its limits at the top and the sides stay as they are, and play keeps its own limit | The band's height: its tallest panel, or all of them where they stack, plus `EDGE`. With `EDGE` at 8 u: 61 u with two-line panels, 118 u where two stack. In the short tier: 30 u with one-line panels, 58 u where two stack. Until the guide shows there is one panel, so nothing stacks |
 | Waiting for the board | Centred panel on a plain ground instead of the board. It is also what shows, with no time on it, after a round that was thrown away without a result, until the next round opens (game design doc, "여럿이 하는 판"). While the connection is lost it gives way to the reconnecting panel, which stands in the same place. Until home exists, a room that closed or could not be joined shows its reason in the same kind of panel | Up to 340 u wide |
 
 ### Result
@@ -377,7 +380,7 @@ The middle step of each owner's ramp, except where it comes too close to `MAP_GR
 | Source | `web/static/woff2/Pretendard-SemiBold.woff2` in `Pretendard-1.3.9.zip`, from the releases of `orioncactus/pretendard` on GitHub. 785,856 bytes, SHA-256 `c863f76a7de5c1ddc1ed8b2fa794964530774592c4f31407a84e2a2ae93f17f0` |
 | Coverage | All 11,172 Hangul syllables, the 95 printable ASCII characters and "…" |
 | Shipping | The game bundles the WOFF2 **exactly as received**: `game/fonts/Pretendard-SemiBold.woff2`, with the licence text as received (`Pretendard-LICENSE.txt`) beside it. No subset and no edit: the name is reserved, so a changed file may not carry it. If the game is built, the built folder has to hold both files too. The top of this repo holds no OFL file: two licence files there make GitHub report the licence as unknown, and the Forkomos deploy is then refused (`license_required`). This repo's README names the font's maker, where it was taken from and its licence (Forkomos doc `licenses/rights`). The font stays under OFL 1.1; it does not become MIT with the game code and art |
-| Sizes | 12 u (everything) and 24 u (join and start buttons, "1등", "탈락", room code, code field, titles). Nothing else |
+| Sizes | 12 u (everything) and 24 u (join and start buttons, "1등", room code, code field, titles). Nothing else |
 | Line | 16 u for 12 u text on one line, 18 u for each line where it runs over two or more, 24 u for 24 u text |
 | Rendering | Drawn at `size × U` device px over the art, smooth (anti-aliased), never drawn small and enlarged. The start of a line and its baseline snap to device px |
 | Middle | Inside a CSS line box Hangul and digits sit in the middle. On a canvas the baseline goes 0.36 em under the middle |
@@ -395,7 +398,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Component | Shape and size | States | Sits on | Art or code |
 |---|---|---|---|---|
 | Panel (`panel`) | Plaster wall: 4 u of tiles and 1 u of shade along the top, 1 u of shade on the right, 2 u of shade and a 1 u end line at the bottom; ivy with a flower at the top right corner, ivy at the bottom left. The game draws a 1 u `LINE` around it, outside the panel's size, leaving out its four 1 u corners. Smallest 20 × 30 u. Padding depends on the use (table below) | One | Board (any ground), `SCRIM` | Art: 1 frame. Outer line: code |
-| Low panel (`panel-low`) | The same wall for panels under 30 u tall: 2 u of tiles, 1 u of shade on the right, a 1 u end line at the bottom, no ivy. Same outer line. Smallest 20 × 22 u. Score strip, notices, countdown controls line, and the one-line "my result" and guide of spectate in the short tier. Width of a one-line panel: `ceil((text + 12) / 8) × 8 + 4` u, its content centred | One | Board | Art: 1 frame. Outer line: code |
+| Low panel (`panel-low`) | The same wall for panels under 30 u tall: 2 u of tiles, 1 u of shade on the right, a 1 u end line at the bottom, no ivy. Same outer line. Smallest 20 × 22 u. Score strip, my rank in spectate, notices, countdown controls line, and the one-line "my result" and guide of spectate in the short tier. Width of a one-line panel: `ceil((text + 12) / 8) × 8 + 4` u, its content centred | One | Board | Art: 1 frame. Outer line: code |
 | Primary button (`button-primary`) | Ivy green, 1 u outline with 3 u cut corners, 4 u of light at the top, 4 u of shade at the bottom. 52 u tall with 24 u text (46 u in the tight home, 44 u in the short lobby). The middle of its text is at `(height − 3) / 2` | Normal, pressed (2 u of shade at the top and 1 u of light at the bottom instead, content 3 u lower), disabled (shared) | `PAPER` | Art: 2 frames |
 | Button (`button`) | `BUTTON` fill, same build with 1 u of light at the top. 44 u tall, 10 u side padding. Also the 28 u tools (5 u side padding; the icon is 5 u from the top) | Normal, pressed, disabled (shared), focused | `PAPER`, board (tools) | Art: 2 frames |
 | Disabled button (`button-disabled`) | `SPENT` fill, `SPENT_DARK` outline, no light and no shade. Content 1 u lower, in `ON_SPENT` | One | `PAPER` | Art: 1 frame |
@@ -426,7 +429,7 @@ Padding, from the edge of the panel (its frame counted in, its outer line not):
 | Text panels: my result and guide in spectate, waiting for the board, reconnecting | 9 u / 8 u (7 u / 7 u in the short tier) | 11 u |
 | Result panel | 9 u / 8 u in regular, 7 u / 7 u in tight, 7 u / 6 u in line | 11 u |
 | Home card and lobby card | 11 u (7 u in the tight home and the short lobby) | 11 u (7 u in the tight home, 9 u in the short lobby) |
-| One-line panels: score strip, countdown controls line, spectate's one-line panels | 24 u tall, content in the middle | 6 u or more, from the width formula of `panel-low` |
+| One-line panels: score strip, my rank in spectate, countdown controls line, spectate's one-line panels | 24 u tall, content in the middle | 6 u or more, from the width formula of `panel-low` |
 | Notice | 22 u tall, content 3 u from the top | Content in the middle |
 | Map panel | The map square is 6 u from the edge | The same |
 

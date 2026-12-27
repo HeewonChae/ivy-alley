@@ -1,5 +1,5 @@
 // 판 위에 겹치는 화면(DESIGN.md의 "Play", "Spectate", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
-import { bandHeight, BIG_ROW, GAP, jumpFilled, LOW_HEIGHT, measure, ROW, textPad } from "./layout.ts";
+import { bandHeight, GAP, jumpFilled, LOW_HEIGHT, measure, ROW, textPad } from "./layout.ts";
 import { crashText, type Cause, type News, type Notice } from "./news.ts";
 import type { Play } from "./path.ts";
 import { layer, lookOf, type Sprite, type Sprites } from "./sprites.ts";
@@ -8,6 +8,7 @@ import { ACTION, ACTION_DARK, INK, LINE, NIGHT, ON_ACTION, ON_SPENT, RUNNERS, ST
 // 아래의 길이는 모두 u다.
 const TEXT = 12;
 const BIG = 24;
+const BIG_ROW = 24;
 // 글의 크기에 대한 비율
 const BASELINE = 0.36;
 const DIGIT = 0.6416;
@@ -38,7 +39,7 @@ type Words = [text: string, color: string][];
 type Pen = CanvasRenderingContext2D;
 // 한 줄에 놓는 것. 폭은 기기의 픽셀이고 높이는 u다. middle은 줄의 가운데다.
 interface Row { width: number; height: number; write: (g: Pen, left: number, middle: number) => void }
-// out은 방금 탈락해 "탈락"이 보이는 동안, watch는 그 뒤의 구경, over는 결과가 보이는 동안이다.
+// out은 방금 탈락해 안내가 아직 없는 구경, watch는 그 뒤의 구경, over는 결과가 보이는 동안이다.
 export type Phase = "run" | "out" | "watch" | "over";
 const spectating = (phase: Phase) => phase === "out" || phase === "watch";
 
@@ -154,7 +155,7 @@ export class Hud {
 
   // 구경의 아래 띠가 창의 아래 끝에서 차지하는 높이(기기의 픽셀)
   bandBelow(phase: Phase) {
-    return spectating(phase) ? this.inset.bottom + bandHeight(this.tier, phase === "out") * this.u : 0;
+    return spectating(phase) ? this.inset.bottom + bandHeight(this.tier, phase === "watch") * this.u : 0;
   }
 
   // 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
@@ -186,13 +187,12 @@ export class Hud {
   // 판이 있을 때 프레임마다 부른다. followed는 따라가는 쪽의 생김새 번호, at은 화면의 걸음, countdown은 출발까지 남은 초, myHeight는 창에서 내 가운데의 높이다.
   draw(play: Play, news: News, phase: Phase, followed: number, at: number, countdown: number, myHeight: number) {
     const waiting = play.aheadSteps === 0;
-    const running = phase === "run";
     this.drawPanel(news.alive);
+    this.drawStrip(phase, spectating(phase) ? play.me.rank! : news.score, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
     this.drawNotices(news.notices, phase);
     this.drawMine(play.me, news.crash, phase);
     this.drawFollow(followed, phase);
-    this.drawScore(running ? news.score : null, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
-    this.drawGuide(play, running && waiting, myHeight);
+    this.drawGuide(play, phase === "run" && waiting, myHeight);
     this.drawJump(Math.floor(JUMP_SIZE * jumpFilled(play.ahead.runners[play.me.id]!, at - play.aheadSteps)));
   }
 
@@ -261,17 +261,18 @@ export class Hud {
     write(g, left + (ICON + COUNT_GAP) * u, middle * u);
   }
 
-  // 점수 띠와 그 옆의 자리
-  private drawScore(score: number | null, chip: string) {
+  // 점수 띠와 그 옆의 자리. 구경하는 동안에는 점수 띠에 내 등수가 보인다.
+  private drawStrip(phase: Phase, value: number, chip: string) {
     const strip = canvasOf("strip");
     const slot = canvasOf("chip");
-    strip.hidden = score === null;
-    slot.hidden = score === null || chip === "";
+    strip.hidden = phase === "over";
+    slot.hidden = phase !== "run" || chip === "";
+    const unit = spectating(phase) ? "등" : "점";
     const { inset, tier: { EDGE, MAP }, u } = this;
     const x = inset.left + (EDGE + MAP + GAP) * u;
     const y = inset.top + EDGE * u;
-    if (!strip.hidden && !this.same(strip, `${score}`)) {
-      const { width, write } = line([[`${score}`, VALUE], ["점", INK]], u);
+    if (!strip.hidden && !this.same(strip, `${value}${unit}`)) {
+      const { width, write } = line([[`${value}`, VALUE], [unit, INK]], u);
       this.stripWidth = lowPanelWidth(width / u);
       write(this.panel(strip, "panel-low", x, y, this.stripWidth, LOW_HEIGHT), (this.stripWidth * u - width) / 2, (LOW_HEIGHT / 2) * u);
     }
@@ -289,7 +290,7 @@ export class Hud {
 
   private drawNotices(notices: Notice[], phase: Phase) {
     const { height, inset, tier: { EDGE, MAP, notices: most, short }, u } = this;
-    // 낮은 창의 구경에서는 아래 띠에 자리를 내주고 지도의 오른쪽에 나란히 선다.
+    // 낮은 창의 구경에서는 아래 띠에 자리를 내주고 등수의 오른쪽에 나란히 선다.
     const beside = short && spectating(phase);
     const lowest = height - this.bandBelow(phase) - GAP * u;
     const shown = notices.slice(-most);
@@ -301,7 +302,7 @@ export class Hud {
     }
     shown.forEach((notice, i) => {
       const slip = this.slips.get(notice) ?? document.createElement("canvas");
-      const x = EDGE + (beside ? MAP + GAP + i * (MAP + NOTICE.gap) : 0);
+      const x = EDGE + (beside ? MAP + GAP + this.stripWidth + GAP + i * (MAP + NOTICE.gap) : 0);
       const y = EDGE + (beside ? 0 : MAP + ALIVE_HEIGHT + GAP + i * (NOTICE.height + NOTICE.gap));
       slip.hidden = inset.top + (y + NOTICE.height) * u > lowest;
       if (this.same(slip, `${i} ${beside}`)) return;
@@ -320,15 +321,14 @@ export class Hud {
     return typeof cause === "object" ? this.heads[cause.look]! : this.art.named(cause === "exit" ? "icon-exit" : `icon-cause-${cause}`);
   }
 
-  private drawMine({ rank, score, streak, look }: Play["me"], crash: News["crash"], phase: Phase) {
+  private drawMine({ score, streak, look }: Play["me"], crash: News["crash"], phase: Phase) {
     const mine = canvasOf("mine");
     mine.hidden = !spectating(phase);
     if (mine.hidden || crash === null) return;
     const { height, inset, tier: { EDGE, short }, u } = this;
-    if (this.same(mine, `${phase} ${rank} ${score} ${streak} ${JSON.stringify(crash)}`)) return;
+    if (this.same(mine, `${phase} ${score} ${streak} ${JSON.stringify(crash)}`)) return;
     const gap = GAP * u;
     const numbers = [
-      line([[`${rank}`, VALUE], ["등", INK]], u),
       line([[`${score}`, VALUE], ["점", INK]], u),
       joined([icon(this.art.named("icon-streak"), u), line([[`${streak}`, VALUE]], u)], COUNT_GAP * u),
     ];
@@ -337,7 +337,6 @@ export class Hud {
     const rows = short
       ? [joined([...numbers, icon(this.art.named("icon-crash"), u), face], gap)]
       : [joined(numbers, gap), typeof crash === "object" && crash.look !== look ? joined([face, text], gap) : text];
-    if (phase === "out") rows.unshift(line([["탈락", INK]], u, BIG));
     // 단이 쌓이면 안내의 위에 온다.
     this.textPanel(mine, rows, () => [inset.left + EDGE * u, height - this.bandBelow(phase)]);
   }

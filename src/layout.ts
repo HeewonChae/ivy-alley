@@ -7,7 +7,6 @@ import { REGULAR, SMALL, VIEW_CELLS } from "./tuning.ts";
 export const LOW_HEIGHT = 24;
 export const GAP = 4;
 export const ROW = 18;
-export const BIG_ROW = 24;
 
 export const boardScale = (width: number, height: number) => Math.max(1, Math.round(Math.min(width, height) / (VIEW_CELLS * CELL)));
 
@@ -20,13 +19,11 @@ export function measure(width: number, height: number, dpr: number) {
 // 글이 든 판의 위아래 여백
 export const textPad = (short: boolean) => (short ? { top: 7, bottom: 7 } : { top: 9, bottom: 8 });
 
-// 구경의 아래 띠가 창의 아래 끝에서 차지하는 높이. fresh면 방금 탈락해 "탈락"이 보인다.
-export function bandHeight({ EDGE, short, stack }: Pick<ReturnType<typeof measure>, "EDGE" | "short" | "stack">, fresh: boolean) {
+// 구경의 아래 띠가 창의 아래 끝에서 차지하는 높이. guided면 구경의 안내가 있다.
+export function bandHeight({ EDGE, short, stack }: Pick<ReturnType<typeof measure>, "EDGE" | "short" | "stack">, guided: boolean) {
   const { top, bottom } = textPad(short);
-  const rows = short ? ROW : 2 * ROW;
-  if (fresh) return EDGE + top + BIG_ROW + rows + bottom;
-  const panel = short ? LOW_HEIGHT : top + rows + bottom;
-  return EDGE + (stack ? 2 * panel + GAP : panel);
+  const panel = short ? LOW_HEIGHT : top + 2 * ROW + bottom;
+  return EDGE + (stack && guided ? 2 * panel + GAP : panel);
 }
 
 // 담 넘기가 다시 찬 만큼(0~1). 넘은 걸음에 비어 있고, 다시 넘을 수 있는 걸음에 다 찬다. since는 마지막 걸음에서 더 간 만큼이다.

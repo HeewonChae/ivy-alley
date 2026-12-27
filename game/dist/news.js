@@ -29,7 +29,7 @@ export class News {
     gain = 0;
     // 내가 탈락했으면 부딪힌 것
     crash = null;
-    // 방금 탈락해 "탈락"이 보인다.
+    // 방금 탈락해 구경의 안내가 아직 없다.
     fresh = false;
     freshUntil = 0;
     gainUntil = 0;

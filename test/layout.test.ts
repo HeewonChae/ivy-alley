@@ -27,9 +27,9 @@ for (const [name, width, height, dpr, u, tier, notices, short, stack] of SIZES) 
 }
 
 test("구경의 아래 띠의 높이는 DESIGN.md의 \"Spectate\"의 것이다", () => {
-  const heights = (EDGE: number, short: boolean) => [false, true].flatMap((stack) => [true, false].map((fresh) => bandHeight({ EDGE, short, stack }, fresh)));
-  assert.deepEqual(heights(8, false), [85, 61, 85, 118]);
-  assert.deepEqual(heights(6, true), [62, 30, 62, 58]);
+  const heights = (EDGE: number, short: boolean) => [false, true].flatMap((stack) => [false, true].map((guided) => bandHeight({ EDGE, short, stack }, guided)));
+  assert.deepEqual(heights(8, false), [61, 61, 61, 118]);
+  assert.deepEqual(heights(6, true), [30, 30, 30, 58]);
 });
 
 test("담 넘기는 넘은 걸음에 비어 있고, 달리는 동안 걸음의 사이에도 차오른다", () => {
