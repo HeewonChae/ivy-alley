@@ -22,18 +22,18 @@ interface Atlas {
 
 export const layer = (width = 0, height = width) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
 
-// 생김새의 번호가 줄의 차례다. color는 지도 위의 점에 쓴다. 캐릭터의 그림은 아직 둘이라 번갈아 쓴다(#42).
+// 생김새의 번호가 줄의 차례다. color는 지도 위의 점에 쓴다.
 const LOOKS = [
-  { character: "wizard", wall: "orange", color: "#ee7a2c" },
-  { character: "postman", wall: "red", color: "#cf3140" },
+  { character: "fox", wall: "orange", color: "#ee7a2c" },
+  { character: "pirate", wall: "red", color: "#cf3140" },
   { character: "wizard", wall: "purple", color: "#7d50c8" },
   { character: "postman", wall: "blue", color: "#5f99ec" },
-  { character: "wizard", wall: "pink", color: "#ee82b0" },
-  { character: "postman", wall: "teal", color: "#4cc6a6" },
-  { character: "wizard", wall: "yellow", color: "#f4c232" },
-  { character: "postman", wall: "white", color: "#f1e6da" },
-  { character: "wizard", wall: "black", color: "#17131f" },
-  { character: "postman", wall: "sky", color: "#7dcdec" },
+  { character: "ribbon", wall: "pink", color: "#ee82b0" },
+  { character: "frog", wall: "teal", color: "#4cc6a6" },
+  { character: "straw", wall: "yellow", color: "#f4c232" },
+  { character: "chef", wall: "white", color: "#f1e6da" },
+  { character: "tophat", wall: "black", color: "#17131f" },
+  { character: "bobble", wall: "sky", color: "#7dcdec" },
 ];
 export const lookOf = (look: number) => LOOKS[look]!;
 

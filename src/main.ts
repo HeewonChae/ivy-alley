@@ -197,7 +197,7 @@ function start(room: RoomLike, board: Board, hud: Hud) {
 }
 
 const [sprites, art] = await Promise.all([Sprites.load("sprites"), Sprites.load("ui"), loadFont()]);
-const hud = new Hud(art, sprites);
+const hud = new Hud(art);
 const board = new Board(byId("board") as HTMLCanvasElement, hud, sprites);
 const opened = await window.forkomos?.rooms.match({ ticks: true });
 if (opened?.ok) start(opened.room, board, hud);
