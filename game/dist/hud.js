@@ -29,6 +29,8 @@ const GUIDE = { top: 46, lower: 20 };
 const JUMP_SIZE = 64;
 const LABEL = { middle: 34 };
 const PRESS_DROP = 3;
+// 사이트의 전체 화면 버튼이 창의 오른쪽 아래에서 차지하는 만큼(CSS px)
+const SITE_CORNER = 52;
 // 구경의 안내. 버튼은 side×side, 얼굴 판은 face×side, 그 안의 얼굴은 portrait×portrait이고, 그림의 가운데는 버튼의 위 끝에서 middle만큼 아래다.
 const SWITCH = { side: 44, face: 52, portrait: 32, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
 // 소리 버튼의 그림은 side×side고, 그 가운데에 두고 누르는 넓이는 target×target이다. icon은 그림의 위 끝에서 아이콘까지다.
@@ -179,7 +181,8 @@ export class Hud {
         const top = this.inset.top + EDGE * u;
         this.size(this.map.canvas, left + MAP_PAD * u, top + MAP_PAD * u, (MAP - 2 * MAP_PAD) * u, (MAP - 2 * MAP_PAD) * u);
         const target = (JUMP_SIZE + 2 * JUMP_PAD) * u;
-        this.put(this.jump, this.width - this.inset.right - EDGE * u - target, this.height - this.inset.bottom - EDGE * u - target, target, target);
+        const below = Math.max(this.inset.bottom + EDGE * u, Math.ceil(SITE_CORNER * devicePixelRatio));
+        this.put(this.jump, this.width - this.inset.right - EDGE * u - target, this.height - below - target, target, target);
         this.size(canvasOf("jump-face"), JUMP_PAD * u, JUMP_PAD * u, JUMP_SIZE * u, JUMP_SIZE * u);
         const middle = Math.round(this.width / 2);
         for (const { button, toward } of this.switches) {
