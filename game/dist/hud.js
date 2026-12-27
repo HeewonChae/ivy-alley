@@ -1,6 +1,6 @@
 // 판 위에 겹치는 화면(DESIGN.md의 "Play", "Spectate", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
 import { jumpFilled, measure } from "./layout.js";
-import { layer, lookOf } from "./sprites.js";
+import { layer } from "./sprites.js";
 import { ACTION, ACTION_DARK, INK, LINE, NIGHT, ON_ACTION, ON_SPENT, RUNNERS, STEP_MS, VALUE } from "./tuning.js";
 // 아래의 길이는 모두 u다.
 const TEXT = 12;
@@ -11,8 +11,6 @@ const BASELINE = 0.36;
 const DIGIT = 0.6416;
 const CORNER = 8;
 const ICON = 16;
-// 달리는 그림에서 모자와 얼굴만 드는 네모(배치하는 단위). 맨 윗줄은 그림 사이의 빈 줄이다.
-const HEAD = { x: 2, y: -1, size: 32 };
 const LOW_HEIGHT = 24;
 const GAP = 4;
 const ROW = 18;
@@ -31,15 +29,15 @@ const GUIDE = { top: 46, lower: 20 };
 const JUMP_SIZE = 64;
 const LABEL = { middle: 34 };
 const PRESS_DROP = 3;
-// 구경의 안내. 버튼은 side×side, 얼굴 판은 face×side이고, 그림의 가운데는 버튼의 위 끝에서 middle만큼 아래다.
-const SWITCH = { side: 44, face: 52, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
+// 구경의 안내. 버튼은 side×side, 얼굴 판은 face×side, 그 안의 얼굴은 portrait×portrait이고, 그림의 가운데는 버튼의 위 끝에서 middle만큼 아래다.
+const SWITCH = { side: 44, face: 52, portrait: 32, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
 // flame은 불꽃의 오른쪽 끝이다.
 const MARK = { height: 16, base: 14, digit: 10, flame: 11 };
 const FONT_SECONDS = 8;
 const spectating = (phase) => phase === "out" || phase === "watch";
 const byId = (id) => document.getElementById(id);
 const canvasOf = (id) => byId(id);
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
+export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const keys = matchMedia("(hover: hover) and (pointer: fine)");
 const ruler = layer();
 export const controlsText = () => (keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘는다" : "밀어서 꺾고, 버튼으로 담을 넘는다");
@@ -99,10 +97,6 @@ export class Hud {
     // 위쪽 띠의 아래 끝(기기의 픽셀)
     band = 0;
     art;
-    // 생김새 번호마다의 얼굴. 얼굴 그림이 오기 전까지 달리는 그림에서 자른다.
-    heads;
-    // 안내에 크게 놓는 얼굴. 그림의 크기 그대로다.
-    faces;
     slips = new Map();
     marks = new Map();
     jump = byId("jump");
@@ -123,15 +117,8 @@ export class Hud {
     height = 0;
     inset = { left: 0, top: 0, right: 0, bottom: 0 };
     tier = measure(1, 1, 1);
-    constructor(art, runners) {
+    constructor(art) {
         this.art = art;
-        const headsOf = (wide) => Array.from({ length: RUNNERS }, (_, look) => art.make(wide, wide, 0, 0, (g, dots) => {
-            const { art: sheet, x, y } = runners.named(`${lookOf(look).character}-run-down-0`);
-            const size = HEAD.size * runners.dots;
-            g.drawImage(sheet, x + HEAD.x * runners.dots, y + HEAD.y * runners.dots, size, size, 0, 0, wide * dots, wide * dots);
-        }));
-        this.heads = headsOf(ICON);
-        this.faces = headsOf(HEAD.size);
         for (const button of [this.jump, ...this.switches.map(({ button }) => button)]) {
             button.addEventListener("pointerdown", (e) => this.presses.set(e.pointerId, button));
         }
@@ -301,9 +288,9 @@ export class Hud {
             const g = this.panel(slip, "panel-low", inset.left + EDGE * u, inset.top + y * u, MAP, NOTICE.height);
             const { look, cause } = notice;
             const icon = (name) => this.art.named(name);
-            const why = typeof cause === "object" ? this.heads[cause.look] : icon(cause === "exit" ? "icon-exit" : `icon-cause-${cause}`);
+            const why = icon(typeof cause === "object" ? `face-${cause.look}` : cause === "exit" ? "icon-exit" : `icon-cause-${cause}`);
             const left = (MAP - 2 * NOTICE.every - ICON) / 2;
-            [this.heads[look], icon("icon-crash"), why].forEach(({ image }, k) => g.drawImage(image, (left + k * NOTICE.every) * u, NOTICE.top * u));
+            [icon(`face-${look}`), icon("icon-crash"), why].forEach(({ image }, k) => g.drawImage(image, (left + k * NOTICE.every) * u, NOTICE.top * u));
             if (this.slips.has(notice))
                 return;
             this.slips.set(notice, slip);
@@ -324,7 +311,11 @@ export class Hud {
         if (!this.same(follow, `${followed}`)) {
             const x = Math.round(this.width / 2) - (SWITCH.face / 2) * u;
             const g = this.panel(follow, "panel-low", x, this.height - this.bandBelow(phase), SWITCH.face, SWITCH.side);
-            g.drawImage(this.faces[followed].image, ((SWITCH.face - HEAD.size) / 2) * u, ((SWITCH.side - HEAD.size) / 2) * u);
+            const { art, x: from, y: top, w, h } = this.art.named(`face-${followed}`);
+            const { dots } = this.art;
+            const size = SWITCH.portrait * u;
+            g.imageSmoothingEnabled = false;
+            g.drawImage(art, from, top, w * dots, h * dots, ((SWITCH.face - SWITCH.portrait) / 2) * u, ((SWITCH.side - SWITCH.portrait) / 2) * u, size, size);
         }
         for (const { button, toward, icon, key } of this.switches) {
             const picture = button.firstElementChild;

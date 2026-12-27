@@ -48,4 +48,3 @@ The build must:
 - Change `src/tuning.ts` first: `GRID_CELLS`, `VIEW_CELLS`, `AI_ORDER`. `TICKS_PER_SECOND` must match `data-rooms-tick` in `game/index.html`.
 - Let people who join late watch the round. They only see a waiting message now. A browser that has the round could send them the seed and all turns so far.
 - Add private rooms, a solo mode and sound.
-- Draw more runners. `LOOKS` in `src/sprites.ts` still shares two characters among ten.

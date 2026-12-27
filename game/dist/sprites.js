@@ -8,20 +8,22 @@ export const SHADOW = "#b9a9d3";
 const EMPTY_BELOW = 2;
 const SHADOW_THICKNESS = 3;
 export const layer = (width = 0, height = width) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
-// 생김새의 번호가 줄의 차례다. color는 지도 위의 점에 쓴다. 캐릭터의 그림은 아직 둘이라 번갈아 쓴다(#42).
+// 생김새의 번호가 줄의 차례다. color는 지도 위의 점에 쓴다.
 const LOOKS = [
-    { character: "wizard", wall: "orange", color: "#ee7a2c" },
-    { character: "postman", wall: "red", color: "#cf3140" },
+    { character: "fox", wall: "orange", color: "#ee7a2c" },
+    { character: "pirate", wall: "red", color: "#cf3140" },
     { character: "wizard", wall: "purple", color: "#7d50c8" },
     { character: "postman", wall: "blue", color: "#5f99ec" },
-    { character: "wizard", wall: "pink", color: "#ee82b0" },
-    { character: "postman", wall: "teal", color: "#4cc6a6" },
-    { character: "wizard", wall: "yellow", color: "#f4c232" },
-    { character: "postman", wall: "white", color: "#f1e6da" },
-    { character: "wizard", wall: "black", color: "#17131f" },
-    { character: "postman", wall: "sky", color: "#7dcdec" },
+    { character: "ribbon", wall: "pink", color: "#ee82b0" },
+    { character: "frog", wall: "teal", color: "#4cc6a6" },
+    { character: "straw", wall: "yellow", color: "#f4c232" },
+    { character: "chef", wall: "white", color: "#f1e6da" },
+    { character: "tophat", wall: "black", color: "#17131f" },
+    { character: "bobble", wall: "sky", color: "#7dcdec" },
 ];
 export const lookOf = (look) => LOOKS[look];
+// 방향마다 쓰는 그림. 왼쪽은 오른쪽 그림을 뒤집어 쓴다.
+const SIDES = ["up", "right", "down", "right"];
 export class Sprites {
     // 바꿔 둘 그림 모두
     all = [];
@@ -75,10 +77,19 @@ export class Sprites {
     draw(g, s, x, y) {
         g.drawImage(s.image, x - s.ax, Math.round((y - s.ay) * this.zoom) / this.zoom, s.w, s.h);
     }
-    // 달려온 거리(칸)에 맞는 장. 왼쪽은 오른쪽 그림을 뒤집어 쓴다.
+    // 달려온 거리(칸)에 맞는 장
     running(look, dir, cells) {
-        const { frames, cellsPerLoop } = this.animations[`${lookOf(look).character}-run-${["up", "right", "down", "right"][dir]}`];
+        const { frames, cellsPerLoop } = this.animations[`${lookOf(look).character}-run-${SIDES[dir]}`];
         return { name: frames[Math.floor((cells / cellsPerLoop) * frames.length) % frames.length], flipped: dir === 3 };
+    }
+    jumping(look, dir) {
+        return { name: `${lookOf(look).character}-jump-${SIDES[dir]}`, flipped: dir === 3 };
+    }
+    // 탈락한 지 seconds초에 맞는 장
+    falling(look, seconds) {
+        const { frames, fps, loop } = this.animations[`${lookOf(look).character}-out`];
+        const frame = Math.floor(seconds * fps);
+        return frames[loop ? frame % frames.length : Math.min(frame, frames.length - 1)];
     }
     // 그 그림이 바닥에 지는 그림자. 같은 자리에 그리면 발치에서 이어진다.
     shadow(name, flipped = false) {

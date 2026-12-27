@@ -121,8 +121,9 @@ function start(room: RoomLike, board: Board, hud: Hud) {
       spectator = new Spectator(play.me.id);
       news = new News(play);
     } else if (play && play.firm.steps > board.trails.steps) {
-      board.settle(play.firm.round);
-      news.settle(performance.now() / 1000);
+      const now = performance.now() / 1000;
+      board.settle(play.firm.round, now);
+      news.settle(now);
       if (fallen(play.me) && !jumpButton.hidden) {
         jumpButton.hidden = true;
         // 부딪히지 않으려고 밀던 손가락이 구경할 상대를 바꾸지 않게 한다.
@@ -169,7 +170,7 @@ function start(room: RoomLike, board: Board, hud: Hud) {
     spectator.look(round, seconds);
     news.expire(now / 1000);
     const phase: Phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
-    board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at }, seconds);
+    board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);
     const ticks = (room.syncTick - play.opensAt) & 65535;
     const countdown = Math.max(Math.ceil((COUNTDOWN_TICKS - ticks) / TICKS_PER_SECOND), 1);
     hud.draw(play, news, phase, round.runners[spectator.target]!.look, at, countdown, board.heightOf(play.me.id, at));
@@ -197,7 +198,7 @@ function start(room: RoomLike, board: Board, hud: Hud) {
 }
 
 const [sprites, art] = await Promise.all([Sprites.load("sprites"), Sprites.load("ui"), loadFont()]);
-const hud = new Hud(art, sprites);
+const hud = new Hud(art);
 const board = new Board(byId("board") as HTMLCanvasElement, hud, sprites);
 const opened = await window.forkomos?.rooms.match({ ticks: true });
 if (opened?.ok) start(opened.room, board, hud);
