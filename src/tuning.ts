@@ -21,9 +21,8 @@ export const CLEAR_CELLS_AROUND_START = 7;
 export const TICKS_PER_SECOND = 10;
 export const COUNTDOWN_SECONDS = 2;
 export const RESULT_SECONDS = 5;
-// 판 머리를 쓰는 차례 사이와, 이보다 밀려 있으면 쓰지 않는 박자(멀티플레이 설계 2.6)
+// 판 머리를 쓰는 차례 사이(멀티플레이 설계 2.6)
 export const WRITE_STAGGER_TICKS = 5;
-export const WRITE_BEHIND_TICKS = 10;
 export const CHECK_EVERY_STEPS = 30;
 // 판을 가진 사람이 이만큼 내리 없으면 다음 판을 연다. 끊겨 있는 사람이 있으면 REOPEN_WAIT_TICKS를 더 기다린다.
 export const HOLDER_GRACE_TICKS = 10;

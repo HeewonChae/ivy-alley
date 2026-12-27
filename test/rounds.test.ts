@@ -3,8 +3,8 @@ import test from "node:test";
 import { RoundPath, type Play, type Player, type Result } from "../src/path.ts";
 import { randomFrom, type Dir } from "../src/round.ts";
 import { AI_NAMES, RUNNERS } from "../src/tuning.ts";
-import { HEADER_KEY, readHeader, readRoom, readState, ROOM_KEY, roundByteOf, writeHeader, writeRoom, writeState, type RoundHeader } from "../src/values.ts";
-import { FakeRoom, type Window } from "./fake-room.ts";
+import { HEADER_KEY, readRoom, readState, ROOM_KEY, roundByteOf, writeHeader, writeRoom, writeState, type RoundHeader } from "../src/values.ts";
+import { FakeRoom, type Bundle, type Window } from "./fake-room.ts";
 
 const SEED = 20261227;
 const RESULT_TICKS = 50;
@@ -30,6 +30,8 @@ class Stage {
   screens: Screen[] = [];
   // 판이 열린 박자에 모든 창의 판에 똑같이 하는 일
   arrange: (play: Play) => void = () => {};
+  // 박자가 밀린 창과 아직 받지 못한 묶음
+  private readonly held = new Map<Screen, Bundle[]>();
 
   constructor(seats: number, options?: ConstructorParameters<typeof FakeRoom>[1]) {
     this.room = new FakeRoom(seats, options);
@@ -65,26 +67,43 @@ class Stage {
     return screen;
   }
 
+  // 이 창의 박자가 밀리기 시작한다.
+  hold(screen: Screen) {
+    this.held.set(screen, []);
+  }
+
+  // 밀린 박자가 한꺼번에 닿는다.
+  wake(screen: Screen) {
+    const bundles = this.held.get(screen)!;
+    this.held.delete(screen);
+    for (const bundle of bundles) this.receive(screen, bundle);
+  }
+
   tick(count = 1) {
     for (let i = 0; i < count; i++) {
       const bundle = this.room.close();
       for (const screen of this.screens) {
-        const { window, path, opened, rows, sums, ended, results } = screen;
-        const before = path.play;
-        const steps = before?.firm.steps;
-        window.receive(bundle);
-        const { play, result } = path;
-        if (result) results[result.number] = result;
-        if (!play) continue;
-        if (play !== before) {
-          opened[play.number] = this.room.now;
-          rows[play.number] = play.row;
-          sums[play.number] = [];
-          this.arrange(play);
-        } else if (play.firm.steps !== steps) sums[play.number]!.push(play.firm.round.checksum());
-        if (play.next) ended[play.number] = String(writeHeader(play.next));
+        const waiting = this.held.get(screen);
+        if (waiting) waiting.push(bundle);
+        else this.receive(screen, bundle);
       }
     }
+  }
+
+  private receive({ window, path, opened, rows, sums, ended, results }: Screen, bundle: Bundle) {
+    const before = path.play;
+    const steps = before?.firm.steps;
+    window.receive(bundle);
+    const { play, result } = path;
+    if (result) results[result.number] = result;
+    if (!play) return;
+    if (play !== before) {
+      opened[play.number] = this.room.now;
+      rows[play.number] = play.row;
+      sums[play.number] = [];
+      this.arrange(play);
+    } else if (play.firm.steps !== steps) sums[play.number]!.push(play.firm.round.checksum());
+    if (play.next) ended[play.number] = String(writeHeader(play.next));
   }
 
   until(done: () => boolean) {
@@ -426,32 +445,6 @@ test("방이 거절한 판 머리는 다음 박자에 다시 쓴다", () => {
   assert.equal(headersIn(stage).length, 2);
 });
 
-test("박자가 열 박자 넘게 밀려 온 창은 따라잡을 때까지 판 머리를 쓰지 않는다", () => {
-  for (const [ms, writes] of [[900, true], [1300, false]] as const) {
-    const room = new FakeRoom(1);
-    let now = 0;
-    const path = new RoundPath(room.windows[0]!, () => now);
-    const tick = (late: number) => {
-      const bundle = room.close();
-      now = room.now * 100 + late;
-      room.windows[0]!.receive(bundle);
-    };
-    while (!path.play) tick(0);
-    crownAi(path.play);
-    // 끝나는 박자부터 밀린다.
-    for (let i = 0; i < 21; i++) tick(0);
-    assert.equal(path.play.next, null);
-    const before = room.windows[0]!.shared[HEADER_KEY];
-    tick(ms);
-    tick(ms);
-    assert.ok(path.play.next);
-    assert.equal(room.windows[0]!.shared[HEADER_KEY] !== before, writes);
-    tick(0);
-    tick(0);
-    assert.equal(readHeader(room.windows[0]!.shared[HEADER_KEY], 0)!.number, 2);
-  }
-});
-
 // 남이 꾸며 보낸 판 머리
 const forge = (stage: Stage, value: unknown) => stage.room.tell({ name: "shared", key: HEADER_KEY, value });
 
@@ -470,19 +463,44 @@ test("여는 박자 앞에 모양이 틀린 판 머리가 와도 받아 둔 판 
   agreed(stage.screens.map(({ rows }) => rows[2]));
 });
 
-test("판이 열린 뒤에 같은 번호로 여는 박자를 뒤로 둔 판 머리가 오면, 모든 창이 하던 판을 버리고 그 박자에 같은 판을 연다", () => {
+test("여는 박자 앞에 같은 번호의 다른 판 머리가 오면 모두 뒤에 온 것을 따라, 그 뒤에 온 창과 같은 박자에 같은 판을 연다", () => {
   const stage = new Stage(2);
-  stage.toRound(1);
-  stage.tick(30);
-  const opens = stage.room.now + 20;
-  forge(stage, writeHeader({ ...FIRST, opensAt: opens }));
+  stage.arrange = crownAi;
+  stage.toEnd();
+  stage.tick(10);
+  const opens = stage.room.now + 60;
+  forge(stage, writeHeader({ ...FIRST, number: 2, opensAt: opens }));
   stage.tick();
-  for (const { path } of stage.screens) assert.deepEqual([path.play, path.result], [null, null]);
   stage.enter("late");
-  stage.toRound(1);
+  stage.toRound(2);
   assert.equal(stage.room.now, opens);
-  stage.until(() => stage.screens.every(({ ended }) => ended[1]));
-  assert.equal(agreed(stage.screens.map(({ rows, sums, ended }) => ({ row: rows[1], sums: sums[1], ended: ended[1] }))).row!.length, 3);
+  assert.equal(agreed(stage.screens.map(({ rows, opened }) => ({ row: rows[2], at: opened[2] }))).row!.length, 3);
+});
+
+test("판이 열린 뒤에 같은 번호로 여는 박자를 뒤로 둔 판 머리가 와도 판은 이어지고, 그 뒤에 온 창과 다시 붙은 창은 안내를 보다 다음 판에 선다", () => {
+  for (const wait of [5, 30]) {
+    const stage = new Stage(3);
+    stage.toRound(1);
+    stage.tick(30);
+    const [gone, stays, cut] = stage.screens as [Screen, Screen, Screen];
+    stage.leave(gone);
+    stage.drop(cut);
+    stage.tick(3);
+    const { play } = stays.path;
+    forge(stage, writeHeader({ ...FIRST, opensAt: stage.room.now + wait }));
+    stage.tick();
+    // 가장 작은 자리에 앉는다.
+    const late = stage.enter("late");
+    assert.equal(late.window.me, 0);
+    warned(() => stage.room.rejoin(cut.window));
+    stage.tick(wait + 40);
+    assert.ok(stays.path.play === play, `여는 박자 ${wait}박자 뒤`);
+    assert.deepEqual([late, cut].map(({ path }) => [path.play, path.result]), [[null, null], [null, null]]);
+    stage.toRound(2);
+    assert.equal(headersIn(stage).length, 3);
+    stage.until(() => stage.screens.every(({ ended }) => ended[2]));
+    assert.equal(agreed(stage.screens.map(({ rows, sums, ended }) => ({ row: rows[2], sums: sums[2], ended: ended[2] }))).row!.length, 3);
+  }
 });
 
 test("더 새 판 번호는 하던 판을 버리고 따르고, 옛 판 번호와 같은 내용은 버린다", () => {
@@ -660,6 +678,97 @@ test("뛰던 사람이 모두 나가고 기다리던 사람만 남으면 1초 �
     stage.tick(30);
     assert.equal(headersIn(stage).length - from, 1);
     assert.deepEqual(carriedIn(stage.screens[0]!.path.play!), nobody);
+  }
+});
+
+test("뛰던 사람이 끊긴 채 돌아오지 않아도 기다리던 사람이 새 판을 연다", () => {
+  const stage = new Stage(1);
+  toStep(stage, 3);
+  const [runner] = stage.screens as [Screen];
+  const guest = stage.enter("guest");
+  stage.tick(5);
+  stage.drop(runner);
+  const cutAt = stage.room.now;
+  stage.until(() => guest.path.play !== null);
+  assert.deepEqual([guest.path.play!.number, guest.path.play!.row.length], [2, 1]);
+  assert.ok(stage.room.now - cutAt <= 10 + 30 + 2, `${stage.room.now - cutAt}`);
+});
+
+test("혼자 결과를 보다 끊겨 여는 박자가 지난 뒤에 붙어도 새 판이 열린다", () => {
+  const stage = new Stage(1);
+  stage.arrange = crownAi;
+  stage.toEnd();
+  stage.tick(5);
+  const [screen] = stage.screens as [Screen];
+  stage.drop(screen);
+  stage.tick(RESULT_TICKS + 10);
+  warned(() => stage.room.rejoin(screen.window));
+  const back = stage.room.now;
+  stage.toRound(3);
+  assert.ok(stage.room.now - back <= 13, `${stage.room.now - back}`);
+});
+
+test("박자가 밀렸다 깬 창이 옛 판 머리를 써도, 그 사이 남이 연 판은 버려지지 않고 그 창도 같은 판을 뛴다", () => {
+  for (const held of [30, 50, 80, 120]) {
+    const stage = new Stage(1, { delay: 1 });
+    toStep(stage, 5);
+    const [stalled] = stage.screens as [Screen];
+    stage.drop(stalled);
+    stage.tick(20);
+    warned(() => stage.room.rejoin(stalled.window));
+    stage.tick(3);
+    stage.hold(stalled);
+    stage.tick(5);
+    const guest = stage.enter("guest");
+    stage.tick(held - 5);
+    const { play } = guest.path;
+    assert.equal(play!.number, 2);
+    stage.wake(stalled);
+    stage.tick(10);
+    assert.ok(guest.path.play === play, `${held}박자 밀림`);
+    // 옛 판 머리가 실제로 닿았다.
+    assert.equal(headersIn(stage).length, 3);
+    const late = stage.enter("late");
+    stage.until(() => [stalled, guest].every(({ ended }) => ended[2]));
+    agreed([stalled, guest].map(({ rows, sums, ended }) => [rows[2], sums[2], ended[2]]));
+    assert.equal(late.rows[2], undefined);
+    stage.toRound(3);
+    assert.equal(agreed(stage.screens.map(({ rows }) => rows[3]!.length)), 3);
+  }
+});
+
+test("방장이 쓴 판 머리가 5초, 8초 뒤에 닿아도 그 사이 뒤에 온 창이 연 판은 버려지지 않는다. 첫 판도 같다", () => {
+  for (const number of [1, 2]) {
+    for (const late of [50, 80]) {
+      const stage = new Stage(1);
+      const [slow] = stage.screens as [Screen];
+      if (number === 2) {
+        toStep(stage, 5);
+        stage.drop(slow);
+        stage.tick(20);
+        warned(() => stage.room.rejoin(slow.window));
+      }
+      const wrote: Uint8Array[] = [];
+      slow.window.setShared = (_key, value) => {
+        wrote.push(value);
+        return { sent: true };
+      };
+      stage.tick(3);
+      const other = stage.enter("other");
+      stage.until(() => wrote.length > 0);
+      stage.tick(late);
+      const plays = [slow, other].map(({ path }) => path.play!);
+      assert.deepEqual(plays.map((play) => play.number), [number, number]);
+      assert.notDeepEqual(wrote, [other.window.shared[HEADER_KEY]]);
+      forge(stage, wrote[0]);
+      stage.tick(2);
+      const guest = stage.enter("guest");
+      stage.tick(20);
+      assert.ok([slow, other].every(({ path }, i) => path.play === plays[i]), `${number}판, ${late}박자`);
+      assert.equal(guest.path.play, null);
+      stage.toRound(number + 1);
+      assert.equal(agreed(stage.screens.map(({ rows }) => rows[number + 1]!.length)), 3);
+    }
   }
 });
 
