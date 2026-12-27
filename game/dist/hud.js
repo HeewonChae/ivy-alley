@@ -22,6 +22,7 @@ const MAP_PAD = 6;
 const ALIVE_HEIGHT = 20;
 const ALIVE_BELOW = 14;
 const COUNT_GAP = 2;
+const RANK_GAP = 6;
 // "…"의 점 하나가 늘 때까지의 단
 const DOT_STEPS = 6;
 const CHIP = { gap: 6, below: 3, height: 18, pad: 5, bounce: 2 };
@@ -182,7 +183,7 @@ export class Hud {
     draw(play, news, phase, followed, at, countdown, myHeight) {
         const waiting = play.aheadSteps === 0;
         this.drawPanel(news.alive);
-        this.drawStrip(phase, spectating(phase) ? play.me.rank : news.score, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
+        this.drawStrip(phase, play.me.rank, news.score, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
         this.drawNotices(news.notices);
         this.drawFollow(followed, phase);
         this.drawGuide(play, phase === "run" && waiting, myHeight);
@@ -253,18 +254,20 @@ export class Hud {
         g.drawImage(this.art.named("icon-alive").image, left, (middle - ICON / 2) * u);
         write(g, left + (ICON + COUNT_GAP) * u, middle * u);
     }
-    // 점수 띠와 그 옆의 자리. 구경하는 동안에는 점수 띠에 내 등수가 보인다.
-    drawStrip(phase, value, chip) {
+    // 점수 띠와 그 옆의 자리. 구경하는 동안에는 점수의 앞에 내 등수가 선다.
+    drawStrip(phase, rank, score, chip) {
         const strip = canvasOf("strip");
         const slot = canvasOf("chip");
         strip.hidden = phase === "over";
         slot.hidden = phase !== "run" || chip === "";
-        const unit = spectating(phase) ? "등" : "점";
+        const ranked = spectating(phase);
         const { inset, tier: { EDGE, MAP }, u } = this;
         const x = inset.left + (EDGE + MAP + GAP) * u;
         const y = inset.top + EDGE * u;
-        if (!strip.hidden && !this.same(strip, `${value}${unit}`)) {
-            const { width, write } = line([[`${value}`, VALUE], [unit, INK]], u);
+        if (!strip.hidden && !this.same(strip, `${ranked ? rank : ""} ${score}`)) {
+            const { width, write } = ranked
+                ? joined([line([[`${rank}`, VALUE], ["등", INK]], u), line([[`${score}점`, INK]], u)], RANK_GAP * u)
+                : line([[`${score}`, VALUE], ["점", INK]], u);
             this.stripWidth = lowPanelWidth(width / u);
             write(this.panel(strip, "panel-low", x, y, this.stripWidth, LOW_HEIGHT), (this.stripWidth * u - width) / 2, (LOW_HEIGHT / 2) * u);
         }
