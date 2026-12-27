@@ -1,10 +1,13 @@
 const LOAD_SECONDS = 20;
-// 햇빛이 왼쪽 위에서 온다. 높이 1점의 그림자가 옮겨 가는 점
+// 배치하는 단위. 그림이 한 칸에 몇 점이든 한 칸은 24이고, 화면에서는 이것의 정수 배다(#27).
+export const CELL = 24;
+// 햇빛이 왼쪽 위에서 온다. 높이 1의 그림자가 옮겨 가는 만큼
 export const SUN = { x: 0.78, y: 0.4 };
 export const SHADOW = "#b9a9d3";
 // 서 있는 그림의 맨 아래에 비어 있는 줄
 const EMPTY_BELOW = 2;
 const SHADOW_THICKNESS = 3;
+export const layer = (width = 0, height = width) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
 // color는 지도 위의 점에 쓴다.
 const LOOKS = [
     { character: "wizard", wall: "purple", color: "#8b57d0" },
@@ -12,12 +15,22 @@ const LOOKS = [
 ];
 export const lookOf = (id) => LOOKS[id % LOOKS.length];
 export class Sprites {
+    // 바꿔 둘 그림 모두
+    all = [];
+    byName = {};
     shadows = new Map();
-    atlas;
-    sheets;
-    constructor(atlas, sheets) {
-        this.atlas = atlas;
-        this.sheets = sheets;
+    animations;
+    // 배치하는 단위 하나에 드는 그림의 점. 24점 그림이면 1, 48점이면 2
+    dots;
+    // 배치하는 단위 하나가 차지하는 화면의 픽셀. fit 전에는 0
+    zoom = 0;
+    enlarged = layer();
+    constructor({ cell, sprites, animations }, sheets) {
+        this.animations = animations;
+        const dots = this.dots = cell / CELL;
+        for (const [name, { sheet, x, y, w, h, ax, ay }] of Object.entries(sprites)) {
+            this.byName[name] = this.add(sheets[sheet], x, y, w / dots, h / dots, ax / dots, ay / dots);
+        }
     }
     static async load() {
         const answer = await fetch("sprites/sprites.json", { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
@@ -33,42 +46,86 @@ export class Sprites {
         return new Sprites(atlas, sheets);
     }
     named(name) {
-        return this.atlas.sprites[name];
+        return this.byName[name];
     }
-    // (x, y)는 그림의 기준점이 놓일 자리다.
+    // 코드로 그리는 그림. paint는 그림의 점으로 그리고, dots는 배치하는 단위 하나에 드는 점이다.
+    make(w, h, ax, ay, paint) {
+        const g = layer(w * this.dots, h * this.dots);
+        paint(g, this.dots);
+        return this.add(g.canvas, 0, 0, w, h, ax, ay);
+    }
+    // 한 칸짜리 그림을 가로세로로 cells칸씩 깐 한 장
+    tiled(name, cells) {
+        return this.make(cells * CELL, cells * CELL, 0, 0, (g, dots) => {
+            for (let y = 0; y < cells; y++)
+                for (let x = 0; x < cells; x++)
+                    this.drawArt(g, this.named(name), x * CELL * dots, y * CELL * dots);
+        });
+    }
+    fit(zoom) {
+        if (zoom === this.zoom)
+            return;
+        this.zoom = zoom;
+        for (const s of this.all)
+            this.resize(s);
+    }
+    // (x, y)는 그림의 기준점이 놓일 자리고, g의 배율은 fit에 준 것이다. 뛰는 동안의 높이는 픽셀 사이에 걸려, 픽셀에 맞춰 놓는다.
     draw(g, s, x, y) {
-        g.drawImage(this.sheets[s.sheet], s.x, s.y, s.w, s.h, x - s.ax, y - s.ay, s.w, s.h);
+        g.drawImage(s.image, x - s.ax, Math.round((y - s.ay) * this.zoom) / this.zoom, s.w, s.h);
     }
     // 달려온 거리(칸)에 맞는 장. 왼쪽은 오른쪽 그림을 뒤집어 쓴다.
     running(id, dir, cells) {
-        const { frames, cellsPerLoop } = this.atlas.animations[`${lookOf(id).character}-run-${["up", "right", "down", "right"][dir]}`];
+        const { frames, cellsPerLoop } = this.animations[`${lookOf(id).character}-run-${["up", "right", "down", "right"][dir]}`];
         return { name: frames[Math.floor((cells / cellsPerLoop) * frames.length) % frames.length], flipped: dir === 3 };
     }
-    drawShadow(g, name, x, y, flipped = false) {
-        const s = this.named(name);
+    // 그 그림이 바닥에 지는 그림자. 같은 자리에 그리면 발치에서 이어진다.
+    shadow(name, flipped = false) {
         const key = `${name} ${flipped}`;
         if (!this.shadows.has(key))
-            this.shadows.set(key, this.laidDown(s, flipped));
-        g.drawImage(this.shadows.get(key), x - s.ax, y - EMPTY_BELOW - (SHADOW_THICKNESS - 1));
+            this.shadows.set(key, this.laidDown(this.named(name), flipped));
+        return this.shadows.get(key);
     }
     // 그림의 윤곽을 발치에서 햇빛 반대쪽으로 눕힌다.
     laidDown(s, flipped) {
         const height = s.h - EMPTY_BELOW;
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.ceil(s.w + height * SUN.x);
-        canvas.height = Math.ceil(height * SUN.y) + SHADOW_THICKNESS;
-        const g = canvas.getContext("2d");
-        g.imageSmoothingEnabled = false;
-        for (let i = 0; i < SHADOW_THICKNESS; i++) {
-            g.setTransform(1, 0, -SUN.x, -SUN.y, height * SUN.x, height * SUN.y + i);
-            if (flipped)
-                g.transform(-1, 0, 0, 1, s.w, 0);
-            this.draw(g, s, s.ax, s.ay);
-        }
-        g.resetTransform();
-        g.globalCompositeOperation = "source-in";
-        g.fillStyle = SHADOW;
-        g.fillRect(0, 0, canvas.width, canvas.height);
-        return canvas;
+        const width = Math.ceil(s.w + height * SUN.x);
+        return this.make(width, Math.ceil(height * SUN.y) + SHADOW_THICKNESS, s.ax, EMPTY_BELOW + SHADOW_THICKNESS - 1, (g, dots) => {
+            g.imageSmoothingEnabled = false;
+            for (let i = 0; i < SHADOW_THICKNESS * dots; i++) {
+                g.setTransform(1, 0, -SUN.x, -SUN.y, height * dots * SUN.x, height * dots * SUN.y + i);
+                if (flipped)
+                    g.transform(-1, 0, 0, 1, s.w * dots, 0);
+                this.drawArt(g, s, 0, 0);
+            }
+            g.resetTransform();
+            g.globalCompositeOperation = "source-in";
+            g.fillStyle = SHADOW;
+            g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+        });
+    }
+    add(art, x, y, w, h, ax, ay) {
+        const s = { art, x, y, w, h, ax, ay, image: layer().canvas };
+        this.all.push(s);
+        if (this.zoom > 0)
+            this.resize(s);
+        return s;
+    }
+    // 점 그대로 zoom배로 키운 뒤 dots분의 1로 부드럽게 줄인다. 48점이면 2×2픽셀의 평균이 된다(#27).
+    resize(s) {
+        const big = this.enlarged.canvas;
+        big.width = s.w * this.dots * this.zoom;
+        big.height = s.h * this.dots * this.zoom;
+        this.enlarged.imageSmoothingEnabled = false;
+        this.enlarged.scale(this.zoom, this.zoom);
+        this.drawArt(this.enlarged, s, 0, 0);
+        s.image.width = s.w * this.zoom;
+        s.image.height = s.h * this.zoom;
+        s.image.getContext("2d").drawImage(big, 0, 0, s.image.width, s.image.height);
+    }
+    // 그림의 점으로 그린다.
+    drawArt(g, { art, x, y, w, h }, toX, toY) {
+        const width = w * this.dots;
+        const height = h * this.dots;
+        g.drawImage(art, x, y, width, height, toX, toY, width, height);
     }
 }
