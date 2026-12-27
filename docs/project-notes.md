@@ -26,7 +26,7 @@
 | 화면 시안 | `docs/design/2026-12-26-ivy-alley-screens/`. `python3 -m http.server <포트> --bind <주소> --directory docs/design/2026-12-26-ivy-alley-screens`로 띄워 화면과 상태를 고른다. 방에서 나가는 버튼은 "두지 않음"으로 고르셨고 시안은 그 꼴로 열린다. 같은 폴더의 `choices.json`은 그때 여쭌 것이다 |
 | 멀티플레이 설계 | `docs/design/2026-12-26-ivy-alley-multiplayer-design.md`. 방에서 여럿이 뛰는 판을 화면마다 같게 맞추는 법과 만들기 일감의 차례 |
 | 리소스 발주서 | `docs/design/2026-12-26-ivy-alley-resource-order.md` |
-| 시제품 | `prototype/`. 실행, 검사, 브라우저 점검은 그 폴더의 `README.md` |
+| 시제품 | 게임이 대신해 지웠다(이 레포의 #16). 커밋 `4efc07e`의 `prototype/`에 남아 있다 |
 | 게임 코드 | 이 레포의 맨 위. 코드는 `src/`(조정 값은 `src/tuning.ts`), 테스트는 `test/`, 올릴 폴더는 `game/`. 시험하는 법은 아래 "게임을 돌리기" |
 | Forkomos의 게임 제목, 올릴 폴더 | "Ivy Alley", `/game`으로 정하셨다(아래 "정하신 것") |
 | 따르는 지침과 스킬 | `HeewonChae/global-dev`의 `docs/guidelines/`와 `.claude/skills/`. 이 레포의 세션에는 보이지 않으므로, 이 레포의 본체 폴더 옆 `global-dev/`에서 읽는다. 팀장은 `main-session` 스킬부터 읽는다 |
@@ -72,7 +72,6 @@
 | 무엇 | 둔 곳 | 레포 | 경로(그 커밋에서) | 커밋 | 라이선스 |
 |---|---|---|---|---|---|
 | 그림 묶음 1(71장)과 묶음 2의 담 여덟 색(88장). 한 칸 48점 | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `3abd6d5cd7daf403df19fb7456e6ce51ae16e374` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(`README.md`의 "License") |
-| 먼저 받은 그림 묶음 1(71장, 한 칸 24점) | `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 위와 같다 |
 | UI 그림(묶음 5의 30장) | `game/sprites/ui.png`, `game/sprites/ui.json` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-ui/export/` | `e4385af405518bb952efc3f135ee8c8303374796` | 위와 같다 |
 
 ## 이 게임에만 있는 규칙
