@@ -369,7 +369,20 @@
     "decor-4": {"sheet":"terrain.png","x":637,"y":335,"w":48,"h":48,"ax":0,"ay":0},
     "decor-5": {"sheet":"terrain.png","x":687,"y":335,"w":48,"h":48,"ax":0,"ay":0},
     "decor-6": {"sheet":"terrain.png","x":737,"y":335,"w":48,"h":48,"ax":0,"ay":0},
-    "ring": {"sheet":"terrain.png","x":737,"y":269,"w":72,"h":36,"ax":36,"ay":18}
+    "ring": {"sheet":"terrain.png","x":737,"y":269,"w":72,"h":36,"ax":36,"ay":18},
+    "effect-crash-0": {"sheet":"effects.png","x":1,"y":1,"w":144,"h":144,"ax":72,"ay":72},
+    "effect-crash-1": {"sheet":"effects.png","x":147,"y":1,"w":144,"h":144,"ax":72,"ay":72},
+    "effect-crash-2": {"sheet":"effects.png","x":293,"y":1,"w":144,"h":144,"ax":72,"ay":72},
+    "effect-crash-3": {"sheet":"effects.png","x":439,"y":1,"w":144,"h":144,"ax":72,"ay":72},
+    "effect-crash-4": {"sheet":"effects.png","x":585,"y":1,"w":144,"h":144,"ax":72,"ay":72},
+    "effect-crash-5": {"sheet":"effects.png","x":731,"y":1,"w":144,"h":144,"ax":72,"ay":72},
+    "effect-jump-0": {"sheet":"effects.png","x":1,"y":147,"w":96,"h":96,"ax":48,"ay":48},
+    "effect-jump-1": {"sheet":"effects.png","x":99,"y":147,"w":96,"h":96,"ax":48,"ay":48},
+    "effect-jump-2": {"sheet":"effects.png","x":197,"y":147,"w":96,"h":96,"ax":48,"ay":48},
+    "effect-land-0": {"sheet":"effects.png","x":1,"y":245,"w":96,"h":96,"ax":48,"ay":48},
+    "effect-land-1": {"sheet":"effects.png","x":99,"y":245,"w":96,"h":96,"ax":48,"ay":48},
+    "effect-land-2": {"sheet":"effects.png","x":197,"y":245,"w":96,"h":96,"ax":48,"ay":48},
+    "effect-land-3": {"sheet":"effects.png","x":295,"y":245,"w":96,"h":96,"ax":48,"ay":48}
   },
   "animations": {
     "wizard-run-down": {"frames":["wizard-run-down-0","wizard-run-down-1","wizard-run-down-2","wizard-run-down-3"],"cellsPerLoop":2},
@@ -421,6 +434,9 @@
     "bobble-run-right": {"frames":["bobble-run-right-0","bobble-run-right-1","bobble-run-right-2","bobble-run-right-3"],"cellsPerLoop":2},
     "bobble-run-up": {"frames":["bobble-run-up-0","bobble-run-up-1","bobble-run-up-2","bobble-run-up-3"],"cellsPerLoop":2},
     "bobble-out": {"frames":["bobble-out-0","bobble-out-1","bobble-out-2"],"fps":10,"loop":false},
-    "bobble-win": {"frames":["bobble-win-0","bobble-win-1","bobble-win-2","bobble-win-3"],"fps":8,"loop":true}
+    "bobble-win": {"frames":["bobble-win-0","bobble-win-1","bobble-win-2","bobble-win-3"],"fps":8,"loop":true},
+    "effect-crash": {"frames":["effect-crash-0","effect-crash-1","effect-crash-2","effect-crash-3","effect-crash-4","effect-crash-5"],"fps":15,"loop":false},
+    "effect-jump": {"frames":["effect-jump-0","effect-jump-1","effect-jump-2"],"fps":15,"loop":false},
+    "effect-land": {"frames":["effect-land-0","effect-land-1","effect-land-2","effect-land-3"],"fps":15,"loop":false}
   }
 }
