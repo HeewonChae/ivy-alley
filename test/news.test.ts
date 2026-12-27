@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { News, type Cause } from "../src/news.ts";
+import { crashText, News, type Cause } from "../src/news.ts";
 import { RoundPath, type Play } from "../src/path.ts";
 import { Round, type Dir } from "../src/round.ts";
-import { GRID_CELLS, NOTICE_SECONDS, RUNNERS } from "../src/tuning.ts";
+import { GRID_CELLS, NOTICE_SECONDS, RUNNERS, SPECTATE_AFTER_SECONDS } from "../src/tuning.ts";
 import { FakeRoom } from "./fake-room.ts";
 
 console.log = () => {};
@@ -33,13 +33,13 @@ function newsOf(round: Round) {
 const wallOf = (id: number): Cause => ({ look: 9 - id });
 const told = (news: News) => news.notices.map(({ look, cause }) => [9 - look, cause]);
 
-const CRASHES: [name: string, dir: Dir, place: [x: number, y: number], thing: number | null, cause: Cause][] = [
-  ["나무", RIGHT, [10, 10], TREE, "tree"],
-  ["바위", DOWN, [10, 10], ROCK, "rock"],
-  ["마을 물건", LEFT, [10, 10], VILLAGE_THING, "thing"],
-  ["맵의 벽", UP, [10, 0], null, "edge"],
+const CRASHES: [name: string, dir: Dir, place: [x: number, y: number], thing: number | null, cause: Cause, text: string][] = [
+  ["나무", RIGHT, [10, 10], TREE, "tree", "나무에 부딪혔다"],
+  ["바위", DOWN, [10, 10], ROCK, "rock", "바위에 부딪혔다"],
+  ["마을 물건", LEFT, [10, 10], VILLAGE_THING, "thing", "마을 물건에 부딪혔다"],
+  ["맵의 벽", UP, [10, 0], null, "edge", "맵의 벽에 부딪혔다"],
 ];
-for (const [name, dir, [x, y], thing, cause] of CRASHES) {
+for (const [name, dir, [x, y], thing, cause, text] of CRASHES) {
   test(`알림의 까닭: ${name}`, () => {
     const ahead = [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]][dir]!;
     const { round, news } = arrange({ 5: [x, y, dir] }, thing === null ? [] : [[ahead[0]!, ahead[1]!, thing]]);
@@ -47,7 +47,45 @@ for (const [name, dir, [x, y], thing, cause] of CRASHES) {
     news.settle(0);
     assert.deepEqual(told(news), [[5, cause]]);
   });
+  test(`내 결과의 글: ${name}`, () => {
+    const ahead = [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]][dir]!;
+    const { round, news } = arrange({ [ME]: [x, y, dir] }, thing === null ? [] : [[ahead[0]!, ahead[1]!, thing]]);
+    round.step([], []);
+    news.settle(0);
+    assert.equal(crashText(news.crash!, round.runners[ME]!.look), text);
+  });
 }
+
+test("내 결과의 글: 내 담, 남의 담, 시든 담", () => {
+  const own = arrange({ [ME]: [30, 30, UP] });
+  for (const dir of [UP, RIGHT, DOWN, LEFT] as const) own.round.step(EVERYONE.map((id) => (id === ME ? dir : undefined)), []);
+  own.news.settle(0);
+  assert.equal(crashText(own.news.crash!, own.play.me.look), "내 담에 부딪혔다");
+  const other = arrange({ [ME]: [10, 10, RIGHT], 7: [11, 10, UP] });
+  other.round.step([], []);
+  other.news.settle(0);
+  assert.deepEqual([other.news.crash, crashText(other.news.crash!, other.play.me.look)], [wallOf(7), "의 담에 부딪혔다"]);
+  const faded = arrange({ 5: [10, 10, RIGHT], [ME]: [30, 30, UP] }, [[11, 10, TREE]]);
+  faded.round.step([], []);
+  Object.assign(faded.play.me, { x: 10, y: 11, dir: UP });
+  faded.round.step([], []);
+  faded.news.settle(0);
+  assert.equal(crashText(faded.news.crash!, faded.play.me.look), "시든 담에 부딪혔다");
+});
+
+test("내가 탈락한 뒤 SPECTATE_AFTER_SECONDS 동안만 방금 탈락한 것이다", () => {
+  const { round, news } = arrange({ [ME]: [10, 10, RIGHT], 5: [40, 40, RIGHT] }, [[11, 10, TREE], [42, 40, TREE]]);
+  assert.deepEqual([news.fresh, news.crash], [false, null]);
+  round.step([], []);
+  news.settle(10);
+  news.expire(10 + SPECTATE_AFTER_SECONDS - 0.01);
+  assert.equal(news.fresh, true);
+  // 남이 탈락해도 늘지 않는다.
+  round.step([], []);
+  news.settle(11);
+  news.expire(10 + SPECTATE_AFTER_SECONDS);
+  assert.deepEqual([news.fresh, news.crash], [false, "tree"]);
+});
 
 test("알림의 까닭: 남의 담, 제 담, 시든 담", () => {
   const { round, news } = arrange({ 5: [10, 10, RIGHT], 7: [11, 10, UP], 4: [30, 30, UP], 8: [12, 10, LEFT] });

@@ -31,8 +31,6 @@ function sayState({ play, result, secondsToOpen, away }) {
     }
     else if (!play || play.next)
         say("다음 판을 기다리는 중");
-    else if (play.me.rank !== null)
-        say("탈락", "판이 끝날 때까지 이어진다");
     else
         say("");
 }
@@ -116,7 +114,7 @@ function start(room, board, hud) {
         requestAnimationFrame(frame);
         const seconds = Math.max(now - before, 0) / 1000;
         before = now;
-        const { play } = path;
+        const { play, result } = path;
         if (!play)
             return;
         const away = seconds > AWAY_SECONDS;
@@ -126,11 +124,13 @@ function start(room, board, hud) {
         if (play.stale || step !== play.aheadSteps || away)
             board.foresee(round, at, away, (passed) => path.foresee(step, passed));
         spectator.look(round, seconds);
-        board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, at }, seconds);
         news.expire(now / 1000);
+        // 끊기면 그 자리에 글 상자가 뜬다.
+        const phase = result || path.away ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
+        board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at }, seconds);
         const ticks = (room.syncTick - play.opensAt) & 65535;
         const countdown = Math.max(Math.ceil((COUNTDOWN_TICKS - ticks) / TICKS_PER_SECOND), 1);
-        hud.draw(play, news, at, countdown, board.heightOf(play.me.id, at), path.away);
+        hud.draw(play, news, phase, round.runners[spectator.target].look, at, countdown, board.heightOf(play.me.id, at));
     }
     window.render_game_to_text = () => {
         const { play, result, secondsToOpen } = path;
