@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { RoundPath, type Play, type Player, type Result } from "../src/path.ts";
-import type { Dir } from "../src/round.ts";
+import { randomFrom, type Dir } from "../src/round.ts";
 import { AI_NAMES, RUNNERS } from "../src/tuning.ts";
-import { HEADER_KEY, readHeader, readRoom, ROOM_KEY, writeHeader, writeRoom, type RoundHeader } from "../src/values.ts";
+import { HEADER_KEY, readHeader, readRoom, readState, ROOM_KEY, roundByteOf, writeHeader, writeRoom, writeState, type RoundHeader } from "../src/values.ts";
 import { FakeRoom, type Window } from "./fake-room.ts";
 
 const SEED = 20261227;
@@ -45,6 +45,24 @@ class Stage {
   leave(screen: Screen) {
     this.screens = this.screens.filter((each) => each !== screen);
     this.room.leave(screen.window.me);
+  }
+
+  // told가 거짓이면 방은 끊긴 것을 아직 모른다.
+  drop(screen: Screen, told = true) {
+    screen.window.drop();
+    if (told) this.room.away(screen.window.me);
+  }
+
+  // 나감 없이 죽는다.
+  die(screen: Screen, told: boolean) {
+    this.screens = this.screens.filter((each) => each !== screen);
+    if (told) this.room.away(screen.window.me);
+  }
+
+  revisit(seat: number) {
+    const screen = this.show(this.room.revisit(seat));
+    this.screens.push(screen);
+    return screen;
   }
 
   tick(count = 1) {
@@ -516,4 +534,243 @@ test("박자 번호와 판 번호가 한 바퀴 돌아도 판이 이어지고, �
   const { opened } = stage.screens[0]!;
   assert.deepEqual(agreed(stage.screens.map((each) => [0, 1, 2].map((number) => each.opened[number]))), [0, 1, 2].map((number) => opened[number]));
   agreed(stage.screens.map(({ sums }) => [sums[0], sums[1]]));
+});
+
+// 하는 동안 콘솔에 남은 경고
+function warned(act: () => void) {
+  const { warn } = console;
+  const lines: string[] = [];
+  console.warn = (line: string) => lines.push(line);
+  try {
+    act();
+  } finally {
+    console.warn = warn;
+  }
+  return lines;
+}
+const byteIn = (stage: Stage, seat: number) => readState(stage.screens[0]!.window.states[seat]?.[0])?.roundByte;
+// 판이 열린 뒤 step걸음까지
+function toStep(stage: Stage, step: number) {
+  stage.toRound(1);
+  stage.until(() => stage.screens[0]!.path.play!.firm.steps === step);
+}
+
+test("판이 도는 중에 끊겼다 이으면 다시 붙는 중, 안내, 결과, 다음 판의 차례로 가고, 남의 화면에서는 다음 걸음에 탈락한다", () => {
+  const stage = new Stage(2);
+  toStep(stage, 5);
+  const [stays, cut] = stage.screens as [Screen, Screen];
+  stage.drop(cut);
+  assert.ok(cut.path.away && !stays.path.away);
+  assert.equal(cut.path.ask(((cut.path.play!.me.dir + 1) % 4) as Dir), false);
+  // 끊긴 동안에도 앞섬을 재는 신호를 쓴다.
+  cut.path.look(1e6, 0.1, false);
+  stage.until(() => stays.path.play!.firm.steps === 6);
+  assert.deepEqual(stays.path.play!.firm.round.runners.slice(0, 2).map((r) => r.rank), [null, 10]);
+  stage.tick(20);
+  const lines = warned(() => stage.room.rejoin(cut.window));
+  assert.equal(lines.length, 1);
+  assert.deepEqual([cut.path.away, cut.path.play, cut.path.result], [false, null, null]);
+  stage.tick(3);
+  assert.equal(byteIn(stage, 1), 0);
+  stage.toEnd();
+  stage.tick(2);
+  assert.deepEqual(cut.path.result!.lines.filter((line) => line.mine).map(({ name }) => name), ["player-1"]);
+  stage.toRound(2);
+  assert.equal(stays.opened[2]! - 20 - Math.ceil((stays.sums[1]!.length * 10) / 6) - RESULT_TICKS, stays.opened[1]);
+  stage.until(() => stage.screens.every(({ ended }) => ended[2]));
+  assert.equal(agreed(stage.screens.map(({ rows, sums, ended }) => ({ row: rows[2]!.map(({ login }) => login), sums: sums[2], ended: ended[2] }))).row.length, 2);
+});
+
+for (const told of [true, false]) {
+  test(`결과가 보이는 동안 끊겼다 여는 박자의 앞뒤에 붙어도 모든 창의 열이 같다. 방이 끊긴 것을 ${told ? "알았을" : "몰랐을"} 때`, () => {
+    for (let before = 5; before >= -2; before--) {
+      const stage = new Stage(3);
+      stage.arrange = crownAi;
+      stage.toRound(1);
+      stage.toEnd();
+      const cut = stage.screens[1]!;
+      stage.tick(10);
+      stage.drop(cut, told);
+      stage.tick(RESULT_TICKS - 10 - before);
+      const lines = warned(() => stage.room.rejoin(cut.window));
+      assert.equal(lines.length, 1);
+      assert.equal(cut.path.result !== null, before > 0);
+      stage.until(() => [stage.screens[0]!, stage.screens[2]!].every(({ path }) => path.play!.number === 2 && path.play!.next));
+      const stands = before >= 2;
+      assert.equal(cut.rows[2] !== undefined, stands, `${before}박자 앞`);
+      // 방이 몰랐으면 남의 열에는 그대로 들어 있고, 그 캐릭터는 곧게 달린다.
+      assert.equal(agreed(stage.screens.filter(({ rows }) => rows[2]).map(({ rows }) => rows[2]!.map(({ login }) => login))).length, stands || !told ? 3 : 2);
+      agreed(stage.screens.filter(({ rows }) => rows[2]).map(({ sums, ended }) => [sums[2], ended[2]]));
+      stage.toRound(3);
+      assert.equal(agreed(stage.screens.map(({ rows }) => rows[3]!.length)), 3);
+    }
+  });
+
+  test(`혼자인 방에서 판이 도는 중에 끊겼다 돌아오거나 새 페이지로 오면 1초 뒤 새 판이 열린다. 방이 끊긴 것을 ${told ? "알았을" : "몰랐을"} 때`, () => {
+    for (const fresh of [false, true]) {
+      const stage = new Stage(1);
+      toStep(stage, 5);
+      const [screen] = stage.screens as [Screen];
+      if (fresh) stage.die(screen, told);
+      else stage.drop(screen, told);
+      stage.tick(50);
+      const lines = warned(() => (fresh ? stage.revisit(0) : stage.room.rejoin(screen.window)));
+      assert.equal(lines.length, 1);
+      const back = stage.room.now;
+      assert.equal(stage.screens[0]!.path.result, null);
+      stage.toRound(2);
+      // 내놓은 값이 돌아온 뒤 열 박자를 센다.
+      assert.ok(stage.room.now - back >= 11 && stage.room.now - back <= 13, `${stage.room.now - back}`);
+    }
+  });
+}
+
+test("두 창이 함께 끊겼다 3초 안에 돌아오면 둘 다 선다", () => {
+  for (const apart of [0, 1, 5, 10, 12, 30]) {
+    const stage = new Stage(2);
+    toStep(stage, 5);
+    for (const screen of stage.screens) stage.drop(screen);
+    stage.tick(20);
+    warned(() => {
+      stage.room.rejoin(stage.screens[1]!.window);
+      stage.tick(apart);
+      stage.room.rejoin(stage.screens[0]!.window);
+    });
+    const { opened } = stage.screens[0]!;
+    stage.toRound(2);
+    assert.equal(agreed(stage.screens.map(({ rows }) => rows[2]!.length)), 2, `${apart}박자 사이`);
+    agreed(stage.screens.map(({ opened }) => opened[2]));
+    assert.ok(opened[2]!);
+  }
+});
+
+test("뛰던 사람이 모두 나가고 기다리던 사람만 남으면 1초 뒤 새 판 하나가 열린다", () => {
+  for (const guests of [1, 2]) {
+    const stage = new Stage(1);
+    toStep(stage, 3);
+    const [runner] = stage.screens as [Screen];
+    for (let i = 0; i < guests; i++) stage.enter(`guest-${i}`);
+    stage.tick(30);
+    const from = headersIn(stage).length;
+    stage.leave(runner);
+    const left = stage.room.now;
+    stage.toRound(2);
+    assert.ok(stage.room.now - left >= 10 && stage.room.now - left <= 12, `${stage.room.now - left}`);
+    assert.equal(agreed(stage.screens.map(({ rows }) => rows[2]!.length)), guests);
+    stage.tick(30);
+    assert.equal(headersIn(stage).length - from, 1);
+    assert.deepEqual(carriedIn(stage.screens[0]!.path.play!), nobody);
+  }
+});
+
+test("합이 다르면 자리 번호가 가장 작은 사람과 다른 창만 판을 내놓고 안내를 보다 다음 판에 선다", () => {
+  for (const [wrong, gaveUp] of [[2, [2]], [0, [1, 2]]] as const) {
+    const stage = new Stage(3);
+    toStep(stage, 10);
+    stage.screens[wrong]!.path.play!.firm.round.runners[0]!.crashes++;
+    const lines = warned(() => {
+      stage.until(() => stage.screens.some(({ path }) => !path.play));
+      assert.ok(stage.screens[0]!.path.play!.firm.steps < 40);
+      stage.toRound(2);
+    });
+    assert.equal(lines.length, gaveUp.length);
+    assert.ok(lines.every((line) => line.includes("걸음 30의 합이 자리 0의 것과 다르다")));
+    assert.deepEqual([0, 1, 2].filter((seat) => !stage.screens[seat]!.ended[1]), gaveUp);
+    stage.until(() => stage.screens.every(({ ended }) => ended[2]));
+    assert.equal(agreed(stage.screens.map(({ rows, sums, ended }) => ({ row: rows[2], sums: sums[2], ended: ended[2] }))).row!.length, 3);
+  }
+});
+
+test("판을 가진 사람이 있는 방에 새 페이지로 돌아온 사람은 안내를 보고, 판은 그대로 이어진다", () => {
+  const stage = new Stage(2);
+  toStep(stage, 5);
+  const { play } = stage.screens[1]!.path;
+  const [dead] = stage.screens as [Screen];
+  stage.die(dead, false);
+  let back: Screen | undefined;
+  warned(() => (back = stage.revisit(0)));
+  stage.tick(60);
+  assert.deepEqual([back!.path.play, back!.path.result], [null, null]);
+  assert.equal(stage.screens[0]!.path.play, play);
+  assert.equal(byteIn(stage, 0), 0);
+});
+
+test("왕복이 10박자보다 길어도 판을 가진 창은 제 판을 버리지 않는다", () => {
+  const stage = new Stage(1, { delay: 15 });
+  stage.toEnd();
+  assert.equal(stage.screens[0]!.path.play!.number, 1);
+  assert.equal(headersIn(stage).length, 1);
+});
+
+test("가장 긴 판이 끝날 때까지 새 판 머리가 없으면, 판을 가졌다고 꾸민 사람이 있어도 새 판을 연다", () => {
+  const stage = new Stage(1);
+  toStep(stage, 1);
+  const [runner] = stage.screens as [Screen];
+  const { opened } = runner;
+  stage.enter("guest");
+  stage.leave(runner);
+  const liar = stage.room.enter("liar");
+  liar.set(0, writeState({ roundByte: roundByteOf(1), sent: 1, checked: 0, checksum: 0, start: null, first: 0, inputs: [] }));
+  stage.tick(4440);
+  assert.equal(stage.screens[0]!.path.play, null);
+  stage.toRound(2);
+  assert.ok(stage.room.now - opened[1]! <= 4415 + 50 + 13);
+});
+
+test("방이 닫히면 판과 결과를 거두고 로그를 한 번 남긴다", () => {
+  for (const ended of [false, true]) {
+    const stage = new Stage(1);
+    if (ended) stage.arrange = crownAi;
+    toStep(stage, 1);
+    const [{ window, path }] = stage.screens as [Screen];
+    assert.equal(path.result !== null, ended);
+    assert.deepEqual(warned(() => window.close("idle")), ["방이 닫혔다: idle"]);
+    assert.deepEqual([path.play, path.result, path.ask(0)], [null, null, false]);
+  }
+});
+
+test("끊기지 않는 창이 뛰는 방에 다른 창이 마구 들고 나고 끊겨도 판은 하나도 버려지지 않고 창마다 같다", () => {
+  warned(() => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const next = randomFrom(seed);
+      const random = () => next(1000) / 1000;
+      const stage = new Stage(1, { delay: 1 + Math.floor(random() * 5) });
+      const [stays] = stage.screens as [Screen];
+      const seen = [stays];
+      const offline = new Set<Screen>();
+      const rounds: Play[] = [];
+      while (rounds.length < 8) {
+        const others = stage.screens.filter((screen) => screen !== stays);
+        const one = others[Math.floor(random() * others.length)];
+        const dice = random();
+        if (dice < 0.04 && stage.screens.length < 6) seen.push(stage.enter(`new-${seen.length}`));
+        else if (one && offline.has(one)) {
+          if (dice > 0.9) {
+            offline.delete(one);
+            stage.room.rejoin(one.window);
+          }
+        } else if (one && dice < 0.06) stage.leave(one);
+        else if (one && dice < 0.09) {
+          offline.add(one);
+          stage.drop(one, random() < 0.5);
+        } else if (one && dice < 0.1) {
+          stage.die(one, random() < 0.5);
+          seen.push(stage.revisit(one.window.me));
+        }
+        const before = stays.path.play;
+        stage.tick();
+        const { play } = stays.path;
+        if (play && play !== before) {
+          assert.ok(!before || before.next, `씨앗 ${seed}의 ${before?.number}판이 버려졌다`);
+          rounds.push(play);
+        }
+        if (play?.firm.steps === 35) crownAi(play);
+        for (const { path } of seen) if (path.play && path.play !== play && path.play.firm.steps === 35) crownAi(path.play);
+      }
+      for (const { number } of rounds.slice(0, -1)) {
+        const stood = seen.filter(({ ended }) => ended[number]);
+        agreed(stood.map(({ rows, sums, ended }) => ({ row: rows[number]!.map(({ login }) => login), sums: sums[number], ended: ended[number] })));
+      }
+    }
+  });
 });

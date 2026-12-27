@@ -18,8 +18,10 @@ function showCooldown(steps) {
     jumpButton.classList.toggle("cooling", steps > 0);
     jumpButton.style.setProperty("--filled", `${100 - (steps / JUMP_COOLDOWN_STEPS) * 100}%`);
 }
-function sayState({ play, result, secondsToOpen }) {
-    if (result) {
+function sayState({ play, result, secondsToOpen, away }) {
+    if (away)
+        say("다시 붙는 중");
+    else if (result) {
         const first = result.lines.find(({ rank }) => rank === 1);
         const mine = result.lines.find((line) => line.mine);
         const detail = [`다음 판까지 ${secondsToOpen}초`];
@@ -67,7 +69,7 @@ function start(room, board) {
     let spectator;
     const letGo = listen(jumpButton, (move) => {
         const { play } = path;
-        if (!play || !fallen(play.me))
+        if (!play || path.away || !fallen(play.me))
             return path.ask(move);
         if (move === 1 || move === 3) {
             spectator.turn(play.firm.round, move === 1 ? 1 : -1);
@@ -78,7 +80,9 @@ function start(room, board) {
     });
     room.on("tick", () => {
         const { play, result } = path;
-        if (play && play !== shown) {
+        if (!play)
+            jumpButton.hidden = true;
+        else if (play !== shown) {
             at = 0;
             jumpButton.hidden = false;
             board.open(play.firm.round, play.me);
@@ -88,7 +92,7 @@ function start(room, board) {
                 requestAnimationFrame(frame);
             }
         }
-        else if (play && play.firm.steps > board.trails.steps) {
+        else if (play.firm.steps > board.trails.steps) {
             board.settle(play.firm.round);
             if (fallen(play.me) && !jumpButton.hidden) {
                 jumpButton.hidden = true;
@@ -103,6 +107,12 @@ function start(room, board) {
             logResult(result);
         logged = result;
         sayState(path);
+    });
+    // 다시 붙을 때까지 박자가 오지 않는다.
+    room.on("away", () => sayState(path));
+    room.on("close", (reason) => {
+        jumpButton.hidden = true;
+        say("방이 닫혔다", `까닭: ${reason}`);
     });
     function frame(now) {
         requestAnimationFrame(frame);
