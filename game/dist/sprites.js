@@ -13,7 +13,8 @@ const LOOKS = [
     { character: "wizard", wall: "purple", color: "#8b57d0" },
     { character: "postman", wall: "blue", color: "#3b78dc" },
 ];
-export const lookOf = (id) => LOOKS[id % LOOKS.length];
+// 생김새는 열이고 그림은 아직 둘이라 나머지로 나눠 쓴다.
+export const lookOf = (look) => LOOKS[look % LOOKS.length];
 export class Sprites {
     // 바꿔 둘 그림 모두
     all = [];
@@ -74,8 +75,8 @@ export class Sprites {
         g.drawImage(s.image, x - s.ax, Math.round((y - s.ay) * this.zoom) / this.zoom, s.w, s.h);
     }
     // 달려온 거리(칸)에 맞는 장. 왼쪽은 오른쪽 그림을 뒤집어 쓴다.
-    running(id, dir, cells) {
-        const { frames, cellsPerLoop } = this.animations[`${lookOf(id).character}-run-${["up", "right", "down", "right"][dir]}`];
+    running(look, dir, cells) {
+        const { frames, cellsPerLoop } = this.animations[`${lookOf(look).character}-run-${["up", "right", "down", "right"][dir]}`];
         return { name: frames[Math.floor((cells / cellsPerLoop) * frames.length) % frames.length], flipped: dir === 3 };
     }
     // 그 그림이 바닥에 지는 그림자. 같은 자리에 그리면 발치에서 이어진다.

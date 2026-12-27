@@ -38,6 +38,26 @@ const inside = (p: Point) => p.x >= 0 && p.y >= 0 && p.x < GRID_CELLS && p.y < G
 const indexOf = (p: Point) => (p.y + 1) * ROW + p.x + 1;
 const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
+// 0 이상 1 미만(mulberry32). 하나를 뽑을 때마다 rng에 RNG_STEP을 더한다.
+const RNG_STEP = 0x6d2b79f5;
+function unit(rng: number) {
+  let t = rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 0x100000000;
+}
+// random(n)은 0부터 n 아래의 정수를 낸다.
+export const randomFrom = (rng: number) => (n: number) => Math.floor(unit((rng = (rng + RNG_STEP) >>> 0)) * n);
+// 0부터 count 아래의 수를 섞는다.
+export function shuffled(count: number, random: (n: number) => number) {
+  const all = Array.from({ length: count }, (_, i) => i);
+  for (let i = count - 1; i > 0; i--) {
+    const j = random(i + 1);
+    [all[i], all[j]] = [all[j]!, all[i]!];
+  }
+  return all;
+}
+
 export class Runner {
   // 판의 차례. 자리 번호가 작은 사람부터이고 그 뒤가 AI다.
   readonly id: number;
@@ -59,6 +79,11 @@ export class Runner {
   rank: number | null = null;
   // 부딪힌 담의 주인(판의 차례). 구경할 상대만 가르고 판정에 걸리지 않아 합에 넣지 않는다.
   crashedInto: number | null = null;
+  // 생김새 번호. 판정에 걸리지 않아 합에 넣지 않는다.
+  look = 0;
+  // 앞 판의 1등이 안고 온 점수와 연승
+  carried = 0;
+  streak = 0;
 
   constructor(id: number, seat: number | null, skill: Skill | null, hunts: boolean, start: Point, dir: Dir) {
     this.id = id;
@@ -71,7 +96,7 @@ export class Runner {
   }
   get score() {
     const seconds = Math.floor(this.steps / CELLS_PER_SECOND);
-    return seconds * POINTS_PER_SECOND + this.crashes * POINTS_PER_CRASH + (this.rank === 1 ? POINTS_FOR_FIRST : 0);
+    return this.carried + seconds * POINTS_PER_SECOND + this.crashes * POINTS_PER_CRASH + (this.rank === 1 ? POINTS_FOR_FIRST : 0);
   }
 }
 
@@ -87,11 +112,7 @@ export class Round {
     for (let i = 0; i < ROW; i++) {
       for (const at of [i, i * ROW, i * ROW + ROW - 1, (ROW - 1) * ROW + i]) this.cells[at] = EDGE;
     }
-    const zones = Array.from({ length: ZONES_ACROSS * ZONES_DOWN }, (_, i) => i);
-    for (let i = zones.length - 1; i > 0; i--) {
-      const j = this.random(i + 1);
-      [zones[i], zones[j]] = [zones[j]!, zones[i]!];
-    }
+    const zones = shuffled(ZONES_ACROSS * ZONES_DOWN, (n) => this.random(n));
     const people = [...seats].sort((a, b) => a - b);
     for (let id = 0; id < RUNNERS; id++) this.place(zones[id]!, id, people[id] ?? null, AI_ORDER[id - people.length] ?? null);
     for (let i = 0; i < FORESTS; i++) this.grow(TREES_PER_FOREST, TREE);
@@ -156,7 +177,7 @@ export class Round {
     mix(this.rng);
     for (const cell of this.cells) mix(cell);
     for (const r of this.runners) {
-      for (const value of [r.seat ?? -1, Number(r.hunts), r.x, r.y, r.dir, r.cooldown, r.airLeft, r.steps, r.crashes, r.rank ?? 0]) mix(value);
+      for (const value of [r.seat ?? -1, Number(r.hunts), r.x, r.y, r.dir, r.cooldown, r.airLeft, r.steps, r.crashes, r.rank ?? 0, r.carried, r.streak]) mix(value);
     }
     return sum >>> 0;
   }
@@ -168,13 +189,9 @@ export class Round {
     });
   }
 
-  // 0 이상 1 미만(mulberry32)
   private draw() {
-    this.rng = (this.rng + 0x6d2b79f5) >>> 0;
-    let t = this.rng;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 0x100000000;
+    this.rng = (this.rng + RNG_STEP) >>> 0;
+    return unit(this.rng);
   }
 
   // 0부터 n 아래의 정수

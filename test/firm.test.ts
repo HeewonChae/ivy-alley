@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FirmRound, type States } from "../src/firm.ts";
+import { aiNamesOf, FirmRound, looksOf, type States } from "../src/firm.ts";
 import { JUMP_COOLDOWN_STEPS, type Dir, type Move } from "../src/round.ts";
-import { GRID_CELLS, RUNNERS } from "../src/tuning.ts";
+import { AI_NAMES, GRID_CELLS, RUNNERS } from "../src/tuning.ts";
 import { roundByteOf, writeState, type Input, type State } from "../src/values.ts";
 
 const HEADER = { number: 1, opensAt: 0 };
@@ -140,4 +140,21 @@ test("입력의 번호가 255에서 0으로 넘어가도 하나도 잃지 않는
     assert.equal(firm.round.checksum(), direct.checksum());
   }
   assert.deepEqual([firm.eatenBy(0), firm.eatenBy(1), firm.round.ended], [300, 300, false]);
+});
+
+test("한 판의 열은 생김새가 모두 다르고, 사람의 것은 함께 선 사람과 상관없이 자리마다 같다", () => {
+  const all = Array.from({ length: RUNNERS }, (_, i) => i);
+  for (const seats of [[0], [2, 5, 9], [9, 0, 4], all]) {
+    const looks = looksOf(7, seats);
+    assert.deepEqual([...looks].sort((a, b) => a - b), all);
+    assert.deepEqual(looks.slice(0, seats.length), [...seats].sort((a, b) => a - b).map((seat) => looksOf(7, all)[seat]));
+    assert.deepEqual(new FirmRound(HEADER, seats, 7).round.runners.map((r) => r.look), looks);
+  }
+});
+
+test("AI의 이름은 풀에서 겹치지 않게 뽑고, 판 번호와 방의 씨앗마다 다르다", () => {
+  assert.equal(new Set(AI_NAMES).size, 30);
+  assert.deepEqual([...aiNamesOf(7, 1)].sort(), [...AI_NAMES].sort());
+  assert.deepEqual(aiNamesOf(7, 1), aiNamesOf(7, 1));
+  for (const other of [aiNamesOf(7, 2), aiNamesOf(8, 1)]) assert.notDeepEqual(aiNamesOf(7, 1).slice(0, 9), other.slice(0, 9));
 });

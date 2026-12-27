@@ -70,6 +70,8 @@ export const POINTS_FOR_FIRST = 20;
 
 // AI의 실력
 export interface Skill {
+  // 콘솔에만 적는다.
+  name: string;
   // 앞으로 갈 수 있는 칸을 여기까지만 센다. 작을수록 막다른 곳을 늦게 안다.
   sightCells: number;
   // 참이면 상대가 먼저 닿을 칸은 빼고 센다. 갇히기 전에 넓은 쪽을 차지한다.
@@ -83,11 +85,18 @@ export interface Skill {
   // 한 칸마다 이 비율로 아무 쪽으로나 꺾는다.
   mistakeRatio: number;
 }
-const STRONG: Skill = { sightCells: 6400, mindsRivals: true, huntRatio: 1, huntOverRoom: 1, jumpsBelowCells: 300, mistakeRatio: 0 };
-const MIDDLE: Skill = { sightCells: 200, mindsRivals: false, huntRatio: 0.5, huntOverRoom: 0, jumpsBelowCells: 60, mistakeRatio: 0 };
-const WEAK: Skill = { sightCells: 40, mindsRivals: false, huntRatio: 0, huntOverRoom: 0, jumpsBelowCells: 0, mistakeRatio: 0.02 };
+const STRONG: Skill = { name: "상", sightCells: 6400, mindsRivals: true, huntRatio: 1, huntOverRoom: 1, jumpsBelowCells: 300, mistakeRatio: 0 };
+const MIDDLE: Skill = { name: "중", sightCells: 200, mindsRivals: false, huntRatio: 0.5, huntOverRoom: 0, jumpsBelowCells: 60, mistakeRatio: 0 };
+const WEAK: Skill = { name: "하", sightCells: 40, mindsRivals: false, huntRatio: 0, huntOverRoom: 0, jumpsBelowCells: 0, mistakeRatio: 0.02 };
 // 사람이 채우고 남은 자리를 앞에서부터 쓴다.
 export const AI_ORDER = [WEAK, MIDDLE, WEAK, STRONG, WEAK, MIDDLE, WEAK, MIDDLE, WEAK];
+
+// 판마다 이 가운데 아홉을 뽑는다.
+export const AI_NAMES = [
+  "조약돌", "돌담", "우물가", "골목길", "기와", "굴뚝", "대문", "장독", "처마", "디딤돌",
+  "수국", "민들레", "도토리", "솔방울", "냉이", "토끼풀", "이끼", "버들잎", "고사리", "달맞이",
+  "이슬비", "여우비", "산들바람", "아지랑이", "무지개", "된서리", "안개", "햇무리", "저녁놀", "싸락눈",
+];
 
 // AI가 길을 고르는 법. 점수가 가장 높은 쪽으로 간다.
 export const AI_POINTS_PER_OPEN_CELL = 4;
