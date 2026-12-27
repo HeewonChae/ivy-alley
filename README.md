@@ -9,7 +9,7 @@
 | 요청한 프로젝트 | 글로벌 개발팀(global-dev) 자체(희원님의 요청) |
 | 마친 차례 | 1 콘셉트, 2 시제품, 3 기획서, 3-1 화면 디자인 |
 | 지금 차례 | 4 만들기 |
-| 만드는 것 | 지금 그림으로 방에서 여럿이 뛰는 판을 멀티플레이 설계의 일감 차례(8절)대로 만든다(이 레포의 #9). 새 화면은 UI 그림(묶음 5, 이 레포의 #36)이 온 뒤에 만든다. 묶음 2는 새 묶음 1(48점)을 게임에 넣어 희원님이 보신 뒤에 낸다(발주서의 "차례와 목록") |
+| 만드는 것 | 지금 그림으로 방에서 여럿이 뛰는 판을 멀티플레이 설계의 일감 차례(8절)대로 만든다(이 레포의 #9). 새 화면은 UI 그림(묶음 5, 이 레포의 #36)이 온 뒤에 만든다. 새 묶음 1(48점)은 게임에 넣었고(이 레포의 #29), 바위 한 장(#41)과 묶음 2(#42)를 내고 받는 중이다(발주서의 "차례와 목록") |
 | Forkomos | 올리지 않았다 |
 
 차례의 뜻은 global-dev의 `docs/guidelines/역할과-일하는-방식.md` "차례"에 있다.
@@ -78,7 +78,8 @@ node 22.18 이상에서 `npm install`을 한 번 한다.
 
 | 무엇 | 둔 곳 | 레포 | 경로(그 커밋에서) | 커밋 | 라이선스 |
 |---|---|---|---|---|---|
-| 그림 묶음 1(71장) | `game/sprites/`, `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
+| 그림 묶음 1(71장, 한 칸 48점) | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `0acea6c69073dfde5310c79f347db17c1967fd60` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
+| 먼저 받은 그림 묶음 1(71장, 한 칸 24점) | `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 위와 같다 |
 
 ## 이 게임에만 있는 규칙
 
