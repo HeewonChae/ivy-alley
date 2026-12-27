@@ -1,4 +1,4 @@
-const LOAD_SECONDS = 20;
+export const LOAD_SECONDS = 20;
 // 배치하는 단위. 그림이 한 칸에 몇 점이든 한 칸은 24이고, 화면에서는 이것의 정수 배다(#27).
 export const CELL = 24;
 // 햇빛이 왼쪽 위에서 온다. 높이 1의 그림자가 옮겨 가는 만큼
@@ -26,25 +26,19 @@ export class Sprites {
     // 배치하는 단위 하나가 차지하는 화면의 픽셀. fit 전에는 0
     zoom = 0;
     enlarged = layer();
-    constructor({ cell, sprites, animations }, sheets) {
+    constructor({ cell, sprites, animations = {} }, sheets) {
         this.animations = animations;
         const dots = this.dots = cell / CELL;
         for (const [name, { sheet, x, y, w, h, ax, ay }] of Object.entries(sprites)) {
             this.byName[name] = this.add(sheets[sheet], x, y, w / dots, h / dots, ax / dots, ay / dots);
         }
     }
-    static async load() {
-        const answer = await fetch("sprites/sprites.json", { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
-        const atlas = await answer.json();
-        const sheets = {};
-        for (const { sheet } of Object.values(atlas.sprites)) {
-            if (sheets[sheet])
-                continue;
-            sheets[sheet] = new Image();
-            sheets[sheet].src = `sprites/${sheet}`;
-        }
-        await Promise.all(Object.values(sheets).map((image) => image.decode()));
-        return new Sprites(atlas, sheets);
+    static async load(name) {
+        const get = (file) => fetch(`sprites/${file}`, { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
+        const atlas = await (await get(`${name}.json`)).json();
+        const files = [...new Set(Object.values(atlas.sprites).map(({ sheet }) => sheet))];
+        const sheets = await Promise.all(files.map(async (file) => [file, await createImageBitmap(await (await get(file)).blob())]));
+        return new Sprites(atlas, Object.fromEntries(sheets));
     }
     named(name) {
         return this.byName[name];

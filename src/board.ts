@@ -1,9 +1,11 @@
 // 골목과 지도를 그린다. 바닥과 그림자를 깐 뒤 맵의 위 줄부터 아래 줄로 그려, 아래 줄에 선 것이 위 줄을 가린다.
 import { ahead, type Round, type Runner } from "./round.ts";
+import type { Hud } from "./hud.ts";
+import { boardScale } from "./layout.ts";
 import { CELL, layer, lookOf, SHADOW, type Sprite, type Sprites, SUN } from "./sprites.ts";
 import { fallen, Trails, type Place, type Spot, type Step } from "./trails.ts";
 import {
-  COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, VIEW_CELLS, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS,
+  COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, MAP_GROUND, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS,
 } from "./tuning.ts";
 
 // 골목 밖에 그리는 숲의 두께(칸). 돌길 한 장의 크기와 같아, 맵과 숲을 한 격자로 깐다.
@@ -40,8 +42,8 @@ const OUTLINE = "#2b1d18";
 const CREAM = "#fff6dc";
 // 구경할 상대를 옮길 때 판을 가리는 색
 const NIGHT = "#2b1d18";
-// 열 색이 모두 갈리는 바탕. 비치게 두면 검은 캐릭터가 묻힌다.
-const MAP_GROUND = "#0e120c";
+// 지도의 네모(u). 따라가는 쪽이 크다(DESIGN.md의 "Map square").
+const DOT = { watched: 7, other: 4 };
 const NO_LEAD: Spot = { x: 0, y: 0 };
 
 // 한 프레임에 그릴 것. 자리는 앞선 판에서, 탈락은 굳은 판에서 읽는다.
@@ -63,8 +65,7 @@ const indexOf = (cell: Spot) => (cell.y + 1) * ROW + cell.x + 1;
 
 export class Board {
   private readonly screen: CanvasRenderingContext2D;
-  private readonly map: CanvasRenderingContext2D;
-  private readonly jump: HTMLElement;
+  private readonly hud: Hud;
   private readonly sprites: Sprites;
   private readonly outside: Sprite;
   // 칸을 꽉 채우고 선 것의 그림자
@@ -98,10 +99,9 @@ export class Board {
   private lead: Spot = { x: 0, y: 0 };
   private leadSpeed: Spot = { x: 0, y: 0 };
 
-  constructor(canvas: HTMLCanvasElement, map: HTMLCanvasElement, jump: HTMLElement, sprites: Sprites) {
+  constructor(canvas: HTMLCanvasElement, hud: Hud, sprites: Sprites) {
     this.screen = canvas.getContext("2d")!;
-    this.map = map.getContext("2d")!;
-    this.jump = jump;
+    this.hud = hud;
     this.sprites = sprites;
     this.outside = sprites.tiled("outside", OUTSIDE_CELLS);
     const eaves = { x: Math.ceil(WALL_EAVES * SUN.x), y: Math.ceil(WALL_EAVES * SUN.y) };
@@ -129,7 +129,7 @@ export class Board {
     if (this.zoom > 0 && canvas.width === width && canvas.height === height) return;
     canvas.width = width;
     canvas.height = height;
-    this.zoom = Math.max(1, Math.round(Math.min(width, height) / (VIEW_CELLS * CELL)));
+    this.zoom = boardScale(width, height);
     this.sprites.fit(this.zoom);
     this.shadeNow.canvas.width = width;
     this.shadeNow.canvas.height = height;
@@ -141,11 +141,9 @@ export class Board {
     this.widen();
   }
 
-  // 왼쪽 끝은 지도가, 오른쪽 끝은 버튼이 덮는다. 넓은 쪽에 맞추고, 감춘 버튼은 치지 않는다.
+  // 왼쪽 끝은 지도가, 오른쪽 끝은 버튼이 덮는다.
   private widen() {
-    const button = this.jump.hidden ? 0 : this.screen.canvas.clientWidth - this.jump.getBoundingClientRect().left;
-    const widest = Math.max(this.map.canvas.getBoundingClientRect().right, button);
-    this.beside = Math.min((widest * devicePixelRatio) / this.zoom / CELL + 1, OUTSIDE_CELLS);
+    this.beside = Math.min(this.hud.column / this.zoom / CELL + 1, OUTSIDE_CELLS);
   }
 
   // 바닥, 골목 밖의 숲, 집을 보이는 만큼만 깐다.
@@ -300,6 +298,7 @@ export class Board {
     }
     s.resetTransform();
     if (at < 1) this.arrow(watched);
+    for (const r of running) if (r.seat !== null) this.streak(r, at);
     if (this.cover > 0) {
       s.globalAlpha = Math.ceil(this.cover) / COVER_STEPS;
       s.fillStyle = NIGHT;
@@ -545,16 +544,32 @@ export class Board {
     });
   }
 
+  // 창에서 그 쪽의 가운데가 있는 높이(기기의 픽셀)
+  heightOf(id: number, at: number) {
+    return this.toScreen(this.middle(id, at)).y;
+  }
+
+  // 머리 위의 연승. 위쪽 띠에 닿으면 멈추고, 몸까지 띠로 올라가면 함께 올라간다.
+  private streak(r: Runner, at: number) {
+    const mark = this.hud.mark(r.streak);
+    const spot = this.middle(r.id, at);
+    const { x, y } = this.toScreen(spot);
+    const { h } = this.sprites.named(this.pose(r, at).name);
+    const head = y + Math.round((bodyBelow(spot.up) - h) * this.zoom) - this.hud.u;
+    const foot = y + (CELL / 2) * this.zoom;
+    this.screen.drawImage(mark, x - Math.round(mark.width / 2), Math.max(head, Math.min(this.hud.band + mark.height, foot)) - mark.height);
+  }
+
   private drawMap(running: Runner[], watched: Runner, at: number) {
-    const m = this.map;
+    const { map: m, u } = this.hud;
     const { width } = m.canvas;
     m.fillStyle = MAP_GROUND;
     m.fillRect(0, 0, width, width);
     // 따라가는 쪽이 맨 위에 보이게 마지막에 그린다.
     for (const r of [...running].sort((a, b) => Number(a === watched) - Number(b === watched))) {
-      const size = r === watched ? 38 : 22;
+      const size = (r === watched ? DOT.watched : DOT.other) * u;
       const { x, y } = this.middle(r.id, at);
-      const edge = (cell: number) => Math.min(Math.max((cell / GRID_CELLS) * width - size / 2, 0), width - size);
+      const edge = (cell: number) => Math.round(Math.min(Math.max((cell / GRID_CELLS) * width - size / 2, 0), width - size));
       m.fillStyle = lookOf(r.look).color;
       m.fillRect(edge(x), edge(y), size, size);
     }

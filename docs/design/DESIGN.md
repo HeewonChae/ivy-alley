@@ -85,8 +85,8 @@ Known limits inside the supported range. c = one cell in u (see Scale); the top 
 
 | Where | What is not kept | Windows it touches |
 |---|---|---|
-| c < 24 | While I run in the top row of the map the top band can cover my streak mark. c = 12: anything in the band covers it. c = 16: the mark's top is 30 u from the window top, so only what reaches lower covers it: the score strip and chip in the regular tier (32 u), and, in a solo round, the solo tool while it shows text in a window 480 u or wider (36 u). Spectate has the same limit for the one I follow: at c = 12 the notices, which sit in the top band in the short tier, cover its streak mark while it runs in the top row | c = 12: windows at DPR above 1 up to 2 whose short side is under 540 device px (under 432 CSS px at DPR 1.25, 360 at 1.5, 270 at 2), among the frames 343×257. c = 16: layouts 270–299 u tall, or 480 u or wider in a solo round; among the frames 373×280, 443×332 and 398×299, where the strip covers the top 2 u of the mark |
-| `Hu < 7c + 110` | While I run toward the bottom edge the top band can cover my streak mark | Layouts shorter than 278 u (c = 24) or 222 u (c = 16). No phone frame |
+| c < 24 | While I run in the top row of the map my streak mark stops under the top band (see Play) and covers part of my character: about 1 u of the hat at c = 16, more than half of the character at c = 12 | c = 12: windows at DPR above 1 up to 2 whose short side is under 540 device px (under 432 CSS px at DPR 1.25, 360 at 1.5, 270 at 2), among the frames 343×257. c = 16: DPR above 2 up to 3, short side under 900 device px |
+| `Hu < 7c + 110` | While I run toward the bottom edge my streak mark can stop under the top band and cover part of my character | Layouts shorter than 278 u (c = 24) or 222 u (c = 16). No phone frame |
 | `Hu < 7c + 76` | The top band reaches into the clear zone. At 300×220 at DPR 1 it covers my character while I run toward the bottom edge | Layouts shorter than 244 u at c = 24: low windows at DPR 1, no phone frame |
 | `Hu < 7c + 100` | The countdown controls line reaches into the far edge of the clear zone | Layouts shorter than 268 u at c = 24: low windows at DPR 1, no phone frame |
 | `Wu < 7c + 148` | The jump button reaches into the side of the clear zone | Layouts 300–315 u wide at c = 24. No phone, no frame |
@@ -217,14 +217,14 @@ The limits are in "Supported window range".
 |---|---|---|
 | Map panel | Top left, at (`EDGE`, `EDGE`) | `MAP` wide, `MAP + 20` tall. Map square `MAP − 12` u (56 u, 48 u in small) at 6 u from the panel edge on every side; the alive count under it, its middle 14 u above the panel's bottom edge |
 | Score strip | Right of the map panel, 4 u gap, top at `EDGE` | 24 u tall, width by content ("999999점" = 76 u; see `panel-low` under Components for the formula) |
-| Chip slot | Right of the score strip, 6 u gap, 3 u below its top | 18 u tall. Holds the gain ("+10") or the countdown ("출발 2"), never both |
+| Chip slot | Right of the score strip, 6 u gap, 3 u below its top | 18 u tall. Holds the gain ("+10") or the countdown ("출발 2"), never both. The gain stays `NOTICE_SECONDS`; what I gain meanwhile is added to it ("+20") |
 | Notices | Under the map panel, 4 u gap | `MAP` wide, 22 u each, 2 u apart: portrait, icon and icon every 20 u, the three together in the middle (56 u, which leaves 2 u at each end in small). 3 at most; 2 in short and portrait tiers |
 | Tools | Top right, 8 u from both edges | 28 u tall, 16 u apart: sound (28 u square) and, in a solo round only, the solo tool to its left (90 u with its text, 28 u without) |
 | Armed solo tool | The same tool, its right edge where it was. Nothing else appears | 49 u wide: "한 번 더" alone, no icon, in every tier. Stack tier: alone in the corner (the sound tool hides until it disarms), so the top band still holds the score strip and the chip in the narrowest window |
 | Jump | Bottom right, `EDGE + JUMP_PAD` from both edges | 64 u; touch target `64 + 2 × JUMP_PAD` (80 u, 72 u in small) |
 | Countdown controls line | Bottom band: centred between the left edge and the right column, bottom at `EDGE`. When my character's centre is lower than `Hu / 2 + 20`: top zone, centred between the map panel and the right edge, top at 46 u | One line, 24 u tall, 204 u wide with the keyboard wording and 180 u with the touch wording; it fits in every supported window |
 | Reconnecting | Scrim over everything, panel in the centre | Panel by content |
-| Streak mark | Centred above each human's head, 1 u above the sprite | 16 u tall, `14 + 10 × digits` u wide (34 u for "99") |
+| Streak mark | Centred above each human's head, 1 u above the sprite. It goes no higher than the lower edge of the top band (36 u), also during a jump, and covers the hat instead; it leaves the window together with a character that runs up out of it | 16 u tall, `14 + 10 × digits` u wide (34 u for "99") |
 
 Keyboard devices keep the jump button (it shows how far the jump has filled up again and takes mouse clicks).
 

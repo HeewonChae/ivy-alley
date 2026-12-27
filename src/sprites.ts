@@ -1,7 +1,7 @@
 // 리소스팀의 납품본(game/sprites/)을 읽어 그린다. 이름과 기준점의 뜻은 납품본의 README.md에 있다.
 import type { Dir } from "./round.ts";
 
-const LOAD_SECONDS = 20;
+export const LOAD_SECONDS = 20;
 // 배치하는 단위. 그림이 한 칸에 몇 점이든 한 칸은 24이고, 화면에서는 이것의 정수 배다(#27).
 export const CELL = 24;
 // 햇빛이 왼쪽 위에서 온다. 높이 1의 그림자가 옮겨 가는 만큼
@@ -16,7 +16,8 @@ export interface Sprite { art: CanvasImageSource; x: number; y: number; w: numbe
 interface Atlas {
   cell: number;
   sprites: Record<string, { sheet: string; x: number; y: number; w: number; h: number; ax: number; ay: number }>;
-  animations: Record<string, { frames: string[]; cellsPerLoop: number }>;
+  // UI 그림에는 없다.
+  animations?: Record<string, { frames: string[]; cellsPerLoop: number }>;
 }
 
 export const layer = (width = 0, height = width) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
@@ -34,14 +35,14 @@ export class Sprites {
   private readonly all: Sprite[] = [];
   private readonly byName: Record<string, Sprite> = {};
   private readonly shadows = new Map<string, Sprite>();
-  private readonly animations: Atlas["animations"];
+  private readonly animations;
   // 배치하는 단위 하나에 드는 그림의 점. 24점 그림이면 1, 48점이면 2
-  private readonly dots: number;
+  readonly dots: number;
   // 배치하는 단위 하나가 차지하는 화면의 픽셀. fit 전에는 0
   private zoom = 0;
   private readonly enlarged = layer();
 
-  private constructor({ cell, sprites, animations }: Atlas, sheets: Record<string, HTMLImageElement>) {
+  private constructor({ cell, sprites, animations = {} }: Atlas, sheets: Record<string, ImageBitmap>) {
     this.animations = animations;
     const dots = this.dots = cell / CELL;
     for (const [name, { sheet, x, y, w, h, ax, ay }] of Object.entries(sprites)) {
@@ -49,17 +50,12 @@ export class Sprites {
     }
   }
 
-  static async load() {
-    const answer = await fetch("sprites/sprites.json", { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
-    const atlas: Atlas = await answer.json();
-    const sheets: Record<string, HTMLImageElement> = {};
-    for (const { sheet } of Object.values(atlas.sprites)) {
-      if (sheets[sheet]) continue;
-      sheets[sheet] = new Image();
-      sheets[sheet].src = `sprites/${sheet}`;
-    }
-    await Promise.all(Object.values(sheets).map((image) => image.decode()));
-    return new Sprites(atlas, sheets);
+  static async load(name: string) {
+    const get = (file: string) => fetch(`sprites/${file}`, { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
+    const atlas: Atlas = await (await get(`${name}.json`)).json();
+    const files = [...new Set(Object.values(atlas.sprites).map(({ sheet }) => sheet))];
+    const sheets = await Promise.all(files.map(async (file) => [file, await createImageBitmap(await (await get(file)).blob())] as const));
+    return new Sprites(atlas, Object.fromEntries(sheets));
   }
 
   named(name: string) {
