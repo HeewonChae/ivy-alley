@@ -76,7 +76,7 @@ UI의 생김새는 **기와와 회벽**이다. 기준은 리소스팀의 "UI 그
 |---|---|
 | 1 | 48점으로 다시 받아 게임에 넣었다(`HeewonChae/ivy-alley#29`). 바위는 짙게 고친 것을 받아 넣었다(`HeewonChae/ivy-alley#41`) |
 | 5의 첫 몫 31장(틀, 담 넘기 버튼, 아이콘, 로고) | 받았다(`HeewonChae/ivy-alley#36`). 로고를 뺀 30장은 게임에 넣었고(`HeewonChae/ivy-alley#40`), 로고는 처음 화면을 만들 때 쓴다 |
-| 2, 5의 나머지 11장(얼굴, 표지), 3의 1등 40장, 4의 마을 물건 셋 | 내고 받는 중이다(`HeewonChae/ivy-alley#42`). 묶음 2의 담 여덟 색(`HeewonChae/ivy-alley#46`)과 여덟 캐릭터의 달리기, 담 넘기, 탈락, 묶음 5의 얼굴(`HeewonChae/ivy-alley#56`)은 받아 게임에 넣었다. 1등은 받았고 결과 화면을 만들 때 쓴다(`HeewonChae/ivy-alley#54`) |
+| 2, 5의 나머지 11장(얼굴, 표지), 3의 1등 40장, 4의 마을 물건 셋 | 표지 한 장만 남기고 받았다(`HeewonChae/ivy-alley#42`). 담 여덟 색(`HeewonChae/ivy-alley#46`), 여덟 캐릭터의 달리기와 열 캐릭터의 담 넘기, 탈락, 얼굴(`HeewonChae/ivy-alley#56`)은 게임에 넣었다. 1등은 결과 화면을 만들 때 쓰고(`HeewonChae/ivy-alley#54`), 새 지형지물과 꾸밈과 화살표 14장은 따로 판에 놓는다(`HeewonChae/ivy-alley#52`) |
 
 1과 2가 게임에 넣을 최소 묶음이고, 둘이 오면 코드로 그린 판의 그림이 모두 바뀐다. 넣는 일은 팀장이 따로 일감으로 낸다.
 
