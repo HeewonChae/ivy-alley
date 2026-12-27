@@ -1,6 +1,6 @@
 import { JUMP_COOLDOWN_STEPS } from "./round.js";
 import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.js";
-// 이보다 많은 걸음이 지난 사건의 소리는 버린다.
+// 가렸다 돌아왔을 때 이보다 많은 걸음이 지난 사건의 소리는 버린다.
 const LATE_STEPS = Math.floor(AWAY_SECONDS * CELLS_PER_SECOND);
 // 한 판의 것. 판이 열릴 때마다 새로 만든다.
 export class Cues {
@@ -16,6 +16,8 @@ export class Cues {
     target = -1;
     rose = -Infinity;
     landed = -Infinity;
+    // 가렸다 돌아온 때의 굳은 걸음. 다음 걸음이 닿을 때까지 있다.
+    returnedAt = null;
     constructor(trails, news, play) {
         this.trails = trails;
         this.news = news;
@@ -26,13 +28,16 @@ export class Cues {
         const { trails, news } = this;
         const step = Math.floor(at);
         const play = away ? () => { } : this.play;
+        if (away)
+            this.returnedAt = firm.steps;
+        const late = this.returnedAt === null ? Infinity : LATE_STEPS;
         if (aheadSteps === 0 && countdown !== this.counted) {
             this.counted = countdown;
             play("count");
         }
         if (step > 0 && !this.started) {
             this.started = true;
-            if (step <= LATE_STEPS)
+            if (step <= late)
                 play("start");
         }
         const turns = trails.turns(ahead.runners[me.id], step);
@@ -60,8 +65,10 @@ export class Cues {
             }
         }
         for (const [sound, since] of news.sounds)
-            if (since >= firm.steps - LATE_STEPS)
+            if (since >= firm.steps - late)
                 play(sound);
         news.sounds.clear();
+        if (this.returnedAt !== null && firm.steps > this.returnedAt)
+            this.returnedAt = null;
     }
 }

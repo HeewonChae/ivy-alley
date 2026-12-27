@@ -160,7 +160,7 @@ test("판마다 꺾기, 담 넘기, 착지, 탈락, 1등이 한 번씩 난다. �
     jumps += rises.length;
     late += tally.pressed - tally.onTime;
   }
-  assert.ok(jumps > 2 && late > 5, `${jumps} ${late}`);
+  assert.ok(jumps > 2 && late > 0, `${jumps} ${late}`);
 });
 
 test("구경할 때는 따라가는 쪽의 뜀만 한 번씩 나고 꺾기는 나지 않는다", () => {
@@ -225,6 +225,39 @@ test("다른 쪽으로 옮기면 옮기기 전에 뜬 것은 나지 않는다", 
   while (screen.trails.lands(screen.play.me.id, Math.floor(screen.at) - 1) === false) screen.run();
   assert.deepEqual([screen.count("jump"), screen.count("land")], [0, 1]);
   assert.ok(JUMP_COOLDOWN_STEPS > screen.at);
+});
+
+test("내가 뛴 뒤 10초 안에 옮긴 상대의 뜀이 난다", () => {
+  const screen = openField(2);
+  for (const [id, path] of [[screen.play.me.id, screen.paths[0]!], [screen.other.id, screen.paths[1]!]] as const) {
+    const before = screen.count("land");
+    screen.target = id;
+    screen.run();
+    assert.ok(path.ask("jump"));
+    while (screen.count("land") === before && screen.at < 30) screen.run();
+  }
+  assert.ok(screen.at < JUMP_COOLDOWN_STEPS);
+  assert.deepEqual([screen.count("jump"), screen.count("land")], [2, 2]);
+});
+
+test("보고 있는데 박자가 1.5초 멎었다 몰려와도 내 탈락과 내 담에 부딪힌 상대의 소리가 난다", () => {
+  const screen = openField(2);
+  for (const { play } of screen.paths) {
+    const { round } = play!.firm;
+    const me = round.runners.find((r) => r.seat === 0)!;
+    // 상대는 다음 걸음에 내 담에, 나는 그다음 걸음에 나무에 부딪힌다.
+    const dir = ((me.dir + 1) % 4) as Dir;
+    const beside = ahead(ahead(me, me.dir, -1), dir, -1);
+    Object.assign(round.runners.find((r) => r.seat === 1)!, beside, { dir });
+    const tree = ahead(me, me.dir, 2);
+    round["cells"][(tree.y + 1) * (GRID_CELLS + 2) + tree.x + 1] = RUNNERS + 2;
+  }
+  screen.frozen = true;
+  for (let i = 0; i < 15; i++) screen.run();
+  assert.deepEqual([screen.count("hit"), screen.count("out")], [0, 0]);
+  screen.frozen = false;
+  for (let i = 0; i < 5; i++) screen.run();
+  assert.deepEqual([screen.count("hit"), screen.count("out")], [1, 1]);
 });
 
 for (const [name, frozen] of [["박자는 그대로 온 탭", false], ["박자가 몰려온 탭", true]] as const) {

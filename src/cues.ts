@@ -6,7 +6,7 @@ import type { Sound } from "./speaker.ts";
 import type { Trails } from "./trails.ts";
 import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.ts";
 
-// 이보다 많은 걸음이 지난 사건의 소리는 버린다.
+// 가렸다 돌아왔을 때 이보다 많은 걸음이 지난 사건의 소리는 버린다.
 const LATE_STEPS = Math.floor(AWAY_SECONDS * CELLS_PER_SECOND);
 
 // 한 판의 것. 판이 열릴 때마다 새로 만든다.
@@ -23,6 +23,8 @@ export class Cues {
   private target = -1;
   private rose = -Infinity;
   private landed = -Infinity;
+  // 가렸다 돌아온 때의 굳은 걸음. 다음 걸음이 닿을 때까지 있다.
+  private returnedAt: number | null = null;
 
   constructor(trails: Trails, news: News, play: (sound: Sound) => void) {
     this.trails = trails;
@@ -35,13 +37,15 @@ export class Cues {
     const { trails, news } = this;
     const step = Math.floor(at);
     const play = away ? () => {} : this.play;
+    if (away) this.returnedAt = firm.steps;
+    const late = this.returnedAt === null ? Infinity : LATE_STEPS;
     if (aheadSteps === 0 && countdown !== this.counted) {
       this.counted = countdown;
       play("count");
     }
     if (step > 0 && !this.started) {
       this.started = true;
-      if (step <= LATE_STEPS) play("start");
+      if (step <= late) play("start");
     }
     const turns = trails.turns(ahead.runners[me.id]!, step);
     if (turns > this.turns) {
@@ -65,7 +69,8 @@ export class Cues {
         if (!moved) play("land");
       }
     }
-    for (const [sound, since] of news.sounds) if (since >= firm.steps - LATE_STEPS) play(sound);
+    for (const [sound, since] of news.sounds) if (since >= firm.steps - late) play(sound);
     news.sounds.clear();
+    if (this.returnedAt !== null && firm.steps > this.returnedAt) this.returnedAt = null;
   }
 }
