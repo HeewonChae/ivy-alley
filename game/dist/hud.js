@@ -35,6 +35,8 @@ const SITE_CORNER = 52;
 const SWITCH = { side: 44, face: 52, portrait: 32, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
 // 소리 버튼의 그림은 side×side고, 그 가운데에 두고 누르는 넓이는 target×target이다. icon은 그림의 위 끝에서 아이콘까지다.
 const TOOL = { side: 28, target: 44, icon: 5 };
+// 안내 판의 주요 버튼. 높이와 낮은 단에서의 높이, 글과의 사이, 글의 가운데를 셈할 때 빼는 아래의 그늘이다.
+const PRIMARY = { height: 52, short: 44, gap: 6, shade: 3 };
 // flame은 불꽃의 오른쪽 끝이다.
 const MARK = { height: 16, base: 14, digit: 10, flame: 11 };
 // 결과의 줄. 등수의 오른쪽 끝(rank), 얼굴, 이름은 판의 왼쪽 끝에서 재고, 점수의 칸은 숫자 여섯과 한 자를 비운 폭이다. mine은 내 줄의 바탕이 판의 끝에서 떨어진 만큼과 왼쪽 막대의 폭이다.
@@ -121,6 +123,7 @@ export class Hud {
     marks = new Map();
     jump = byId("jump");
     sound = byId("sound");
+    again = byId("again");
     switches = [
         { button: byId("prev"), toward: -1, icon: "icon-prev", key: "←" },
         { button: byId("next"), toward: 1, icon: "icon-next", key: "→" },
@@ -143,7 +146,7 @@ export class Hud {
     resultDrawn = null;
     constructor(art) {
         this.art = art;
-        for (const button of [this.jump, this.sound, ...this.switches.map(({ button }) => button)]) {
+        for (const button of [this.jump, this.sound, this.again, ...this.switches.map(({ button }) => button)]) {
             button.addEventListener("pointerdown", (e) => this.presses.set(e.pointerId, button));
         }
         for (const name of ["pointerup", "pointercancel"])
@@ -206,13 +209,27 @@ export class Hud {
         this.drawGuide(play, phase === "run" && waiting, myHeight);
         this.drawJump(Math.floor(JUMP_SIZE * jumpFilled(play.ahead.runners[play.me.id], at - play.aheadSteps)));
     }
-    // 판이 없을 때 가운데에 놓는 판. 첫 줄이 큰 글이다. null이면 감춘다.
-    drawCard(lines) {
+    // 판이 없을 때 가운데에 놓는 판. 첫 줄이 큰 글이다. null이면 감춘다. again이면 글 아래에 "다시 들어가기"를 둔다.
+    drawCard(lines, again = false) {
         const card = canvasOf("card");
         card.hidden = lines === null;
-        if (!lines || this.same(card, lines.join("\n")))
+        this.again.hidden = !again;
+        const pressed = this.pressing(this.again);
+        if (!lines || this.same(card, `${again} ${pressed} ${lines.join("\n")}`))
             return;
-        this.centerPanel(card, lines.map((text, i) => line([[text, INK]], this.u, i === 0 ? BIG : TEXT)));
+        const { u } = this;
+        const high = this.tier.short ? PRIMARY.short : PRIMARY.height;
+        const { x, y, wide } = this.centerPanel(card, lines.map((text, i) => line([[text, INK]], u, i === 0 ? BIG : TEXT)), again ? PRIMARY.gap + high : 0);
+        if (!again)
+            return;
+        const w = wide - 2 * PAD_SIDE;
+        const face = this.again.firstElementChild;
+        this.put(this.again, x + PAD_SIDE * u, y + PRIMARY.gap * u, w * u, high * u);
+        this.size(face, 0, 0, w * u, high * u);
+        const g = face.getContext("2d");
+        this.frame(g, pressed ? "button-primary-pressed" : "button-primary", w, high);
+        const { width, write } = line([["다시 들어가기", ON_ACTION]], u, BIG);
+        write(g, (w * u - width) / 2, ((high - PRIMARY.shade) / 2 + (pressed ? PRESS_DROP : 0)) * u);
     }
     // 결과의 판. best는 내 최고 점수, left는 다음 판까지 남은 박자(실수)다. 판 없이 보는 결과에는 내 결과의 줄이 없다.
     drawResult(result, onBoard, best, left) {
@@ -559,18 +576,21 @@ export class Hud {
         paint("jump-spent", spent.write, 0, JUMP_SIZE - filled);
         paint(pressed ? "jump-pressed" : "jump", write, JUMP_SIZE - filled, filled);
     }
-    // 줄을 위에서부터 놓아 창의 가운데에 두는 판
-    centerPanel(canvas, rows) {
+    // 줄을 위에서부터 놓아 창의 가운데에 두는 판. below(u)는 줄 아래에 비우는 높이다. 비운 자리의 위 끝(기기의 픽셀)과 판의 폭(u)을 돌려준다.
+    centerPanel(canvas, rows, below = 0) {
         const { tier: { short }, u } = this;
         const pad = short ? { top: 7, bottom: 7 } : { top: 9, bottom: 8 };
         const wide = Math.ceil(Math.max(...rows.map((row) => row.width)) / u) + 2 * PAD_SIDE;
-        const high = rows.reduce((sum, row) => sum + row.height, pad.top + pad.bottom);
-        const g = this.panel(canvas, "panel", Math.round((this.width - wide * u) / 2), Math.round((this.height - high * u) / 2), wide, high);
+        const high = rows.reduce((sum, row) => sum + row.height, pad.top + pad.bottom + below);
+        const x = Math.round((this.width - wide * u) / 2);
+        const y = Math.round((this.height - high * u) / 2);
+        const g = this.panel(canvas, "panel", x, y, wide, high);
         let top = pad.top;
         for (const { width, height, write } of rows) {
             write(g, (wide * u - width) / 2, (top + height / 2) * u);
             top += height;
         }
+        return { x, y: y + top * u, wide };
     }
     pressing(button) {
         return [...this.presses.values()].includes(button);

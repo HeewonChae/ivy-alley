@@ -15,16 +15,16 @@ body {
 }
 #board { position: fixed; inset: 0; width: 100%; height: 100%; }
 /* 자리와 크기는 src/hud.ts가 정한다. */
-#hud canvas, #hud button, #sound, #card, #result, #time, #away { position: fixed; }
+#hud canvas, #hud button, #sound, #card, #again, #result, #time, #away { position: fixed; }
 /* 결과의 판보다 앞이고 가림막보다 뒤다. */
 #sound, #veil { z-index: 1; }
 /* 판이 없는 동안의 민바닥과, 연결이 끊긴 동안의 가림막 */
 #ground, #veil { position: fixed; inset: 0; }
 #ground { background: inherit; }
 #veil { background: rgba(31, 63, 54, 0.72); }
-#hud button, #sound { padding: 0; border: 0; outline: none; background: none; touch-action: none; }
-#hud button canvas, #sound canvas { position: absolute; }
-#prev:focus-visible, #next:focus-visible, #sound:focus-visible canvas { outline: calc(2 * var(--u)) solid #25423a; outline-offset: calc(2 * var(--u)); }
+#hud button, #sound, #again { padding: 0; border: 0; outline: none; background: none; touch-action: none; }
+#hud button canvas, #sound canvas, #again canvas { position: absolute; }
+#prev:focus-visible, #next:focus-visible, #again:focus-visible, #sound:focus-visible canvas { outline: calc(2 * var(--u)) solid #25423a; outline-offset: calc(2 * var(--u)); }
 #message { position: fixed; inset: 10px 10px auto; width: fit-content; margin: 0 auto; padding: 0.3em 0.6em; background: rgba(43, 29, 24, 0.72); font-size: 1.3em; }
 </style>
 </head>
@@ -43,7 +43,7 @@ body {
 <button id="next" type="button" aria-label="다음 사람 보기" hidden><canvas></canvas></button>
 <button id="jump" type="button" tabindex="-1" aria-label="담 넘기"><canvas id="jump-face"></canvas></button>
 </div>
-<div id="ground"><canvas id="card" hidden></canvas></div>
+<div id="ground"><canvas id="card" hidden></canvas><button id="again" type="button" aria-label="다시 들어가기" hidden><canvas></canvas></button></div>
 <canvas id="result" hidden></canvas>
 <canvas id="time" hidden></canvas>
 <div id="message">불러오고 있어요</div>

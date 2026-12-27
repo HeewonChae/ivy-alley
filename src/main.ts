@@ -23,6 +23,9 @@ declare global {
 
 const byId = (id: string) => document.getElementById(id)!;
 const jumpButton = byId("jump");
+const againButton = byId("again");
+// 이 방문의 내 최고 점수
+let best = 0;
 
 // 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다.
 function show({ play }: RoundPath) {
@@ -52,19 +55,17 @@ function logResult({ number, lines }: Result) {
   console.log(`결과 ${number}판: ${texts.join(", ")}`);
 }
 
-// 방의 알림을 놓치지 않게, 방을 받은 그 자리에서 부른다.
-function start(room: RoomLike, board: Board, hud: Hud, speaker: Speaker) {
+// 방의 알림을 놓치지 않게, 방을 받은 그 자리에서 부른다. 방이 닫히면 듣기와 그리기를 모두 멈춘다.
+function start(room: RoomLike) {
+  const over = new AbortController();
+  const { signal } = over;
   const path = new RoundPath(room);
   // 화면에 펼친 판과 콘솔에 적은 결과
   let shown: Play | null = null;
   let logged: Result | null = null;
-  // 이 방문의 내 최고 점수
-  let best = 0;
   // 화면의 걸음(실수)
   let at = 0;
   let before = performance.now();
-  // 방이 닫힌 까닭
-  let closed: string | null = null;
   // 판이 열리면 있다.
   let spectator: Spectator;
   let news: News;
@@ -79,7 +80,7 @@ function start(room: RoomLike, board: Board, hud: Hud, speaker: Speaker) {
       letGo();
     }
     return false;
-  });
+  }, signal);
 
   // 버튼에서 시작한 손가락과 버튼을 누르는 키는 버튼의 것이다. 뛰는 동안의 스페이스만 담 넘기다(DESIGN.md의 "Input").
   const listenTo = (button: HTMLElement, press: () => void) => {
@@ -87,17 +88,17 @@ function start(room: RoomLike, board: Board, hud: Hud, speaker: Speaker) {
       e.stopPropagation();
       letGo(e.pointerId);
       if (e.button === 0) press();
-    });
+    }, { signal });
     // 다른 손가락이 닿아 있으면 브라우저가 click을 보내지 않는다. 그래서 여기서는 키보드의 것만 받는다.
     button.addEventListener("click", (e) => {
       if (e.detail === 0) press();
-    });
-    button.addEventListener("mousedown", (e) => e.preventDefault());
+    }, { signal });
+    button.addEventListener("mousedown", (e) => e.preventDefault(), { signal });
     button.addEventListener("keydown", (e) => {
       const running = path.play && !path.result && !fallen(path.play.me);
       if (e.code === "Space" && !button.hidden && !running) e.stopPropagation();
       else if (e.repeat) e.preventDefault();
-    });
+    }, { signal });
   };
   listenTo(byId("sound"), () => speaker.toggle());
   for (const [id, by] of [["prev", -1], ["next", 1]] as const) {
@@ -142,22 +143,25 @@ function start(room: RoomLike, board: Board, hud: Hud, speaker: Speaker) {
   // 다음 박자를 기다리면 그동안 옛 판이 보인다.
   room.on("resync", () => show(path));
   room.on("close", (reason) => {
-    closed = closedText(reason);
+    over.abort();
     show(path);
+    hud.drawResult(null, false, best, 0);
+    hud.drawSound(speaker.on, false);
+    hud.drawAway(false, 0);
+    stayOut("방이 닫혔어요", closedText(reason));
   });
 
   function frame(now: number) {
+    if (signal.aborted) return;
     requestAnimationFrame(frame);
     const seconds = Math.max(now - before, 0) / 1000;
     before = now;
     if (seconds > AWAY_SECONDS) quiet.begin();
     drawPlay(now, seconds);
-    const { play, result } = path;
-    const away = closed === null && path.away;
-    if (closed !== null) hud.drawCard(["방이 닫혔어요", closed]);
-    else hud.drawCard(play || result || away ? null : ["다음 판을 기다리고 있어요", "지금 판이 끝나면 함께 출발해요", controlsText()]);
+    const { play, result, away } = path;
+    hud.drawCard(play || result || away ? null : ["다음 판을 기다리고 있어요", "지금 판이 끝나면 함께 출발해요", controlsText()]);
     hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
-    hud.drawSound(speaker.on, closed === null);
+    hud.drawSound(speaker.on, true);
     hud.drawAway(away, now);
   }
 
@@ -206,18 +210,39 @@ const speaker = new Speaker();
 window.addEventListener("keydown", (e) => {
   if (e.code === "KeyM" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) speaker.toggle();
 });
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || againButton.hidden) return;
+  e.preventDefault();
+  if (!e.repeat) againButton.click();
+});
 const [sprites, art] = await Promise.all([Sprites.load("sprites"), Sprites.load("ui"), loadFont()]);
 const hud = new Hud(art);
 const board = new Board(byId("board") as HTMLCanvasElement, hud, sprites);
-const opened = await window.forkomos?.rooms.match({ ticks: true });
+await enter();
 byId("message").hidden = true;
-if (opened?.ok) start(opened.room, board, hud, speaker);
-else {
+
+async function enter() {
+  const opened = await window.forkomos?.rooms.match({ ticks: true });
+  if (opened?.ok) return start(opened.room);
   const reason = opened?.reason ?? "방의 스크립트(sdk/v1.js)가 없다";
   console.warn(`방에 들어가지 못했다: ${reason}`);
+  stayOut("방에 들어가지 못했어요", refusedText(reason));
+}
+
+// 방에 없는 동안. 스스로 다시 들어가지 않는다: 같은 계정의 두 창이 서로를 끝없이 밀어낸다.
+function stayOut(title: string, why: string) {
+  let entering = false;
+  let over = false;
+  againButton.addEventListener("click", async () => {
+    entering = true;
+    await enter();
+    over = true;
+  }, { once: true });
   requestAnimationFrame(function frame() {
+    if (over) return;
     requestAnimationFrame(frame);
     board.fit();
-    hud.drawCard(["방에 들어가지 못했어요", refusedText(reason)]);
+    if (entering) hud.drawCard(["방에 들어가고 있어요"]);
+    else hud.drawCard([title, why, "버튼을 누르면 새 방에 들어가요"], true);
   });
 }
