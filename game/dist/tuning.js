@@ -71,7 +71,7 @@ export const ON_ACTION = "#fffdf4";
 export const VALUE = "#2f7038";
 export const ON_SPENT = "#465249";
 export const NIGHT = "#1f3f36";
-export const MAP_GROUND = "#0e120c";
+export const MAP_GROUND = "rgba(40, 89, 59, 0.72)";
 // 조작
 export const SWIPE_PX = 18;
 export const TURNS_AHEAD = 2;

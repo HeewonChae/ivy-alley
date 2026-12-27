@@ -350,13 +350,24 @@ Most values were made for the UI and are not in the art style's palette; the own
 | `MINE` | `#d9ebba` | My row in the list | |
 | `NIGHT` | `#1f3f36` | Streak mark plate, logo outline, the ground where there is no board | |
 | `SCRIM` | `NIGHT` at 72% | Behind menus and the reconnecting panel | |
-| `MAP_GROUND` | `#0e120c` | Map square, opaque. Dark so that all ten owner colours stay apart from it without an outline (OKLab distance × 100: 17 for the black owner, 29 or more for the other nine, also with red–green colour blindness) | |
+| `MAP_GROUND` | `#28593b` at 72% | Map square. The board shows through it. Over the worst spot of the board every owner colour stays 19 or more from it (OKLab distance × 100; teal is the closest) for normal colour vision. See "Map colours" for colour blindness | |
 | `BAR_TRACK` | `#d3cfbe` | Empty part of the time bar | |
-| Owner colours | The ten ramps of the art style | Map squares, portraits | Never used for UI chrome |
+| Owner colours | The ten ramps of the art style. On the map one step of each: see "Map colours" | Map squares, portraits | Never used for UI chrome |
 
 - Text on `ACTION` is `ON_ACTION`, never `INK` or `PAPER`.
 - `MUTED` on `PAPER` and `VALUE` on `MINE` have little to spare: neither ground gets darker.
 - Panels have to read over paving, faded walls and all ten wall colours: the `LINE` around them is what separates the plaster from light roofs and paving.
+
+### Map colours
+
+One step of each owner's ramp, the one that stands out most from `MAP_GROUND`: blue and teal are one step lighter than the middle, black is the darkest step.
+
+| Orange | Red | Purple | Blue | Pink | Teal | Yellow | White | Black | Sky |
+|---|---|---|---|---|---|---|---|---|---|
+| `#ee7a2c` | `#cf3140` | `#7d50c8` | `#5f99ec` | `#ee82b0` | `#4cc6a6` | `#f4c232` | `#f1e6da` | `#17131f` | `#7dcdec` |
+
+- **On the map only**, the rule that the ten colours also stay apart for red–green colour blindness is given up: the red square falls to 0 from the ground over a tree or a red wall for protan eyes, and to 4 for deutan eyes. The user knew this and chose it (2026-12-27, #43). Characters and walls on the board keep the rule.
+- The mock still draws the map in its old colours. For the map this section wins.
 
 ## Type
 
@@ -394,7 +405,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Jump button | Round, 64 × 64 u, not stretched: outline, a raised rim, an inner line, the fill. The jump icon is part of the art, its top 8 u down. The game draws "담 넘기" with its middle 34 u down. From 44 u down it stays empty | Ready, pressed (everything inside 3 u lower), and refilling: the spent picture, with the ready picture over it showing only its lowest `floor(64 × elapsed / cooldown)` u, so it fills from the bottom up in whole u. Just used, nothing is filled; full, it is ready again. The label follows the picture under it: `ON_SPENT` on the spent part, `ON_ACTION` on the filled part. No number. The cooldown and what a press does meanwhile are rules of the game design doc | Board | Art: 3 pictures (ready, pressed, spent). Label and filling: code |
 | Chip | Flat `ACTION` rectangle 18 u tall with 5 u side padding, text in `ON_ACTION`, and a 1 u `ACTION_DARK` line outside that size, leaving out its four 1 u corners | Gain, countdown | Board | Code |
 | Notice | `panel-low`, `MAP` × 22 u: portrait of who went out, crash icon, then the owner's portrait or a cause icon (tree, rock, village thing, map wall, faded wall) or the exit icon (left the room) | One; removed after `NOTICE_SECONDS` | Board | Frame art + icons |
-| Map square | `MAP_GROUND` square. Others: 4 u squares. Me (or the one I follow): 7 u, drawn above the others. Each is the owner's colour alone, with no line and no ring, so size is what tells mine from the rest. No walls or obstacles | — | Panel | Code |
+| Map square | `MAP_GROUND` square over a hole in the panel, so the board shows through. Others: 4 u squares. Me (or the one I follow): 7 u, drawn above the others. Each is the owner's colour alone, with no line and no ring, so size is what tells mine from the rest. No walls or obstacles | — | Panel | Code |
 | Alive count | Alive icon + "10/10" (alive in `VALUE`). The lobby's head count is the same icon before "10/10명" | — | Map panel, lobby card | Icon art + text |
 | Streak mark | `NIGHT` plate without its four 1 u corners, 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top; the number in 12 u `ON_ACTION` text, each digit in the middle of a 10 u cell, the cells in the middle of what the flame leaves. Humans only, 0 included; an AI never has one, not even when it wins. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
 | Tool: sound | 28 u button, 16 u icon | On, off (icon changes), pressed, focused | Board | Button frame + 2 icons |

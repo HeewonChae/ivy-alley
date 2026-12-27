@@ -567,6 +567,7 @@ export class Board {
   private drawMap(running: Runner[], watched: Runner, at: number) {
     const { map: m, u } = this.hud;
     const { width } = m.canvas;
+    m.clearRect(0, 0, width, width);
     m.fillStyle = MAP_GROUND;
     m.fillRect(0, 0, width, width);
     // 따라가는 쪽이 맨 위에 보이게 마지막에 그린다.

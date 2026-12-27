@@ -24,8 +24,8 @@ export const layer = (width = 0, height = width) => Object.assign(document.creat
 
 // color는 지도 위의 점에 쓴다.
 const LOOKS = [
-  { character: "wizard", wall: "purple", color: "#8b57d0" },
-  { character: "postman", wall: "blue", color: "#3b78dc" },
+  { character: "wizard", wall: "purple", color: "#7d50c8" },
+  { character: "postman", wall: "blue", color: "#5f99ec" },
 ];
 // 생김새는 열이고 그림은 아직 둘이라 나머지로 나눠 쓴다.
 export const lookOf = (look: number) => LOOKS[look % LOOKS.length]!;

@@ -172,6 +172,9 @@ export class Hud {
         if (this.same(canvas, `${alive}`))
             return;
         const g = this.panel(canvas, "panel", inset.left + EDGE * u, inset.top + EDGE * u, MAP, MAP + ALIVE_HEIGHT);
+        // 지도의 바탕으로 골목이 비치게 비운다.
+        const map = (MAP - 2 * MAP_PAD) * u;
+        g.clearRect(MAP_PAD * u, MAP_PAD * u, map, map);
         const { width, write } = line([[`${alive}`, VALUE], [`/${RUNNERS}`, INK]], u);
         const left = Math.round((MAP * u - (ICON + ALIVE_GAP) * u - width) / 2);
         const middle = MAP + ALIVE_HEIGHT - ALIVE_BELOW;
