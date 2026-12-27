@@ -1,5 +1,5 @@
 // 화면의 시계와 앞섬. 화면이 지금 몇 번째 박자를 그릴지 정한다. 그리는 데만 쓴다. 규칙은 멀티플레이 설계 2.3에 있다.
-import { CLOCK_FOLLOWS_RATIO, CLOCK_WAITS_TICKS, LEAD_MARGIN_DOWN_MS, LEAD_MARGIN_MAX_MS, LEAD_MARGIN_MS, LEAD_MARGIN_UP_MS, LEAD_MAX_MS, LEAD_SAMPLES, LEAD_SLEW_MS_PER_SECOND, TICKS_PER_SECOND, } from "./tuning.js";
+import { CLOCK_FOLLOWS_RATIO, CLOCK_SNAPS_MS, CLOCK_WAITS_TICKS, LEAD_MARGIN_DOWN_MS, LEAD_MARGIN_MAX_MS, LEAD_MARGIN_MS, LEAD_MARGIN_UP_MS, LEAD_MAX_MS, LEAD_SAMPLES, LEAD_SLEW_MS_PER_SECOND, TICKS_PER_SECOND, } from "./tuning.js";
 const TICK_MS = 1000 / TICKS_PER_SECOND;
 export class ScreenClock {
     leadMs = LEAD_MARGIN_MS;
@@ -7,6 +7,8 @@ export class ScreenClock {
     // 박자 0의 때. 닿은 박자마다의 느린 평균이다.
     zeroAt = 0;
     ticksHeard = 0;
+    // 몰려온 박자가 늦춘 시계를 되돌리는 중이다. 박자가 더 일찍 닿지 않을 때까지다.
+    catchingUp = false;
     last = { tick: 0, zeroAt: 0 };
     roundTrips = [];
     // 보냄 번호마다 마지막으로 보낸 때
@@ -18,7 +20,9 @@ export class ScreenClock {
     hear(tick, now) {
         this.last = { tick, zeroAt: now - tick * TICK_MS };
         this.ticksHeard++;
-        this.zeroAt += (this.last.zeroAt - this.zeroAt) * Math.max(1 / this.ticksHeard, CLOCK_FOLLOWS_RATIO);
+        const gap = this.last.zeroAt - this.zeroAt;
+        this.catchingUp = gap < (this.catchingUp ? 0 : -CLOCK_SNAPS_MS);
+        this.zeroAt += gap * (this.catchingUp ? 1 : Math.max(1 / this.ticksHeard, CLOCK_FOLLOWS_RATIO));
     }
     sent(number, now) {
         this.sentAt.set(number, now);

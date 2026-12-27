@@ -31,6 +31,23 @@ test("시계는 박자 하나가 늦게 닿거나 여럿이 몰려와도 튀지 
   near(clock.tickAt(10600) - 106, lead, 0.2);
 });
 
+test("박자가 오래 밀렸다 몰려오면 시계는 마지막 박자에 바로 맞고, 보통의 흔들림에는 건너뛰지 않는다", () => {
+  for (const held of [20, 30, 50]) {
+    const clock = new ScreenClock();
+    hearTo(clock, 0, 100);
+    const lead = clock.tickAt(10000) - 100;
+    hearTo(clock, 101, 100 + held, (n) => (100 + held - n) * 100);
+    near(clock.tickAt(10000 + held * 100) - 100 - held, lead, 0.001);
+  }
+  const clock = new ScreenClock();
+  hearTo(clock, 0, 50);
+  for (let n = 51; n <= 400; n++) {
+    const before = clock.tickAt(n * 100 + 100);
+    clock.hear(n, n * 100 + (n * 37) % 131);
+    near(clock.tickAt(n * 100 + 100), before, 0.03);
+  }
+});
+
 test("박자가 1초 넘게 끊기면 화면도 멈춘다", () => {
   const clock = new ScreenClock();
   hearTo(clock, 0, 50);
@@ -41,13 +58,13 @@ test("건너뛰면 마지막에 닿은 박자에 바로 맞고, 앞섬은 새로
   const clock = measured([200]);
   clock.moveLead(0, false);
   const lead = clock.leadMs;
-  // 가린 동안 열 박자씩 몰려오고, 그때 잰 왕복은 크게 잡힌다.
-  hearTo(clock, 51, 200, (n) => (10 - (n % 10)) % 10 * 100);
+  // 가린 동안 박자가 늦게 닿고, 그때 잰 왕복은 크게 잡힌다.
+  hearTo(clock, 51, 200, (n) => (n < 200 ? 140 : 0));
   for (let i = 0; i < 8; i++) {
     clock.sent(i, 19700);
     clock.returned(i, 200);
   }
-  near(clock.tickAt(20000), 200 + lead / 100 - 4.5, 1);
+  near(clock.tickAt(20000), 200 + lead / 100 - 1.3, 0.1);
   clock.jump();
   clock.moveLead(60, true);
   near(clock.tickAt(20000), 200 + lead / 100, 0.001);
