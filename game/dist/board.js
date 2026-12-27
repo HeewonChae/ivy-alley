@@ -1,5 +1,6 @@
 // 골목과 지도를 그린다. 바닥과 그림자를 깐 뒤 맵의 위 줄부터 아래 줄로 그려, 아래 줄에 선 것이 위 줄을 가린다.
 import { ahead } from "./round.js";
+import { calm } from "./hud.js";
 import { boardScale } from "./layout.js";
 import { CELL, layer, lookOf, SHADOW, SUN } from "./sprites.js";
 import { fallen, Trails } from "./trails.js";
@@ -24,13 +25,15 @@ const WALL_EAVES = 9;
 // 담이 위 칸을 덮는 높이와, 발이 칸의 아래 끝에서 떨어진 만큼
 const WALL_OVERLAP = 8;
 const FOOT = 3;
+// 탈락한 쪽을 칸의 아래 끝에서 올려 그리는 만큼. 담의 지붕에 맞춰, 바로 아래 칸의 담이 가리지 않는다.
+const OUT_LIFT = 6;
 // 나무와 바위가 위 칸을 덮는 높이
 const THING_OVERLAP = 12;
 // 고리의 가운데에서 뒤쪽 끝까지
 const RING_BACK = 9;
 // 떠 있는 쪽의 바로 밑에 지는 그림자
 const AIR_SHADE = { width: 22, height: 8, dark: 0.5 };
-// 코드로 그리는 표시(점, 화살표, X)의 굵은 픽셀 하나
+// 코드로 그리는 화살표의 굵은 픽셀 하나
 const MARK = 3;
 const OUTLINE = "#2b1d18";
 const CREAM = "#fff6dc";
@@ -59,7 +62,8 @@ export class Board {
     cells = [];
     // 나무와 바위의 그림자. 여기에 없는 것은 blockShade가 진다.
     thingShades = new Map();
-    crosses = [];
+    // 탈락한 쪽과 굳은 판이 탈락으로 친 때(초)
+    out = [];
     // 판이 열리면 있다.
     trails;
     // 앞선 판이 세워 바뀔 수 있는 담
@@ -151,7 +155,7 @@ export class Board {
     }
     open(round, me) {
         this.cells = [];
-        this.crosses = [];
+        this.out = [];
         this.unsettled = [];
         this.shadeFrom = null;
         this.trails = new Trails(round, me.id);
@@ -177,8 +181,8 @@ export class Board {
         this.lead = { ...this.wantedLead(me), below: 0 };
         this.leadSpeed = { x: 0, y: 0, below: 0 };
     }
-    // 굳은 판이 한 걸음 갈 때마다 부른다.
-    settle(round) {
+    // 굳은 판이 한 걸음 갈 때마다 부른다. now는 초다.
+    settle(round, now) {
         this.lowerUnsettled();
         this.trails.settle(round);
         const { steps, paths } = this.trails;
@@ -190,7 +194,7 @@ export class Board {
                 // 이번 걸음에 탈락했다.
                 for (let i = 0; i < path.length; i++)
                     this.wall(path, i, path.length, "faded");
-                this.crosses.push(path[path.length - 1]);
+                this.out.push({ r, since: now });
             }
         }
     }
@@ -235,7 +239,7 @@ export class Board {
     block(cell, name) {
         this.cells[indexOf(cell)] = this.sprites.named(name);
     }
-    draw({ ahead, firm, me, target, phase, at }, seconds) {
+    draw({ ahead, firm, me, target, phase, at, now }, seconds) {
         const fitted = this.fit();
         const turned = this.turnTo(target, seconds);
         const below = this.hud.bandBelow(phase) / this.zoom / CELL;
@@ -271,9 +275,9 @@ export class Board {
                 if (sprite)
                     this.sprites.draw(s, sprite, (x + 0.5) * CELL, (y + 1) * CELL);
             }
-            for (const cross of this.crosses)
-                if (cross.y === y)
-                    this.cross(cross);
+            for (const { r, since } of this.out)
+                if (r.y === y)
+                    this.fallenRunner(r, at, now - since);
             for (const { r, shade } of standing)
                 if (shade === y)
                     this.shadeUnder(r, at);
@@ -377,10 +381,12 @@ export class Board {
         s.drawImage(g.canvas, 0, 0);
         s.restore();
     }
-    // 멈춰 있거나 떠 있으면 첫 장이다.
+    // 땅에 멈춰 있으면 달리기의 첫 장이다.
     pose(r, at) {
         const { from, to } = this.trails.leg(r.id, Math.floor(at));
-        return this.sprites.running(r.look, r.dir, from === to || from.air || to.air ? 0 : at - 1);
+        if (from.air || to.air)
+            return this.sprites.jumping(r.look, r.dir);
+        return this.sprites.running(r.look, r.dir, from === to ? 0 : at - 1);
     }
     // 두 줄에 걸치면 아래 줄에 그린다. 그래서 위로 달려도 떠나는 칸에 방금 선 제 담보다 앞이고, 떠 있는 쪽의 그림자가 담 위에 진다.
     // 아래로 뛰어오르는 몸만 반을 건너 발이 앞 칸의 담과 나무보다 높아질 때까지 떠나는 줄에 둔다.
@@ -506,17 +512,10 @@ export class Board {
     drawAirShade(g, up) {
         this.sprites.draw(g, this.airShade, 0, footBelow(up));
     }
-    // 담의 지붕에 맞춰 올려 그린다. 그래야 아래 칸의 담이 가리지 않는다.
-    cross(cell) {
-        this.around(cell, (s) => {
-            s.translate(0, -WALL_OVERLAP);
-            s.scale(MARK, MARK);
-            s.fillStyle = OUTLINE;
-            for (let i = 0; i < 4; i++) {
-                s.fillRect(i * 2, i * 2, 2, 2);
-                s.fillRect(6 - i * 2, i * 2, 2, 2);
-            }
-        });
+    fallenRunner(r, at, seconds) {
+        // 프레임의 때가 박자를 받은 때보다 조금 앞설 수 있다.
+        const name = this.sprites.falling(r.look, calm.matches ? Infinity : Math.max(seconds, 0));
+        this.around(this.middle(r.id, at), (s) => this.sprites.draw(s, this.sprites.named(name), 0, CELL / 2 - OUT_LIFT));
     }
     arrow(me) {
         this.around(this.middle(me.id, 0), (s) => {

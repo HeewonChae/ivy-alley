@@ -109,8 +109,9 @@ function start(room, board, hud) {
             news = new News(play);
         }
         else if (play && play.firm.steps > board.trails.steps) {
-            board.settle(play.firm.round);
-            news.settle(performance.now() / 1000);
+            const now = performance.now() / 1000;
+            board.settle(play.firm.round, now);
+            news.settle(now);
             if (fallen(play.me) && !jumpButton.hidden) {
                 jumpButton.hidden = true;
                 // 부딪히지 않으려고 밀던 손가락이 구경할 상대를 바꾸지 않게 한다.
@@ -159,7 +160,7 @@ function start(room, board, hud) {
         spectator.look(round, seconds);
         news.expire(now / 1000);
         const phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
-        board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at }, seconds);
+        board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);
         const ticks = (room.syncTick - play.opensAt) & 65535;
         const countdown = Math.max(Math.ceil((COUNTDOWN_TICKS - ticks) / TICKS_PER_SECOND), 1);
         hud.draw(play, news, phase, round.runners[spectator.target].look, at, countdown, board.heightOf(play.me.id, at));

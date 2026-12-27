@@ -49,7 +49,7 @@ const spectating = (phase: Phase) => phase === "out" || phase === "watch";
 
 const byId = (id: string) => document.getElementById(id)!;
 const canvasOf = (id: string) => byId(id) as HTMLCanvasElement;
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
+export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const keys = matchMedia("(hover: hover) and (pointer: fine)");
 const ruler = layer();
 export const controlsText = () => (keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘는다" : "밀어서 꺾고, 버튼으로 담을 넘는다");

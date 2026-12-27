@@ -22,6 +22,8 @@ const LOOKS = [
     { character: "bobble", wall: "sky", color: "#7dcdec" },
 ];
 export const lookOf = (look) => LOOKS[look];
+// 방향마다 쓰는 그림. 왼쪽은 오른쪽 그림을 뒤집어 쓴다.
+const SIDES = ["up", "right", "down", "right"];
 export class Sprites {
     // 바꿔 둘 그림 모두
     all = [];
@@ -75,10 +77,19 @@ export class Sprites {
     draw(g, s, x, y) {
         g.drawImage(s.image, x - s.ax, Math.round((y - s.ay) * this.zoom) / this.zoom, s.w, s.h);
     }
-    // 달려온 거리(칸)에 맞는 장. 왼쪽은 오른쪽 그림을 뒤집어 쓴다.
+    // 달려온 거리(칸)에 맞는 장
     running(look, dir, cells) {
-        const { frames, cellsPerLoop } = this.animations[`${lookOf(look).character}-run-${["up", "right", "down", "right"][dir]}`];
+        const { frames, cellsPerLoop } = this.animations[`${lookOf(look).character}-run-${SIDES[dir]}`];
         return { name: frames[Math.floor((cells / cellsPerLoop) * frames.length) % frames.length], flipped: dir === 3 };
+    }
+    jumping(look, dir) {
+        return { name: `${lookOf(look).character}-jump-${SIDES[dir]}`, flipped: dir === 3 };
+    }
+    // 탈락한 지 seconds초에 맞는 장
+    falling(look, seconds) {
+        const { frames, fps, loop } = this.animations[`${lookOf(look).character}-out`];
+        const frame = Math.floor(seconds * fps);
+        return frames[loop ? frame % frames.length : Math.min(frame, frames.length - 1)];
     }
     // 그 그림이 바닥에 지는 그림자. 같은 자리에 그리면 발치에서 이어진다.
     shadow(name, flipped = false) {
