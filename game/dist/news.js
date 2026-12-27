@@ -17,6 +17,8 @@ export function causeOf({ runners, things }, r, left) {
     const thing = things.find(here);
     return thing ? (thing.kind === "village" ? "thing" : thing.kind) : "edge";
 }
+// 이 방문 동안 결과에 나온 내 점수 가운데 가장 큰 것. best는 앞 결과까지의 것이다.
+export const bestWith = ({ lines }, best) => Math.max(best, ...lines.filter(({ mine }) => mine).map(({ score }) => score));
 // 한 판의 것. 판이 열릴 때마다 새로 만든다.
 export class News {
     // 앞의 것부터

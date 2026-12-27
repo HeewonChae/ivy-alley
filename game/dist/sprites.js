@@ -85,11 +85,11 @@ export class Sprites {
     jumping(look, dir) {
         return { name: `${lookOf(look).character}-jump-${SIDES[dir]}`, flipped: dir === 3 };
     }
-    // 탈락한 지 seconds초에 맞는 장
-    falling(look, seconds) {
-        const { frames, fps, loop } = this.animations[`${lookOf(look).character}-out`];
+    // 탈락한 지, 1등 동작을 시작한 지 seconds초에 맞는 장. Infinity면 마지막 장이다.
+    timed(look, move, seconds) {
+        const { frames, fps, loop } = this.animations[`${lookOf(look).character}-${move}`];
         const frame = Math.floor(seconds * fps);
-        return frames[loop ? frame % frames.length : Math.min(frame, frames.length - 1)];
+        return frames[loop && frame < Infinity ? frame % frames.length : Math.min(frame, frames.length - 1)];
     }
     // 그 그림이 바닥에 지는 그림자. 같은 자리에 그리면 발치에서 이어진다.
     shadow(name, flipped = false) {

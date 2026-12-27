@@ -56,7 +56,7 @@ export class Play {
   readonly row: Player[];
   readonly opensAt: number;
   readonly inputs = new Inputs();
-  // 판이 끝나면 콘솔과 화면에 적는 것
+  // 판이 끝나면 콘솔에 적는 것
   readonly tally = { pressed: 0, onTime: 0, frames: 0, leadSumMs: 0, leadMaxMs: 0, longestTickMs: 0 };
   // 판이 열린 뒤 나갔거나 자리를 비운 사람의 자리 번호
   readonly gone: number[] = [];
@@ -126,6 +126,8 @@ export class RoundPath {
   private readonly time: () => number;
   private clock = new ScreenClock();
   private now: number;
+  // 그 박자가 닿은 때
+  private tickedAt = 0;
   // 자리마다 들어오거나 돌아온 때(박자)
   private readonly joinedAt = new Map<number, number>();
   private roomSeed: number | null = null;
@@ -177,7 +179,23 @@ export class RoundPath {
 
   // 결과가 보이는 동안 다음 판까지 남은 초
   get secondsToOpen() {
-    return this.result && Math.max(Math.ceil((this.result.opensAt - this.now) / TICKS_PER_SECOND), 0);
+    return this.result && Math.ceil(this.ticksToOpen(this.tickedAt) / TICKS_PER_SECOND);
+  }
+
+  // 결과가 보이는 동안 다음 판까지 남은 박자(실수)
+  ticksToOpen(now: number) {
+    return this.result ? this.ticksTo(this.result.opensAt, now) : 0;
+  }
+
+  // 서 있는 판의 출발까지 남은 초. 출발할 때까지 1이다.
+  secondsToStart(now: number) {
+    return Math.max(Math.ceil(this.ticksTo(this.play!.opensAt + COUNTDOWN_TICKS, now) / TICKS_PER_SECOND), 1);
+  }
+
+  // 그 박자까지 남은 박자(실수). 박자와 박자 사이에도 준다. 방의 syncTick은 붙을 때만 바뀌어 쓰지 않는다.
+  private ticksTo(tick: number, now: number) {
+    const since = Math.min(Math.max(((now - this.tickedAt) * TICKS_PER_SECOND) / 1000, 0), 1);
+    return Math.max(tick - this.now - since, 0);
   }
 
   // 내 연결이 끊겨 방의 스크립트가 다시 붙는 중이다.
@@ -236,6 +254,7 @@ export class RoundPath {
   private enter() {
     const { room } = this;
     this.now = unwrap(room.syncTick, this.now);
+    this.tickedAt = this.time();
     this.clock = new ScreenClock();
     this.joinedAt.clear();
     for (const { seat } of room.players) this.joinedAt.set(seat, this.now);
@@ -296,6 +315,7 @@ export class RoundPath {
 
   private tick(tick: number, now: number) {
     this.now = unwrap(tick, this.now);
+    this.tickedAt = now;
     this.clock.hear(this.now, now);
     const returned = readState(this.room.states[this.room.me]?.[STATE_KEY])?.sent;
     if (returned !== undefined && returned !== this.returned) this.clock.returned(returned, this.now);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { bestWith } from "../src/news.ts";
 import { RoundPath, type Play, type Player, type Result } from "../src/path.ts";
 import { randomFrom, type Dir } from "../src/round.ts";
 import { AI_NAMES, RUNNERS } from "../src/tuning.ts";
@@ -215,6 +216,11 @@ test("판이 도는 중에 온 창은 안내를 보다 결과를 보고 다음 �
     assert.ok(path.result!.lines.every((line) => !line.mine));
     assert.equal(path.secondsToOpen, 5);
   }
+  const left = stage.screens.map(({ path }) => path.ticksToOpen(0));
+  stage.tick(20);
+  assert.deepEqual(stage.screens.map(({ path }) => path.ticksToOpen(0)), left.map((ticks) => ticks - 20));
+  // 박자가 늦으면 다음 박자의 몫까지만 준다.
+  assert.deepEqual(stage.screens.map(({ path }) => path.ticksToOpen(Infinity)), left.map((ticks) => ticks - 21));
   stage.toRound(2);
   stage.until(() => stage.screens.every(({ ended }) => ended[2]));
   assert.deepEqual(agreed(stage.screens.map(({ rows }) => rows[2]!.map(({ login }) => login))), ["player-0", "player-1", "third", "fourth"]);
@@ -260,6 +266,23 @@ test("사람인 1등만 점수와 연승을 안고 시작하고, 이기는 동�
     // 안고 있던 점수로 진 사람은 그 점수가 결과에 남고, 다음 판은 0에서 시작한다.
     [["player-1", 20, 1], ["player-0", 60, 0]],
   ]);
+});
+
+test("내 최고 점수는 이겨서 안고 간 점수까지 치고, 져서 0이 된 뒤에도 남는다", () => {
+  const stage = new Stage(2);
+  const winners = [0, 0, 1, 1, 1, 1, 0];
+  stage.arrange = (play) => crownSeat(winners[play.number - 1]!)(play);
+  stage.toRound(winners.length);
+  const bests = stage.screens.map(({ results }) => {
+    let best = 0;
+    return Object.values(results).map((result) => (best = bestWith(result, best)));
+  });
+  // 자리 0은 20, 40으로 이기다 안고 있던 40으로 지고, 그 뒤로는 0점이다.
+  assert.deepEqual(bests, [[20, 40, 40, 40, 40, 40], [0, 0, 20, 40, 60, 80]]);
+  // 뛰지 않은 판의 결과로는 바뀌지 않는다.
+  const late = stage.enter("late");
+  stage.until(() => late.path.result !== null);
+  assert.equal(bestWith(late.path.result!, 7), 7);
 });
 
 for (const [name, arrange, ranks] of [["AI가 1등인", crownAi, [1, 10]], ["1등이 없는", crownNobody, [2, 2]]] as const) {
@@ -552,6 +575,33 @@ test("박자 번호와 판 번호가 한 바퀴 돌아도 판이 이어지고, �
   const { opened } = stage.screens[0]!;
   assert.deepEqual(agreed(stage.screens.map((each) => [0, 1, 2].map((number) => each.opened[number]))), [0, 1, 2].map((number) => opened[number]));
   agreed(stage.screens.map(({ sums }) => [sums[0], sums[1]]));
+});
+
+test("출발까지 남은 초는 첫 판, 이어지는 판, 다시 붙은 뒤의 판, 박자 번호가 도는 판에서 모두 2가 열 박자, 1이 열 박자다", () => {
+  for (const firstTick of [100, 65536 - 15]) {
+    const shared = { [ROOM_KEY]: writeRoom(SEED), [HEADER_KEY]: writeHeader({ ...FIRST, opensAt: firstTick + 5 }) };
+    const stage = new Stage(2, { firstTick, shared });
+    const [stays, cut] = stage.screens as [Screen, Screen];
+    stage.arrange = crownAi;
+    const { warn } = console;
+    console.warn = () => {};
+    for (const number of [1, 2, 3]) {
+      stage.toRound(number);
+      const seen = stage.screens.map(() => [] as number[]);
+      for (let i = 0; i < 20; i++) {
+        stage.screens.forEach(({ path }, s) => seen[s]!.push(path.secondsToStart(0)));
+        stage.tick();
+      }
+      assert.deepEqual(agreed(seen), [...Array(10).fill(2), ...Array(10).fill(1)], `${firstTick}부터 ${number}판`);
+      if (number !== 2) continue;
+      stage.drop(cut);
+      stage.tick(3);
+      stage.room.rejoin(cut.window);
+    }
+    console.warn = warn;
+    // 방은 붙을 때만 syncTick을 바꾼다.
+    assert.equal(stays.window.syncTick, firstTick);
+  }
 });
 
 // 하는 동안 콘솔에 남은 경고

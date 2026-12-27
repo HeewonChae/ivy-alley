@@ -1,5 +1,5 @@
 // 달리는 동안 화면이 알리는 값. 앞선 판은 고쳐질 수 있어 모두 굳은 판에서 읽는다.
-import type { Play } from "./path.ts";
+import type { Play, Result } from "./path.ts";
 import { ahead, type Round, type Runner } from "./round.ts";
 import { fallen } from "./trails.ts";
 import { NOTICE_SECONDS, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS } from "./tuning.ts";
@@ -22,6 +22,9 @@ export function causeOf({ runners, things }: Round, r: Runner, left: boolean): C
   const thing = things.find(here);
   return thing ? (thing.kind === "village" ? "thing" : thing.kind) : "edge";
 }
+
+// 이 방문 동안 결과에 나온 내 점수 가운데 가장 큰 것. best는 앞 결과까지의 것이다.
+export const bestWith = ({ lines }: Result, best: number) => Math.max(best, ...lines.filter(({ mine }) => mine).map(({ score }) => score));
 
 // 한 판의 것. 판이 열릴 때마다 새로 만든다.
 export class News {

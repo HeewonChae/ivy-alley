@@ -142,24 +142,31 @@ test("멈춰 있는 동안 바꾸면 곧바로 옮기고, 새 상대가 탈락�
   assert.equal(after(spectator, round, 0.1), 5);
 });
 
-test("마지막 탈락으로 판이 끝나면 2초 뒤에 1등을 따라가 머물고, 바꿔도 그대로다", () => {
+test("판이 끝나면 멈춰 있던 동안에도 곧바로 1등을 따라가 머물고, 바꿔도 그대로다", () => {
   const round = arrange({ [ME]: [0, 10, LEFT] });
   out(round, ...EVERYONE.filter((id) => id !== ME && id !== 6));
   round.step([], []);
   assert.deepEqual([round.ended, round.runners[6]!.rank], [true, 1]);
   const spectator = new Spectator(ME);
-  assert.equal(after(spectator, round, 2), 6);
+  assert.equal(after(spectator, round, 0), 6);
   spectator.turn(round, 1);
   assert.equal(after(spectator, round, 100), 6);
   assert.equal(after(new Spectator(6), round, 100), 6);
 });
 
-test("마지막까지 남은 쪽이 함께 탈락하면 그 자리에 머문다", () => {
-  const round = arrange({ [ME]: [0, 10, LEFT], 6: [0, 20, LEFT] });
-  out(round, ...EVERYONE.filter((id) => id !== ME && id !== 6));
-  round.step([], []);
+test("마지막까지 남은 쪽이 함께 탈락하면 그 가운데 점수가 높은 쪽이고, 같으면 차례가 앞인 쪽이다", () => {
+  const ending = () => {
+    const round = arrange({ [ME]: [0, 10, LEFT], 6: [0, 20, LEFT] });
+    out(round, ...EVERYONE.filter((id) => id !== ME && id !== 6));
+    score(round, { 1: 90 });
+    round.step([], []);
+    return round;
+  };
+  const round = ending();
+  score(round, { 6: 50 });
   const spectator = new Spectator(ME);
-  assert.equal(after(spectator, round, 2), ME);
+  assert.equal(after(spectator, round, 0), 6);
   spectator.turn(round, 1);
-  assert.equal(spectator.target, ME);
+  assert.equal(spectator.target, 6);
+  assert.equal(after(new Spectator(6), ending(), 0), ME);
 });

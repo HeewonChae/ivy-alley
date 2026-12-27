@@ -13,14 +13,18 @@ export class Spectator {
     this.target = me;
   }
 
-  // 그리는 프레임마다 부른다.
+  // 그리는 프레임마다 부른다. 판이 끝나면 곧바로 결과의 맨 위에 놓이는 쪽이다.
   look(round: Round, seconds: number) {
+    if (round.ended) {
+      const best = Math.min(...round.runners.map((r) => r.rank!));
+      return this.follow(leaderOf(round.runners.filter((r) => r.rank === best)));
+    }
     const followed = round.runners[this.target]!;
     if (!fallen(followed)) return;
     this.heldSeconds += seconds;
     if (this.heldSeconds < SPECTATE_AFTER_SECONDS) return;
     const owner = followed.crashedInto === null ? undefined : round.runners[followed.crashedInto];
-    this.follow(owner && !fallen(owner) ? owner : leaderOf(round));
+    this.follow(owner && !fallen(owner) ? owner : leaderOf(round.runners.filter((r) => !fallen(r))));
   }
 
   // 판의 차례에서 다음(1)이나 앞(-1)의 살아 있는 쪽으로 바꾼다.
@@ -32,17 +36,11 @@ export class Spectator {
     }
   }
 
-  // 마지막까지 남은 쪽이 함께 탈락했으면 옮길 데가 없어 그 자리에 머문다.
-  private follow(runner: Runner | undefined) {
-    if (!runner) return;
+  private follow(runner: Runner) {
     this.target = runner.id;
     this.heldSeconds = 0;
   }
 }
 
-// 살아 있는 쪽 가운데 점수가 가장 높은 쪽. 같으면 차례가 앞인 쪽이다.
-function leaderOf({ runners }: Round) {
-  let leader: Runner | undefined;
-  for (const r of runners) if (!fallen(r) && (!leader || r.score > leader.score)) leader = r;
-  return leader;
-}
+// 점수가 가장 높은 쪽. 같으면 차례가 앞인 쪽이다.
+const leaderOf = (runners: Runner[]) => runners.reduce((leader, r) => (r.score > leader.score ? r : leader));

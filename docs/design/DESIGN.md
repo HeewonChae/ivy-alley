@@ -247,6 +247,8 @@ The mock still draws the older screen: a large "탈락", "my result" at the bott
 
 One panel in the centre of the window holds the winner, the list, my result and the time to the next round, top to bottom, so they read as one block. The list is always one column of ten rows. The board stays visible around the panel. There is no button.
 
+The mock still draws what I hit in my result. For this screen this section wins.
+
 | Topic | Rule |
 |---|---|
 | Arrangement | Picked by `room = Hu − 2K`, the height the panel can use. K is 8 u; where the winner's character stands under the panel (below) K is the height of its strip, 74 u at c = 24. **Regular** from 344 u of room, **tight** from 264 u, **line** below that |
@@ -254,7 +256,7 @@ One panel in the centre of the window holds the winner, the list, my result and 
 | Width | `min(300, Wu − 16)` u; beside the sound tool (next row) `min(300, Wu − 48)` u |
 | Place | Centred across the window and down it. Where that puts its top above 40 u and its right edge past `Wu − 40`, it stands to the left of the sound tool instead, its right edge at `Wu − 40` (4 u from the button). The tool's 44 u touch target reaches 4 u over the panel's edge there; the tool takes the press |
 | Tools | Where they are in play. In a solo round, while the panel's top is above 40 u, the solo tool narrows by the free width beside a 300 u panel, `s = (Wu − 300) / 2`: no label where `s < 150`; armed, it stands alone (the sound tool hides, as in the stack tier) where `s < 109`; and where `s < 88` it moves under the sound tool, 16 u below it, icon only. In that last case both tools stay while it is armed, and "한 번 더" reaches over the panel. With the panel's top at 40 u or lower (phones and tablets held upright) the tools stay side by side as in play |
-| Map panel (no alive count), notices | Where they are in play, each shown only while the panel stays 4 u or more away from it. When the panel comes closer than that to the notices they go; when it comes closer than that to the map, both go |
+| Map panel (no alive count), notices | Where they are in play. Without the alive count the map panel is `MAP` tall and the notices stand 4 u under that. Each is shown only while the panel stays 4 u or more away from it. When the panel comes closer than that to the notices they go; when it comes closer than that to the map, both go |
 | Without a board | Someone who came late, or who dropped mid-round and came back, gets the ranks but not the board (game design doc, "결과"). The panel is sized and placed by the same rules, on the plain ground of spectate's "waiting for the board". There is no winner's character, no map and no notices; the tools stay |
 
 Heights from the top of the panel, in u:
@@ -278,7 +280,7 @@ Heights from the top of the panel, in u:
 | Winner | Two lines: crown, "1등" in 24 u, portrait, name / score, and for a human winner the streak mark + "연승". An AI winner has no streak, so that place is empty, not 0 | One 12 u line: crown, "1등", portrait, name, and at the right end the streak mark + "연승" for a human winner, then the score |
 | No winner | "1등 없음" in 24 u / "마지막에 함께 탈락했다" in 12 u | Both on one 12 u line |
 | List row, 17–24 u tall | Rank, portrait, name, streak, score. The rank ends 32 u from the panel's left edge, the portrait starts 6 u after it and the name 6 u after that. The score ends 11 u from the right edge. The streak cell is as wide as its content and only a human's row has one; in an AI's row the name runs up to the score. The streak number ends 7.7 u (one digit) before a six-digit score, so the two do not read as one number; its flame is 2 u before it, and the name ends 4 u before the flame | Same |
-| My result | One line under the list. Left: what I hit ("[portrait]의 담에 부딪혔다"), or "점수를 안고 간다" when I won. Right: "내 최고 999999점" | In the last line, before the time: the crash icon and what I hit as icons, or "안고 간다" when I won, then "내 최고 999999점" |
+| My result | One line under the list. Left: "점수를 안고 간다" when I won, otherwise nothing. Right: "내 최고 999999점" | In the last line, before the time: "안고 간다" when I won, then "내 최고 999999점" |
 | Time to next round | Last line: "다음 판까지 3" and a bar in the rest of the line | Same line as my result. The bar takes the width that is left and is not drawn where that is under 8 u |
 
 The winner's character. The camera shows the winner, human or AI, in the strip the panel leaves free, the character and its streak mark (humans only) together in the middle of that strip. With no winner it shows, the same way, the spot where the top row of the list went out: the one with the highest score among those who went out last.
@@ -291,6 +293,7 @@ The winner's character. The camera shows the winner, human or AI, in the strip t
 
 - Order 3 is every window narrower than 396 u and shorter than 412 u at c = 24, and narrower than 384 u at c < 24. No checked full-screen size and no frame of a phone held sideways is in it. The upright phone frames 328×246, 343×257, 358×269 and 380×285 are, and so is 307×230.
 - On this screen the camera is not held at the map's edges (the limits in "How much of the board shows" are for play and spectate): it shows as much of the outside of the map as it takes to put the winner in the strip, wherever on the map the winner stands.
+- The winner lands if the round ended in the air, comes to rest and then repeats the winner's pictures on that spot, over the same ground point and shadow as in play. There is no ring.
 - What the 4 u rule gives at c = 24, to within 1 u of rounding: the map shows from 460 u wide (440 u in the small tier). In narrower windows it shows from 504 u tall, or from 412 u where `Wu < 360`. The notices show with it from 460 u wide, and in narrower windows from 604 u tall (584 u where `Wu < 360`). Among the checked sizes both are gone at 1280×1024 and in every frame narrower than 460 u, and the three upright tablet sizes show the map without the notices; both show at the rest.
 - Names are cut with "…" at the end; the full name is never wrapped. In a 300 u panel with six-digit scores a human's name has 145 u beside the "0" that everyone but the winner shows and 137 u beside a winner's two-digit streak, and an AI's name 178 u. A narrower panel takes the difference from the name: beside a two-digit streak 117 u is left in the narrowest frame, 328×246, and 96 u at 307×230. A four-character Korean name (the longest an AI has, 42 u) is always whole.
 - Streaks are the numbers after the round (game design doc, "결과"): the winner's is one more than it was above their head in play, every other human's is 0, and an AI has none. The list, the winner line and the mark above the winner's head on the board show the same number, so that mark goes up by one as the result appears. With no winner every human's is 0. Play and spectate show the number carried into the round.
@@ -465,13 +468,13 @@ Pixel art moves in steps, never on smooth curves. One step is `STEP_MS` = 50 ms.
 | Jump button fills up again | The ready picture rises from the bottom in whole u; at the top it is ready, with no other sign | The cooldown (game design doc) |
 | Solo tool armed | Outline and text change at once, the icon goes and the tool becomes 49 u wide; it reverts by itself | `EXIT_ARM_SECONDS` |
 | Countdown controls line changes side | Never while it is visible; the side is chosen when the countdown starts | — |
-| Spectate target changes, by me or because the one I follow went out | Board covered with `NIGHT`, then shown again (game design doc) | 3 steps each way |
-| Spectate's lower limit moves (the guide appears), or the lead ends because I went out | The board moves to its new place the way the camera's lead does, in whole device px, never in one jump | About `VIEW_LEAD_SECONDS` |
+| Spectate target changes, by me or because the one I follow went out, or the result shows someone I did not follow | Board covered with `NIGHT`, then shown again (game design doc) | 3 steps each way |
+| Spectate's lower limit moves (the guide appears), the lead ends because I went out, or the result shows the one I already followed (from the centre to its strip) | The board moves to its new place the way the camera's lead does, in whole device px, never in one jump | About `VIEW_LEAD_SECONDS` |
 | Spectate guide appears | Once, the first time it shows after I am eliminated: the pictures of the two switch buttons go 5 u outwards and back, three times. The places to press stay. Changing who I follow does not start it again | 0.5 s each time, in 4 steps |
 | Result appears | The panel appears at once; the time bar shrinks in whole u | `RESULT_SECONDS` |
 | Reconnecting | Scrim and panel appear at once; the "…" cycles | 1 dot per 6 steps |
 
-With "reduce motion" on: no slides, no bounce, and the switch buttons of spectate stay still; things appear and disappear in place. The spectate cover stays (it exists to prevent a fast pan).
+With "reduce motion" on: no slides, no bounce, the switch buttons of spectate stay still, and the winner stands still in the last picture, both arms up; things appear and disappear in place. The spectate cover stays (it exists to prevent a fast pan).
 
 ## Do and don't
 

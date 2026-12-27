@@ -15,7 +15,7 @@ body {
 }
 #board { position: fixed; inset: 0; width: 100%; height: 100%; }
 /* 자리와 크기는 src/hud.ts가 정한다. */
-#hud canvas, #hud button, #card, #away { position: fixed; }
+#hud canvas, #hud button, #card, #result, #time, #away { position: fixed; }
 /* 판이 없는 동안의 민바닥과, 다시 붙는 중의 가림막 */
 #ground, #veil { position: fixed; inset: 0; }
 #ground { background: inherit; }
@@ -23,9 +23,7 @@ body {
 #hud button { padding: 0; border: 0; outline: none; background: none; touch-action: none; }
 #hud button canvas { position: absolute; }
 #prev:focus-visible, #next:focus-visible { outline: calc(2 * var(--u)) solid #25423a; outline-offset: calc(2 * var(--u)); }
-#message { position: fixed; inset: 10px 10px auto; width: fit-content; margin: 0 auto; padding: 0.4em 0.8em; background: rgba(43, 29, 24, 0.72); text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
-#headline { font-size: 1.3em; }
-#detail { font-size: 0.88em; white-space: pre-line; }
+#message { position: fixed; inset: 10px 10px auto; width: fit-content; margin: 0 auto; padding: 0.3em 0.6em; background: rgba(43, 29, 24, 0.72); font-size: 1.3em; }
 </style>
 </head>
 <body>
@@ -43,7 +41,9 @@ body {
 <button id="jump" type="button" tabindex="-1" aria-label="담 넘기"><canvas id="jump-face"></canvas></button>
 </div>
 <div id="ground"><canvas id="card" hidden></canvas></div>
-<div id="message"><div id="headline">불러오는 중</div><div id="detail"></div></div>
+<canvas id="result" hidden></canvas>
+<canvas id="time" hidden></canvas>
+<div id="message">불러오는 중</div>
 <div id="veil" hidden><canvas id="away"></canvas></div>
 <script src="sdk/v1.js" data-rooms="10" data-rooms-tick="10"></script>
 <script type="module" src="dist/main.js"></script>
