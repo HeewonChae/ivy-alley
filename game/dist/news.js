@@ -27,8 +27,8 @@ export class News {
     gain = 0;
     // 방금 탈락해 구경의 안내가 아직 없다.
     fresh = false;
-    // 굳은 판이 낸 소리와 그 걸음. Cues가 틀고 비운다.
-    sounds = new Map();
+    // 굳은 판이 낸 소리. Cues가 틀고 비운다.
+    sounds = new Set();
     freshUntil = 0;
     gainUntil = 0;
     crashes = 0;
@@ -45,21 +45,21 @@ export class News {
     }
     // 굳은 판이 간 뒤에 부른다. 때는 초다.
     settle(now) {
-        const { me, firm: { round, steps } } = this.play;
+        const { me, firm: { round } } = this.play;
         const until = now + NOTICE_SECONDS;
         for (const r of round.runners) {
             if (!fallen(r) || this.out.has(r))
                 continue;
             this.out.add(r);
             this.notices.push({ look: r.look, cause: causeOf(round, r, r.seat !== null && this.play.gone.includes(r.seat)), until });
-            this.sounds.set(r === me ? "out" : r.crashedInto === me.id && !fallen(me) ? "hit" : "fall", steps);
+            this.sounds.add(r === me ? "out" : r.crashedInto === me.id && !fallen(me) ? "hit" : "fall");
             if (r !== me)
                 continue;
             this.fresh = true;
             this.freshUntil = now + SPECTATE_AFTER_SECONDS;
         }
         if (round.ended && round.runners.some(({ rank }) => rank === 1))
-            this.sounds.set("win", steps);
+            this.sounds.add("win");
         const { crashes } = me;
         if (crashes === this.crashes)
             return;

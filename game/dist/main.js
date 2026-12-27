@@ -1,6 +1,6 @@
 import { Board } from "./board.js";
 import { listen } from "./controls.js";
-import { Cues } from "./cues.js";
+import { Cues, Quiet } from "./cues.js";
 import { controlsText, Hud, loadFont } from "./hud.js";
 import { bestWith, News } from "./news.js";
 import { RoundPath } from "./path.js";
@@ -50,6 +50,7 @@ function start(room, board, hud, speaker) {
     let spectator;
     let news;
     let cues;
+    const quiet = new Quiet();
     const letGo = listen(jumpButton, (move) => {
         const { play } = path;
         if (!play || path.away || !fallen(play.me))
@@ -92,6 +93,7 @@ function start(room, board, hud, speaker) {
         });
     }
     room.on("tick", () => {
+        quiet.tick(performance.now() / 1000);
         const { play, result } = path;
         if (play && play !== shown) {
             at = 0;
@@ -99,7 +101,10 @@ function start(room, board, hud, speaker) {
             board.open(play.firm.round, play.me);
             spectator = new Spectator(play.me.id);
             news = new News(play);
-            cues = new Cues(board.trails, news, (sound) => speaker.play(sound));
+            cues = new Cues(board.trails, news, (sound) => {
+                if (quiet.over(performance.now() / 1000))
+                    speaker.play(sound);
+            });
         }
         else if (play && play.firm.steps > board.trails.steps) {
             const now = performance.now() / 1000;
@@ -131,6 +136,8 @@ function start(room, board, hud, speaker) {
         requestAnimationFrame(frame);
         const seconds = Math.max(now - before, 0) / 1000;
         before = now;
+        if (seconds > AWAY_SECONDS)
+            quiet.begin();
         drawPlay(now, seconds);
         const { play, result } = path;
         const away = closed === null && path.away;
@@ -156,7 +163,7 @@ function start(room, board, hud, speaker) {
             board.foresee(round, at, away, (passed) => path.foresee(step, passed));
         spectator.look(round, seconds);
         const countdown = path.secondsToStart(now);
-        cues.look(play, at, countdown, spectator.target, away);
+        cues.look(play, at, countdown, spectator.target);
         news.expire(now / 1000);
         const phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
         board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);

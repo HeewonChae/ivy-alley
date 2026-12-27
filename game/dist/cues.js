@@ -1,7 +1,23 @@
 import { JUMP_COOLDOWN_STEPS } from "./round.js";
-import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.js";
-// 가렸다 돌아왔을 때 이보다 많은 걸음이 지난 사건의 소리는 버린다.
-const LATE_STEPS = Math.floor(AWAY_SECONDS * CELLS_PER_SECOND);
+import { AWAY_SECONDS } from "./tuning.js";
+// 남의 뜀은 지난 뒤에 알 수도 있어 이만큼 되돌아본다.
+const LATE_JUMP_STEPS = 3;
+// 한동안 그리지 못했다 돌아온 뒤 잠깐 소리를 내지 않는다. 판이 바뀌어도 이어지게 방에 하나 둔다. 때는 초다.
+export class Quiet {
+    // 돌아온 뒤 첫 박자가 닿기 전에는 Infinity다.
+    until = 0;
+    begin() {
+        this.until = Infinity;
+    }
+    // 박자가 닿을 때마다 부른다.
+    tick(now) {
+        if (this.until === Infinity)
+            this.until = now + AWAY_SECONDS;
+    }
+    over(now) {
+        return now >= this.until;
+    }
+}
 // 한 판의 것. 판이 열릴 때마다 새로 만든다.
 export class Cues {
     trails;
@@ -16,29 +32,22 @@ export class Cues {
     target = -1;
     rose = -Infinity;
     landed = -Infinity;
-    // 가렸다 돌아온 때의 굳은 걸음. 다음 걸음이 닿을 때까지 있다.
-    returnedAt = null;
     constructor(trails, news, play) {
         this.trails = trails;
         this.news = news;
         this.play = play;
     }
-    // 그리는 프레임마다 부른다. countdown은 출발까지 남은 초고, away면 한동안 그리지 못해 그동안의 소리를 버린다.
-    look({ firm, ahead, aheadSteps, me }, at, countdown, target, away) {
-        const { trails, news } = this;
+    // 그리는 프레임마다 부른다. countdown은 출발까지 남은 초다.
+    look({ ahead, aheadSteps, me }, at, countdown, target) {
+        const { trails, news, play } = this;
         const step = Math.floor(at);
-        const play = away ? () => { } : this.play;
-        if (away)
-            this.returnedAt = firm.steps;
-        const late = this.returnedAt === null ? Infinity : LATE_STEPS;
         if (aheadSteps === 0 && countdown !== this.counted) {
             this.counted = countdown;
             play("count");
         }
         if (step > 0 && !this.started) {
             this.started = true;
-            if (step <= late)
-                play("start");
+            play("start");
         }
         const turns = trails.turns(ahead.runners[me.id], step);
         if (turns > this.turns) {
@@ -51,7 +60,7 @@ export class Cues {
             this.target = target;
             this.rose = this.landed = -Infinity;
         }
-        for (let k = Math.max(step - LATE_STEPS, 1); k <= step; k++) {
+        for (let k = Math.max(step - LATE_JUMP_STEPS, 1); k <= step; k++) {
             // 쿨타임 안의 뜀은 고쳐 그린 같은 뜀이다.
             if (trails.rises(target, k) && k >= this.rose + JUMP_COOLDOWN_STEPS) {
                 this.rose = k;
@@ -64,11 +73,8 @@ export class Cues {
                     play("land");
             }
         }
-        for (const [sound, since] of news.sounds)
-            if (since >= firm.steps - late)
-                play(sound);
+        for (const sound of news.sounds)
+            play(sound);
         news.sounds.clear();
-        if (this.returnedAt !== null && firm.steps > this.returnedAt)
-            this.returnedAt = null;
     }
 }

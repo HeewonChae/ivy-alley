@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Cues } from "../src/cues.ts";
+import { Cues, Quiet } from "../src/cues.ts";
 import { News } from "../src/news.ts";
 import { RoundPath, type Play } from "../src/path.ts";
 import { ahead, JUMP_COOLDOWN_STEPS, type Dir, type Move } from "../src/round.ts";
@@ -25,11 +25,13 @@ class Screen {
   // 따라가는 쪽. null이면 나다.
   target: number | null = null;
   hidden = false;
-  // 박자가 오지 않고 쌓이는 중이다.
+  // 0번 창에 박자가 오지 않고 쌓이는 중이다.
   frozen = false;
   trails!: Trails;
   private news!: News;
   private cues!: Cues;
+  private readonly quiet = new Quiet();
+  private shown: Play | null = null;
   private drawnAt = 0;
   private readonly kept: Bundle[] = [];
 
@@ -60,21 +62,41 @@ class Screen {
     }
   }
 
+  // 돌아온 첫 프레임을 그린 뒤, 쌓인 박자를 프레임마다 그만큼씩 받는다.
+  comeBack(perFrame: number) {
+    this.hidden = this.frozen = false;
+    this.draw();
+    while (this.kept.length > 0) {
+      this.take(perFrame);
+      this.now += FRAME_MS;
+      this.draw();
+    }
+  }
+
   private tick() {
-    this.kept.push(this.room.close());
-    if (this.frozen) return;
-    for (const bundle of this.kept.splice(0)) {
-      this.room.windows.forEach((window) => window.receive(bundle));
+    const bundle = this.room.close();
+    this.kept.push(bundle);
+    if (!this.frozen) this.take(Infinity);
+    this.room.windows[1]!.receive(bundle);
+  }
+
+  private take(count: number) {
+    for (const bundle of this.kept.splice(0, count)) {
+      this.room.windows[0]!.receive(bundle);
+      this.quiet.tick(this.now / 1000);
       const { play } = this.paths[0]!;
-      if (!play) continue;
-      if (!this.trails) {
+      if (play && play !== this.shown) {
+        this.at = 0;
         this.trails = new Trails(play.firm.round, play.me.id);
         this.news = new News(play);
-        this.cues = new Cues(this.trails, this.news, (sound) => this.heard.push({ sound, at: this.at, steps: play.firm.steps }));
-      } else if (play.firm.steps > this.trails.steps) {
+        this.cues = new Cues(this.trails, this.news, (sound) => {
+          if (this.quiet.over(this.now / 1000)) this.heard.push({ sound, at: this.at, steps: play.firm.steps });
+        });
+      } else if (play && play.firm.steps > this.trails.steps) {
         this.trails.settle(play.firm.round);
         this.news.settle(this.now / 1000);
       }
+      this.shown = play;
     }
   }
 
@@ -84,6 +106,7 @@ class Screen {
     const seconds = (this.now - this.drawnAt) / 1000;
     this.drawnAt = this.now;
     const away = seconds > AWAY_SECONDS;
+    if (away) this.quiet.begin();
     this.at = path.look(this.now, seconds, away);
     const step = Math.max(Math.floor(this.at), play.firm.steps);
     if (play.stale || step !== play.aheadSteps || away) {
@@ -91,7 +114,7 @@ class Screen {
       path.foresee(step, (round) => this.trails.extend(round));
       this.trails.correct(this.at, away);
     }
-    this.cues.look(play, this.at, path.secondsToStart(this.now), this.target ?? play.me.id, away);
+    this.cues.look(play, this.at, path.secondsToStart(this.now), this.target ?? play.me.id);
     if (!theirs.play) return;
     const theirStep = Math.max(Math.floor(theirs.look(this.now, seconds, away)), theirs.play.firm.steps);
     if (theirs.play.stale || theirStep !== theirs.play.aheadSteps) theirs.foresee(theirStep, () => {});
@@ -281,3 +304,41 @@ for (const [name, frozen] of [["박자는 그대로 온 탭", false], ["박자�
     assert.deepEqual(screen.heard, []);
   });
 }
+
+test("0번 창만 얼어 판이 바뀌었다 돌아와도 새 판의 지난 소리가 나지 않고, 그 뒤의 소리는 제때 난다", () => {
+  for (let seed = 1; seed <= 3; seed++) {
+    const screen = new Screen(seed);
+    while (screen.play.firm.steps < 12) screen.run();
+    const { number } = screen.play;
+    const theirs = screen.paths[1]!;
+    screen.hidden = screen.frozen = true;
+    while (theirs.play?.number === number || !theirs.play || theirs.play.firm.steps < 40) screen.run();
+    screen.heard.length = 0;
+    screen.comeBack(Infinity);
+    const { play } = screen;
+    assert.ok(play.number !== number && play.firm.steps >= 40);
+    for (let i = 0; i < 4; i++) screen.run();
+    assert.deepEqual(screen.heard, [], `씨앗 ${seed}`);
+    for (let i = 0; i < 2; i++) screen.run();
+    screen.heard.length = 0;
+    const { steps } = play.firm;
+    while (!play.next) screen.run();
+    // 탈락한 걸음은 버틴 걸음의 다음이다.
+    const fell = new Set(play.firm.round.runners.filter(fallen).map((r) => r.steps + 1).filter((step) => step > steps));
+    const heard = new Set(screen.heard.filter(({ sound }) => ["out", "hit", "fall"].includes(sound)).map((each) => each.steps));
+    assert.ok(fell.size > 2);
+    assert.deepEqual(heard, fell, `씨앗 ${seed}`);
+  }
+});
+
+test("가렸다 돌아온 뒤 밀린 박자가 여러 프레임에 나뉘어 닿아도 지난 소리가 나지 않는다", () => {
+  const screen = new Screen(1);
+  while (screen.play.firm.steps < 12) screen.run();
+  const before = screen.play.firm.round.runners.filter(fallen).length;
+  screen.hidden = screen.frozen = true;
+  for (let i = 0; i < 300; i++) screen.run();
+  screen.heard.length = 0;
+  screen.comeBack(20);
+  assert.ok(screen.play.firm.round.runners.filter(fallen).length > before + 1);
+  assert.deepEqual(screen.heard, []);
+});
