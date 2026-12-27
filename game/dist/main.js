@@ -130,7 +130,7 @@ function start(room, board, hud) {
         news.expire(now / 1000);
         const ticks = (room.syncTick - play.opensAt) & 65535;
         const countdown = Math.max(Math.ceil((COUNTDOWN_TICKS - ticks) / TICKS_PER_SECOND), 1);
-        hud.draw(play, news, at, countdown, board.heightOf(play.me.id, at));
+        hud.draw(play, news, at, countdown, board.heightOf(play.me.id, at), path.away);
     }
     window.render_game_to_text = () => {
         const { play, result, secondsToOpen } = path;

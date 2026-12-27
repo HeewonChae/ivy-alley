@@ -156,10 +156,11 @@ export class Hud {
     message.top = this.css(top);
   }
 
-  // 판이 있을 때 프레임마다 부른다. at은 화면의 걸음, countdown은 출발까지 남은 초, myHeight는 창에서 내 가운데의 높이다.
-  draw(play: Play, news: News, at: number, countdown: number, myHeight: number) {
+  // 판이 있을 때 프레임마다 부른다. at은 화면의 걸음, countdown은 출발까지 남은 초, myHeight는 창에서 내 가운데의 높이, away는 끊겨 있는가다.
+  draw(play: Play, news: News, at: number, countdown: number, myHeight: number, away: boolean) {
     const waiting = play.aheadSteps === 0;
-    const running = play.me.rank === null;
+    // 아니면 그 자리에 글 상자가 뜬다.
+    const running = play.me.rank === null && !away;
     this.drawPanel(news.alive);
     this.drawNotices(news.notices);
     this.drawScore(running ? news.score : null, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
