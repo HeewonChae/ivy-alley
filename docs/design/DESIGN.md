@@ -8,7 +8,7 @@ All on-screen text is Korean. Strings quoted here are the longest ones the layou
 
 | Topic | Decision |
 |---|---|
-| Look | Pixel art from the chosen art style (style B, "ivy village alley"). The UI frames are **roof tile over white plaster**: a panel is a plaster wall with a row of ivy-green tiles along its top edge, and actions are ivy green. The reference pictures are in `global-resource`, `assets/ivy-alley-project/ivy-alley-ui-style/` |
+| Look | Pixel art from the chosen art style (style B, "ivy village alley"). The UI frames are **roof tile over white plaster**: a panel is a plaster wall with a row of ivy-green tiles along its top edge, and actions are ivy green. The received art is `game/sprites/ui.png` |
 | Point size of the art | 48 points to a cell of the board, 2 points to a `u`. See "point" under Scale. Text is not pixel art: it is drawn smooth at device resolution (see Type) |
 | What comes first | The board. In play, things that stay on screen sit only in the left column, the right column and the top band; the bottom centre stays empty |
 | Round shape vs. square shape | Round = something to press during a run (jump). Square with a tiled top = information. Square button = menu action |
@@ -79,7 +79,7 @@ Forkomos opens the game in a frame before full screen. Every frame is 4:3:
 | On a phone held sideways | about 307–467 × 230–350 CSS px | 307–467 × 230–350 u, cell 16 u or 24 u | Short tier under 270 u tall. The winner is beside the result at 413×310, 443×332 and 467×350 and behind it in the rest |
 | On a desktop page | about 640×480 to 1024×768 CSS px | 360–719 × 270–539 u at DPR 1, 420–559 × 315–419 u at DPR 2 | Regular tier; narrow ones use the tight home |
 
-The 4:3 frame on phones is not live yet (`HeewonChae/project-ag#319`). Until it is, a phone gets a 16:9 frame 203–242 u tall. Those under 220 u are smaller than the supported range, and under 219 u the result does not fit.
+The 4:3 frame on phones is not live yet. Until it is, a phone gets a 16:9 frame 203–242 u tall. Those under 220 u are smaller than the supported range, and under 219 u the result does not fit.
 
 Known limits inside the supported range. c = one cell in u (see Scale); the top band is 36 u tall. Every width, height and overlap here and in "Clear zone" is counted from the size of a panel or chip. The 1 u outer line the game draws outside that size (see Components) is not counted: it reaches 1 u further than these figures, so in any window it can lap 1 u onto a wall cell at the map's edge or onto the edge of a streak mark.
 
@@ -98,7 +98,7 @@ Three kinds of pixel are used in these docs; they are never called just "px".
 
 | Name | Meaning |
 |---|---|
-| point | One pixel of the source art. A cell of the board is 48 points and **1 u is 2 points**, for the board and the UI alike. The number was picked in `HeewonChae/ivy-alley#27`; the size of a cell on screen and `u` do not depend on it. The game resizes each picture once to its size on screen and then draws it 1:1 (`HeewonChae/ivy-alley#30`): board art by Z ÷ 2, UI art by U ÷ 2, so always by a whole number or a half. Where a cell is 24 u or more, the points of the UI art are never coarser than the board's. This file gives every size in u, the resource order gives the art in points. How to draw at 48 points is in `global-resource`, `assets/ivy-alley-project/`: `ivy-alley-ui-style/` and `ivy-alley-art-style/` (the rules come with `HeewonChae/global-resource#88`). The reference pictures of `ivy-alley-ui-style/` have 1 point to a `u` |
+| point | One pixel of the source art. A cell of the board is 48 points and **1 u is 2 points**, for the board and the UI alike. The number was picked in `HeewonChae/ivy-alley#27`; the size of a cell on screen and `u` do not depend on it. The game resizes each picture once to its size on screen and then draws it 1:1 (`HeewonChae/ivy-alley#30`): board art by Z ÷ 2, UI art by U ÷ 2, so always by a whole number or a half. Where a cell is 24 u or more, the points of the UI art are never coarser than the board's. This file gives every size in u, the resource order gives the art in points. How to draw at 48 points is in the resource order, "48점에서 지킬 것" |
 | device px | One physical pixel: CSS px × `devicePixelRatio` (DPR) |
 | CSS px | The browser's layout unit |
 | u | The unit of layout: `UI_SCALE` device px. Every length below is in u. In the usual window a cell of the board is 24 u |

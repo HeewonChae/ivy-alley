@@ -1,87 +1,56 @@
-# 담쟁이 골목
+# Ivy Alley (담쟁이 골목)
 
-달리면 지나온 길에 담이 솟는 골목에서 마지막까지 남기를 겨루는 웹게임이다. Forkomos의 멀티플레이를 시험하려고 만든다. 이 레포에 이 게임의 문서, 이슈, 게임 코드가 모두 있다.
+A browser game for up to ten players. You never stop running, and an ivy-covered wall rises on every cell you leave behind. Crash into a wall and you are out. The last one still running wins the round.
 
-## 무엇이고 어디까지 왔는가
+It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no title screen, private room, solo mode or sound yet. All text in the game is Korean.
 
-| 무엇 | 내용 |
+## Rules
+
+- Ten runners share a 72×72-cell alley. AI runners fill the places that people leave empty.
+- Everyone runs at the same speed and turns at right angles. You are out when you run into any wall (your own too), a tree, a rock, anything else that blocks the way or the edge of the map.
+- The walls of a runner who is out wither but stay, so the alley keeps getting tighter.
+- A jump carries you straight over three cells, and no wall rises on them. You land on the cell after them, or on the cell to the side if you press a turn in the air. That cell has to be free. You can jump again 10 seconds after you took off. The edge of the map cannot be jumped.
+- You get 1 point for every second you last, 10 when someone runs into your wall while you are still running, and 20 for winning. A winner takes their score and winning streak into the next round. Everyone else starts again from 0.
+- When you are out, you watch the others until the round ends. The next round starts 5 seconds later. If you join in the middle of a round, you play from the next one.
+
+## Controls
+
+| Action | Keyboard and mouse | Touch |
+|---|---|---|
+| Turn (before the start: choose which way to run) | Arrow keys or WASD, or drag | Swipe anywhere |
+| Jump | Space, or click the jump button | Tap the jump button |
+| Watch another runner after you are out | Left / right arrow or A / D, or drag | Swipe left or right |
+
+## Run and check
+
+You need Node.js 22.18 or later. Run `npm install` once.
+
+| What | Command |
 |---|---|
-| 요청한 프로젝트 | 글로벌 개발팀(global-dev) 자체(희원님의 요청) |
-| 마친 차례 | 1 콘셉트, 2 시제품, 3 기획서, 3-1 화면 디자인 |
-| 지금 차례 | 4 만들기 |
-| 만드는 것 | 지금 그림으로 방에서 여럿이 뛰는 판을 멀티플레이 설계의 일감 차례(8절)대로 만든다(이 레포의 #9). 새 화면은 UI 그림(묶음 5, 이 레포의 #36)이 와서 판, 구경, 결과, 처음의 차례로 만든다(이 레포의 #40부터). 새 묶음 1(48점)은 짙게 고친 바위까지 게임에 넣었고(이 레포의 #29, #41), 묶음 2(#42)를 내고 받는 중이다(발주서의 "차례와 목록") |
-| Forkomos | 올리지 않았다 |
+| Build `src/` into `game/dist/` | `npm run build` |
+| Type check | `npm run typecheck` |
+| Tests | `npm test` |
+| Check that the committed `game/dist/` matches `src/` | `npm run check:build` |
+| Serve the game at `http://localhost:4741` | `python3 -m http.server 4741 --directory game` |
 
-차례의 뜻은 global-dev의 `docs/guidelines/역할과-일하는-방식.md` "차례"에 있다.
+**No round starts outside Forkomos.** The game enters a room through two Forkomos scripts, `sdk/v1.js` and `sdk/v1-rooms.js`. They are not covered by this repository's license and are not included, so a copy you serve yourself only shows a message that it cannot enter a room.
 
-## 있는 곳
+Forkomos publishes the `game/` folder as it is and does not build it. Commit `game/dist/` together with every change to `src/`.
 
-| 무엇 | 곳 |
+## Folders
+
+| Folder | What is in it |
 |---|---|
-| 콘셉트 | `docs/design/2026-12-26-multiplayer-survival-concepts/`의 `ivy`. 인원, 화면, 순위표, 담 넘기는 그 뒤의 말씀으로 바뀌었다(기획서의 "처음 말씀과 달라진 곳", `HeewonChae/global-dev#39`) |
-| 기획서 | `docs/design/2026-12-26-ivy-alley-design.md` |
-| 화면 지침 | `docs/design/DESIGN.md`(영어). 화면마다 무엇이 어디에 어떤 모양으로 놓이는지 |
-| 화면 시안 | `docs/design/2026-12-26-ivy-alley-screens/`. `python3 -m http.server <포트> --bind <주소> --directory docs/design/2026-12-26-ivy-alley-screens`로 띄워 화면과 상태를 고른다. 방에서 나가는 버튼은 "두지 않음"으로 고르셨고 시안은 그 꼴로 열린다. 같은 폴더의 `choices.json`은 그때 여쭌 것이다 |
-| 멀티플레이 설계 | `docs/design/2026-12-26-ivy-alley-multiplayer-design.md`. 방에서 여럿이 뛰는 판을 화면마다 같게 맞추는 법과 만들기 일감의 차례 |
-| 리소스 발주서 | `docs/design/2026-12-26-ivy-alley-resource-order.md` |
-| 시제품 | `prototype/`. 실행, 검사, 브라우저 점검은 그 폴더의 `README.md` |
-| 게임 코드 | 이 레포의 맨 위. 코드는 `src/`(조정 값은 `src/tuning.ts`), 테스트는 `test/`, 올릴 폴더는 `game/`. 띄우고 검사하는 법은 아래 "게임을 돌리기" |
-| Forkomos의 게임 제목, 올릴 폴더 | "Ivy Alley", `/game`으로 정하셨다(아래 "정하신 것") |
-| 라이선스 | 아래 "라이선스" |
-| 따르는 지침과 스킬 | `HeewonChae/global-dev`의 `docs/guidelines/`와 `.claude/skills/`. 이 레포의 세션에는 보이지 않으므로, 이 레포의 본체 폴더 옆 `global-dev/`에서 읽는다. 팀장은 `main-session` 스킬부터 읽는다 |
-| 옮겨 오기 전의 이슈와 PR | `HeewonChae/global-dev`. 아래 "정하신 것"의 번호로 찾는다 |
+| `src/` | The game in TypeScript. The numbers that set how it feels are in `src/tuning.ts` |
+| `test/` | Tests for the rules, the netcode and the layout |
+| `game/` | What gets published: `index.html`, the built code, art and font |
+| `docs/` | Design documents and notes, mostly in Korean |
+| `media/`, `RECIPE.md` | The cover image and the recipe for the game page on Forkomos |
 
-## 게임을 돌리기
+## License
 
-node 22.18 이상에서 `npm install`을 한 번 한다.
-
-| 하는 일 | 명령 |
+| What | License |
 |---|---|
-| 빌드 | `npm run build`. `src/`에서 `game/dist/`를 만든다. Forkomos는 빌드하지 않으므로 `src/`를 고친 커밋에 `game/dist/`도 넣는다 |
-| 검사 | `npm run typecheck`, `npm test`, `npm run check:build`(커밋할 `game/dist/`가 소스와 맞는가) |
-| 띄우기 | `python3 -m http.server 4741 --directory game` 뒤 `http://localhost:4741`. 같은 브라우저의 두 창에서 연다. 창은 하나씩 연다: 함께 열면 사이트 밖의 방이 두 창에 같은 자리 번호를 주어 판이 갈릴 수 있다(Forkomos의 사이트에서는 생기지 않는다). 첫 창을 열면 바로 판이 열리고, 끝나면 5초 뒤 다음 판이 이어진다. 판이 도는 중에 연 창은 다음 판부터 선다. 뛰던 창을 모두 닫으면 기다리던 창에서 1초 뒤 새 판이 열린다. 끊겼다 다시 붙는 것은 사이트 밖에서 일어나지 않는다 |
-
-- 방에 들어가려면 Forkomos의 스크립트 두 파일(`v1.js`, `v1-rooms.js`)이 `game/sdk/`에 있어야 한다. MIT가 아니고 Forkomos에서만 쓰므로 커밋하지 않는다(`.gitignore`). 없으면 게임이 방에 들어갈 수 없다고 알린다.
-- 두 창의 판이 같은지는 콘솔에서 견준다. 30걸음마다, 그리고 판의 끝에 걸음과 합이 한 줄씩 남는다. 판의 끝에는 누름 수, 제때 먹은 수, 왕복, 앞섬을 적은 줄과, 판의 길이, 탈락한 뒤 기다린 시간, AI가 버틴 걸음, 1등을 적은 줄도 남는다(멀티플레이 설계 5절). 결과 열 줄은 판에 서지 않은 창에도 남는다. 판을 내놓거나(다시 붙었다, 합이 다르다 등) 방이 닫히면 까닭을 적은 경고가 한 줄 남는다.
-- `game/index.html`은 손으로 쓰는 파일이다. 사이트가 방의 스크립트를 부르는 태그를 글에서 찾으므로 그 태그를 자바스크립트로 붙이지 않는다.
-
-## 정하신 것
-
-기획서에 들어가지 않는 결정만 적는다. 따옴표 안은 희원님의 말씀이나 고르신 답의 원문이다.
-
-| 날짜 | 무엇 | 원문 | 정한 것 | 있는 곳 |
-|---|---|---|---|---|
-| 2026-12-26 | 시작 | "일단 멀티플레이 테스트를 위해 멀티플레이용 게임을 하나 만들어봐야하는데<br>아케이드형식의 간단간 규칙의 게임이면 좋겠거든 서바이벌형식이고 스코어가 있어서 랭킹도 등록될 수 있으면 좋고 데이터 저장은 하지않는 단발성 게임이면 좋겠어<br>방에 총 인원은 최대 16명 정도에 사람이 아무도 없으면 방하나가 생성되고 에이아이로 몇명 채워서 시작 하면 좋겠네" | Forkomos의 멀티플레이를 시험하는 아케이드 서바이벌 게임을 만든다 | `HeewonChae/global-dev#37` |
-| 2026-12-26 | 콘셉트 고르기 | 고르기 페이지의 답 `ivy` | 콘셉트 셋 가운데 "담쟁이 골목" | `HeewonChae/global-dev#37` |
-| 2026-12-26 | 시제품의 범위 | "일단 시제품은 나와 에이아이가 플레이하는걸로 만들어보자"<br>"단순하게 싱글플레이로" | 시제품은 싱글플레이 | `HeewonChae/global-dev#39` |
-| 2026-12-26 | 그림체 | "아트풍은 픽셀 로그라이크 느낌으로"<br>"이런느낌..?"<br>고르기 페이지의 답 `b` | 리소스팀 시안의 B "담쟁이 마을 골목"(고칠 점 없음) | `HeewonChae/global-dev#39`, `HeewonChae/global-dev#43` |
-| 2026-12-26 | 리소스 발주 | "응 기획팀은 게임에 필요란 리소스들은 리소스팀한테 발주해"<br>질문 창의 답 "풍이 정해지면 바로"<br>"발주는 제안대로 진행해" | 묶음 1(71장)을 기획서보다 먼저 냈다. 발주서의 "시안에서 바꿔 그릴 것"대로 그린다 | `HeewonChae/global-dev#41`, `HeewonChae/global-dev#43`. 낸 곳은 `HeewonChae/global-resource#70` |
-| 2026-12-26 | 용량 | "일단 게임 용량상한은 생각하지말고 작업해 포코모스에 적힌 상한은 예제라서 조정 가능해" | 용량 상한에 맞춰 줄이지 않는다. 넘게 되면 넘는 항목과 수를 올린다 | `HeewonChae/global-dev#39`, `HeewonChae/global-dev#41` |
-| 2026-12-26 | 통과와 계속 | "시제품 통과시켜 좋아"<br>질문 창의 답 "계속. 카메라를 고친 판을 본 뒤 옮김"<br>"응 카메라 좋아졋다" | 계속 만든다. 프로젝트 레포는 `ivy-alley`(그때는 이름이 달랐다) | `HeewonChae/global-dev#46`, 이 레포의 #1 |
-| 2026-12-26 | 게임 레포 | 원문 없음(실장이 질문 창으로 확인받았다) | 레포 `ivy-alley`, 라이선스 MIT, Forkomos의 게임 제목 "Ivy Alley", 올릴 폴더 `/game`. 레포를 실제로 만드는 것은 그때 다시 여쭌다. 레포를 따로 두는 것은 아래 "레포를 하나로" 줄로 바뀌었다 | 이 레포의 #4 |
-| 2026-12-26, 12-27 | 글꼴과 그 라이선스 | "조건에 맞으면 허용"<br>"폰트 크기는 좀 줄이고 다른 폰트 사용하봐" | 화면의 글꼴은 프리텐다드 SemiBold다. MIT가 아닌 글꼴이라 아래 "라이선스"에 따로 적는다 | 이 레포의 #5, #10, `docs/design/DESIGN.md`의 "Type" |
-| 2026-12-26 | 차례 | "여럿이 뛰는 판 먼저" | 기획서, 화면 디자인, 서버의 박자가 테스트 서버에 오르면 지금 그림으로 방에서 여럿이 뛰는 판, 그 뒤 묶음 2. 묶음 2를 내는 때는 2026-12-27에 다시 정했다(발주서의 "차례와 목록") | 이 레포의 #4 |
-| 2026-12-27 | 게임 레포를 만들기 | "비공개로 만들고 나중에 공개" | 게임 레포를 비공개로 시작한다. 레포를 따로 두는 것은 바로 아래 줄로 바뀌었다 | 이 레포의 #9 |
-| 2026-12-27 | 레포를 하나로 | "음... 프로젝트를 두개로 나눌 필요잇을까? 고민이긴해"<br>질문 창의 답 "하나로 합침" | 게임 코드도 이 레포에 두고 `ivy-alley`는 쓰지 않는다. 공개하면 문서, 이슈, 기록까지 보인다. 공개로 바꾸는 때는 다시 여쭌다 | 이 레포의 #9 |
-| 2026-12-27 | 라이선스 | "코드와 게임 그림만 MIT" | 게임 코드와 게임 그림은 MIT다. 문서와 시안은 볼 수 있지만 가져다 쓰는 것은 허락하지 않는다(아래 "라이선스") | 이 레포의 #9 |
-| 2026-12-27 | 레포의 이름 | "ivy-alley로, 옛 것은 지움" | 옮긴 것을 확인한 뒤 실장이 옛 `ivy-alley`를 지우고 이 레포의 이름을 `ivy-alley`로 바꾼다. 이름은 바뀌었다 | 이 레포의 #9 |
-
-## 라이선스
-
-| 어디 | 라이선스 |
-|---|---|
-| 게임 코드(`src/`, `test/`, `game/`), 게임 그림, `prototype/`(코드와 그림), 그 밖에 따로 적지 않은 것 | MIT(`LICENSE`) |
-| 글꼴 프리텐다드 SemiBold(`game/fonts/`). 만든 이 Kil Hyung-jin, 받은 곳 `orioncactus/pretendard`의 배포본 1.3.9 | MIT가 아니다. SIL Open Font License 1.1(원문은 같은 폴더) |
-| `docs/` 전체(콘셉트, 기획서, 설계, `DESIGN.md`, 시안, 발주서) | MIT가 아니다. 모든 권리를 갖는다(`docs/README.md`) |
-
-## 리소스 출처
-
-| 무엇 | 둔 곳 | 레포 | 경로(그 커밋에서) | 커밋 | 라이선스 |
-|---|---|---|---|---|---|
-| 그림 묶음 1(71장)과 묶음 2의 담 여덟 색(88장). 한 칸 48점 | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `3abd6d5cd7daf403df19fb7456e6ce51ae16e374` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(위 "라이선스") |
-| 먼저 받은 그림 묶음 1(71장, 한 칸 24점) | `prototype/public/sprites/` | `HeewonChae/global-resource` | `assets/global-dev/ivy-alley-sprites/export/` | `ecc2d3451b591c1cc3645f2bb11392dba4f230f7` | 위와 같다 |
-| UI 그림(묶음 5의 30장) | `game/sprites/ui.png`, `game/sprites/ui.json` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-ui/export/` | `e4385af405518bb952efc3f135ee8c8303374796` | 위와 같다 |
-
-## 이 게임에만 있는 규칙
-
-- 미리 보기 포트는 4740~4749다. 범위 밖의 포트는 쓰지도 끄지도 않는다(희원님, 2026-12-26: "팀마다 열 개씩"). 포트가 모자라면 범위 밖을 쓰지 않고 실장에 요청한다(희원님: "포트가 부족하면 실장에게 요청하도록").
+| Code, game art and everything not listed below | [MIT](LICENSE) |
+| The font in `game/fonts/`: Pretendard SemiBold 1.3.9 by Kil Hyung-jin, from [orioncactus/pretendard](https://github.com/orioncactus/pretendard/releases/tag/v1.3.9) | [SIL Open Font License 1.1](game/fonts/Pretendard-LICENSE.txt) |
+| `docs/` | All rights reserved. You may read it, but not copy, change or reuse it. See [docs/README.md](docs/README.md) |

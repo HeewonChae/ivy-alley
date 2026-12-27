@@ -1,4 +1,4 @@
-// 리소스팀의 납품본(game/sprites/)을 읽어 그린다. 이름과 기준점의 뜻은 납품본의 README.md에 있다.
+// 리소스팀의 납품본(game/sprites/)을 읽어 그린다.
 import type { Dir } from "./round.ts";
 
 const LOAD_SECONDS = 20;
