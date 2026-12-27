@@ -32,7 +32,7 @@ The build must:
 
 ## Tips
 
-**Turns that arrive on time.** If a turn counts only when it comes back from the room, it is late. In our simulation half of the turns or more were a cell late at a 50 ms round trip, and almost all of them at 150 ms. So `Inputs.ask` in `src/inputs.ts` sends each turn with the step it is meant for, and `ScreenClock` in `src/clock.ts` draws ahead of the last tick by the measured round trip plus a margin. In the same simulation 97% or more were on time up to 300 ms.
+**Turns that arrive on time.** If a turn counts only when it comes back from the room, it is late. In our simulation, with motion drawn smoothly between ticks, half of the turns or more were a cell late at a 50 ms round trip, and almost all of them at 150 ms. So `Inputs.ask` in `src/inputs.ts` sends each turn with the step it is meant for, and `ScreenClock` in `src/clock.ts` draws ahead of the last tick by the measured round trip plus a margin. In the same simulation 97% or more were on time up to 300 ms.
 
 **Two copies of the round.** `FirmRound` in `src/firm.ts` only moves when a tick arrives. Crashes, points and ranks come from it, so they never flip back. `aheadOf` in `src/ahead.ts` copies it and runs it a few steps further, for drawing only. When another player's turn changes that guess, `Trails.correct` slides them to the right place over one step.
 

@@ -2,14 +2,14 @@
 
 A browser game for up to ten players. You never stop running, and an ivy-covered wall rises on every cell you leave behind. Crash into a wall and you are out. The last one still running wins the round.
 
-It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress and has not been published there yet. There is no title screen, private room, solo mode or sound yet. All text in the game is Korean.
+It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no title screen, private room, solo mode or sound yet. All text in the game is Korean.
 
 ## Rules
 
 - Ten runners share a 72×72-cell alley. AI runners fill the places that people leave empty.
-- Everyone runs at the same speed and turns at right angles. You are out when you run into any wall (your own too), a tree, a rock or the edge of the map.
+- Everyone runs at the same speed and turns at right angles. You are out when you run into any wall (your own too), a tree, a rock, anything else that blocks the way or the edge of the map.
 - The walls of a runner who is out wither but stay, so the alley keeps getting tighter.
-- A jump carries you straight over three cells, and no wall rises on them. You land on the cell after them, so it has to be free. You can jump again 10 seconds after you took off. The edge of the map cannot be jumped.
+- A jump carries you straight over three cells, and no wall rises on them. You land on the cell after them, or on the cell to the side if you press a turn in the air. That cell has to be free. You can jump again 10 seconds after you took off. The edge of the map cannot be jumped.
 - You get 1 point for every second you last, 10 when someone runs into your wall while you are still running, and 20 for winning. A winner takes their score and winning streak into the next round. Everyone else starts again from 0.
 - When you are out, you watch the others until the round ends. The next round starts 5 seconds later. If you join in the middle of a round, you play from the next one.
 
