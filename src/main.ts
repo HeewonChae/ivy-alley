@@ -1,6 +1,5 @@
 import { Board } from "./board.ts";
 import { listen } from "./controls.ts";
-import { COUNTDOWN_TICKS } from "./firm.ts";
 import { controlsText, Hud, loadFont, type Phase } from "./hud.ts";
 import { bestWith, News } from "./news.ts";
 import { RoundPath, type Play, type Result, type RoomLike } from "./path.ts";
@@ -8,7 +7,7 @@ import { closedText, refusedText } from "./reasons.ts";
 import { Spectator } from "./spectate.ts";
 import { Sprites } from "./sprites.ts";
 import { fallen } from "./trails.ts";
-import { AWAY_SECONDS, CELLS_PER_SECOND, TICKS_PER_SECOND } from "./tuning.ts";
+import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.ts";
 
 type Opened = { ok: true; room: RoomLike } | { ok: false; reason: string };
 declare global {
@@ -59,8 +58,6 @@ function start(room: RoomLike, board: Board, hud: Hud) {
   let logged: Result | null = null;
   // 이 방문의 내 최고 점수
   let best = 0;
-  // 마지막 박자가 닿은 때
-  let tickedAt = performance.now();
   // 화면의 걸음(실수)
   let at = 0;
   let before = performance.now();
@@ -104,7 +101,6 @@ function start(room: RoomLike, board: Board, hud: Hud) {
 
   room.on("tick", () => {
     const { play, result } = path;
-    tickedAt = performance.now();
     if (play && play !== shown) {
       at = 0;
       jumpButton.hidden = false;
@@ -147,9 +143,7 @@ function start(room: RoomLike, board: Board, hud: Hud) {
     const away = closed === null && path.away;
     if (closed !== null) hud.drawCard(["방이 닫혔다", closed]);
     else hud.drawCard(play || result || away ? null : ["다음 판을 기다리는 중", "다음 판이 열리면 함께 출발한다", controlsText()]);
-    // 박자와 박자 사이에도 준다.
-    const since = Math.min(Math.max(((now - tickedAt) * TICKS_PER_SECOND) / 1000, 0), 1);
-    hud.drawResult(result, play !== null, best, Math.max((path.ticksToOpen ?? 0) - since, 0));
+    hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
     hud.drawAway(away, now);
   }
 
@@ -168,9 +162,7 @@ function start(room: RoomLike, board: Board, hud: Hud) {
     news.expire(now / 1000);
     const phase: Phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
     board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);
-    const ticks = (room.syncTick - play.opensAt) & 65535;
-    const countdown = Math.max(Math.ceil((COUNTDOWN_TICKS - ticks) / TICKS_PER_SECOND), 1);
-    hud.draw(play, news, phase, round.runners[spectator.target]!.look, at, countdown, board.heightOf(play.me.id, at));
+    hud.draw(play, news, phase, round.runners[spectator.target]!.look, at, path.secondsToStart(now), board.heightOf(play.me.id, at));
   }
 
   show(path);

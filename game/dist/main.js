@@ -1,6 +1,5 @@
 import { Board } from "./board.js";
 import { listen } from "./controls.js";
-import { COUNTDOWN_TICKS } from "./firm.js";
 import { controlsText, Hud, loadFont } from "./hud.js";
 import { bestWith, News } from "./news.js";
 import { RoundPath } from "./path.js";
@@ -8,7 +7,7 @@ import { closedText, refusedText } from "./reasons.js";
 import { Spectator } from "./spectate.js";
 import { Sprites } from "./sprites.js";
 import { fallen } from "./trails.js";
-import { AWAY_SECONDS, CELLS_PER_SECOND, TICKS_PER_SECOND } from "./tuning.js";
+import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.js";
 const byId = (id) => document.getElementById(id);
 const jumpButton = byId("jump");
 // 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다.
@@ -40,8 +39,6 @@ function start(room, board, hud) {
     let logged = null;
     // 이 방문의 내 최고 점수
     let best = 0;
-    // 마지막 박자가 닿은 때
-    let tickedAt = performance.now();
     // 화면의 걸음(실수)
     let at = 0;
     let before = performance.now();
@@ -89,7 +86,6 @@ function start(room, board, hud) {
     }
     room.on("tick", () => {
         const { play, result } = path;
-        tickedAt = performance.now();
         if (play && play !== shown) {
             at = 0;
             jumpButton.hidden = false;
@@ -134,9 +130,7 @@ function start(room, board, hud) {
             hud.drawCard(["방이 닫혔다", closed]);
         else
             hud.drawCard(play || result || away ? null : ["다음 판을 기다리는 중", "다음 판이 열리면 함께 출발한다", controlsText()]);
-        // 박자와 박자 사이에도 준다.
-        const since = Math.min(Math.max(((now - tickedAt) * TICKS_PER_SECOND) / 1000, 0), 1);
-        hud.drawResult(result, play !== null, best, Math.max((path.ticksToOpen ?? 0) - since, 0));
+        hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
         hud.drawAway(away, now);
     }
     function drawPlay(now, seconds) {
@@ -155,9 +149,7 @@ function start(room, board, hud) {
         news.expire(now / 1000);
         const phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
         board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);
-        const ticks = (room.syncTick - play.opensAt) & 65535;
-        const countdown = Math.max(Math.ceil((COUNTDOWN_TICKS - ticks) / TICKS_PER_SECOND), 1);
-        hud.draw(play, news, phase, round.runners[spectator.target].look, at, countdown, board.heightOf(play.me.id, at));
+        hud.draw(play, news, phase, round.runners[spectator.target].look, at, path.secondsToStart(now), board.heightOf(play.me.id, at));
     }
     show(path);
     requestAnimationFrame(frame);

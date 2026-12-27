@@ -216,9 +216,11 @@ test("판이 도는 중에 온 창은 안내를 보다 결과를 보고 다음 �
     assert.ok(path.result!.lines.every((line) => !line.mine));
     assert.equal(path.secondsToOpen, 5);
   }
-  const left = stage.screens.map(({ path }) => path.ticksToOpen!);
+  const left = stage.screens.map(({ path }) => path.ticksToOpen(0));
   stage.tick(20);
-  assert.deepEqual(stage.screens.map(({ path }) => path.ticksToOpen), left.map((ticks) => ticks - 20));
+  assert.deepEqual(stage.screens.map(({ path }) => path.ticksToOpen(0)), left.map((ticks) => ticks - 20));
+  // 박자가 늦으면 다음 박자의 몫까지만 준다.
+  assert.deepEqual(stage.screens.map(({ path }) => path.ticksToOpen(Infinity)), left.map((ticks) => ticks - 21));
   stage.toRound(2);
   stage.until(() => stage.screens.every(({ ended }) => ended[2]));
   assert.deepEqual(agreed(stage.screens.map(({ rows }) => rows[2]!.map(({ login }) => login))), ["player-0", "player-1", "third", "fourth"]);
@@ -573,6 +575,33 @@ test("박자 번호와 판 번호가 한 바퀴 돌아도 판이 이어지고, �
   const { opened } = stage.screens[0]!;
   assert.deepEqual(agreed(stage.screens.map((each) => [0, 1, 2].map((number) => each.opened[number]))), [0, 1, 2].map((number) => opened[number]));
   agreed(stage.screens.map(({ sums }) => [sums[0], sums[1]]));
+});
+
+test("출발까지 남은 초는 첫 판, 이어지는 판, 다시 붙은 뒤의 판, 박자 번호가 도는 판에서 모두 2가 열 박자, 1이 열 박자다", () => {
+  for (const firstTick of [100, 65536 - 15]) {
+    const shared = { [ROOM_KEY]: writeRoom(SEED), [HEADER_KEY]: writeHeader({ ...FIRST, opensAt: firstTick + 5 }) };
+    const stage = new Stage(2, { firstTick, shared });
+    const [stays, cut] = stage.screens as [Screen, Screen];
+    stage.arrange = crownAi;
+    const { warn } = console;
+    console.warn = () => {};
+    for (const number of [1, 2, 3]) {
+      stage.toRound(number);
+      const seen = stage.screens.map(() => [] as number[]);
+      for (let i = 0; i < 20; i++) {
+        stage.screens.forEach(({ path }, s) => seen[s]!.push(path.secondsToStart(0)));
+        stage.tick();
+      }
+      assert.deepEqual(agreed(seen), [...Array(10).fill(2), ...Array(10).fill(1)], `${firstTick}부터 ${number}판`);
+      if (number !== 2) continue;
+      stage.drop(cut);
+      stage.tick(3);
+      stage.room.rejoin(cut.window);
+    }
+    console.warn = warn;
+    // 방은 붙을 때만 syncTick을 바꾼다.
+    assert.equal(stays.window.syncTick, firstTick);
+  }
 });
 
 // 하는 동안 콘솔에 남은 경고
