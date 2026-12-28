@@ -20,6 +20,7 @@ export class SoloRoom implements RoomLike {
   // 박자 0의 때
   private zeroAt: number;
   private timer = 0;
+  private left = false;
   // 다음 박자에 돌려줄 공유 값과, 키마다 마지막으로 쓴 상태 값
   private readonly coming: [key: number, value: Uint8Array][] = [];
   private readonly desired: Record<number, Uint8Array> = {};
@@ -50,6 +51,8 @@ export class SoloRoom implements RoomLike {
 
   // 그만둔다. 방이 닫힐 때와 같이 알린다.
   leave() {
+    if (this.left) return;
+    this.left = true;
     clearTimeout(this.timer);
     this.emit("close", "left");
   }
@@ -63,8 +66,8 @@ export class SoloRoom implements RoomLike {
     const now = this.time();
     const due = Math.floor((now - this.zeroAt) / TICK_MS);
     if (due - this.tick > SOLO_BEHIND_TICKS) this.skip(now);
-    else while (this.tick < due) this.step();
-    this.wait();
+    else while (!this.left && this.tick < due) this.step();
+    if (!this.left) this.wait();
   }
 
   private step() {

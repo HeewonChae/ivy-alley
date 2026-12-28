@@ -13,6 +13,7 @@ const LONGEST_TICKS = 3000;
 console.log = () => {};
 // 앞 테스트의 방이 건 타이머가 섞이지 않게 한다.
 beforeEach(() => {
+  mock.restoreAll();
   mock.timers.reset();
   mock.timers.enable({ apis: ["setTimeout"] });
 });
@@ -37,6 +38,7 @@ class Alone {
   readonly path: RoundPath;
   // 닿은 박자
   readonly ticks: number[] = [];
+  resyncs = 0;
   readonly results: Result[] = [];
   // 판이 열린 박자에 하는 일
   arrange: (play: Play) => void = () => {};
@@ -53,18 +55,21 @@ class Alone {
       if (result && result !== this.results.at(-1)) this.results.push(result);
       assert.equal(this.path.away, false);
     });
-    this.room.on("resync", () => assert.equal(this.path.away, false));
+    this.room.on("resync", () => {
+      this.resyncs++;
+      assert.equal(this.path.away, false);
+    });
   }
 
-  // 보이는 탭. 타이머가 제때 온다.
+  // 타이머가 제때 온다.
   run(ms: number) {
     for (let i = 0; i < ms; i++) {
       this.now++;
       mock.timers.tick(1);
     }
   }
-  // 시계만 가고 타이머는 오지 않는다.
-  hide(ms: number) {
+  // 브라우저가 게임을 멈췄다. 시계만 가고 타이머는 오지 않는다.
+  stall(ms: number) {
     this.now += ms;
   }
   until(done: () => boolean) {
@@ -195,7 +200,7 @@ test("박자는 지난 시간으로 센다. 타이머가 늦거나 일러도 시
   assert.deepEqual(alone.ticks, [1]);
   // 늦게 온 뒤에도 다음 박자의 때는 밀리지 않는다.
   for (let tick = 2; tick <= 11; tick++) {
-    alone.hide(40);
+    alone.stall(40);
     alone.run(59);
     assert.equal(alone.ticks.length, tick - 1);
     alone.run(41);
@@ -220,12 +225,12 @@ function running(seed?: number) {
   return alone;
 }
 
-test("10초 가렸다 열면 밀린 박자가 한꺼번에 나고 하던 판이 이어진다. 가리지 않은 판과 합이 같다", () => {
+test("타이머가 10초 오지 않다 오면 밀린 박자가 한꺼번에 나고 하던 판이 이어진다. 멈추지 않은 판과 합이 같다", () => {
   const alone = running(20261227);
   const play = alone.path.play!;
   const before = alone.ticks.length;
-  alone.hide(10_000);
-  // 처음 온 타이머 하나가 밀린 것을 모두 내고 다음 것을 한 번 건다. 박자마다 타이머를 걸면 가린 탭에서 하나에 1초가 걸린다.
+  alone.stall(10_000);
+  // 처음 온 타이머 하나가 밀린 것을 모두 내고 다음 것을 한 번 건다. 박자마다 걸면 가린 탭에서는 타이머가 1초에 한 번이라 점점 밀린다.
   const waits = mock.method(globalThis, "setTimeout");
   while (alone.ticks.length === before) alone.run(1);
   const armed = waits.mock.callCount();
@@ -240,11 +245,25 @@ test("10초 가렸다 열면 밀린 박자가 한꺼번에 나고 하던 판이 
   assert.deepEqual([play.firm.steps, play.firm.round.checksum()], [seen.path.play!.firm.steps, seen.path.play!.firm.round.checksum()]);
 });
 
-test("20초 가렸다 열면 하던 판을 버리고 1초 남짓 뒤 새 판이 열린다. 점수와 연승은 없고, 끊긴 것으로 보이지 않는다", () => {
+test("가린 탭처럼 타이머가 1초마다 오면 60초가 지나도 하던 판이 버려지지 않고, 멈추지 않은 판과 합이 같다", () => {
+  const alone = running(20261227);
+  const before = alone.ticks.length;
+  for (let i = 0; i < 60; i++) {
+    alone.stall(1000);
+    mock.timers.tick(100);
+  }
+  assert.deepEqual([alone.resyncs, alone.ticks.length - before], [0, 600]);
+  const seen = running(20261227);
+  seen.run(60_000);
+  const stateOf = ({ path }: Alone) => [path.play!.number, path.play!.firm.steps, path.play!.firm.round.checksum()];
+  assert.deepEqual(stateOf(alone), stateOf(seen));
+});
+
+test("타이머가 20초 오지 않다 오면 하던 판을 버리고 1초 남짓 뒤 새 판이 열린다. 점수와 연승은 없고, 끊긴 것으로 보이지 않는다", () => {
   const alone = running();
   const looked = alone.path.play!.me.look;
   const before = alone.ticks.length;
-  alone.hide(20_000);
+  alone.stall(20_000);
   assert.deepEqual(warned(() => alone.run(100)), ["판을 내놓는다: 다시 붙었다"]);
   assert.deepEqual([alone.path.play, alone.path.result, alone.path.away], [null, null, false]);
   assert.ok(alone.ticks.length - before <= 1);
@@ -271,14 +290,14 @@ test("150박자까지 밀리면 이어지고, 하나라도 더 밀리면 버린�
   }
 });
 
-test("결과가 보일 때나 판이 끝난 바로 그 박자에 가려도, 몇 시간을 가려도 안고 가지 않는 새 판이 곧 열린다", () => {
+test("결과가 보일 때나 판이 끝난 바로 그 박자에 멈춰도, 몇 시간을 멈춰도 안고 가지 않는 새 판이 곧 열린다", () => {
   for (const after of [0, 1, 30, 49]) {
     for (const seconds of [16, 20, 3600, 6000, 6554, 20_000]) {
       const alone = new Alone();
       alone.arrange = (play) => play.number === 1 && crownMe(play);
       alone.until(() => alone.path.result !== null);
       alone.run(after * 100);
-      alone.hide(seconds * 1000);
+      alone.stall(seconds * 1000);
       warned(() => alone.run(1500));
       const what = `끝난 지 ${after}박자, ${seconds}초`;
       assert.ok(alone.path.play, what);
@@ -288,25 +307,62 @@ test("결과가 보일 때나 판이 끝난 바로 그 박자에 가려도, 몇 
   }
 });
 
-test("씨앗이나 첫 판 머리가 돌아오기 전에 가려도 새 판이 열린다", () => {
+test("씨앗이나 첫 판 머리가 돌아오기 전에 20초를 멈춰도 새 판이 열린다", () => {
   for (const ticks of [0, 1, 2]) {
     const alone = new Alone();
     alone.run(ticks * 100);
-    alone.hide(20_000);
+    alone.stall(20_000);
     warned(() => alone.run(2000));
     assert.ok(alone.path.play, `${ticks}박자`);
   }
 });
+
+// 그만두고, 그 뒤에 또 닫혔다고 하거나 타이머를 걸면 적는다.
+function leave({ room }: Alone) {
+  const later: string[] = [];
+  room.leave();
+  room.on("close", () => later.push("close"));
+  mock.method(globalThis, "setTimeout", () => later.push("timer"));
+  return later;
+}
 
 test("그만두면 방이 닫힌 것으로 알리고, 시간이 얼마나 지나도 박자가 더 나지 않는다", () => {
   const alone = running();
   const reasons: string[] = [];
   alone.room.on("close", (reason: string) => reasons.push(reason));
   const before = alone.ticks.length;
-  assert.deepEqual(warned(() => alone.room.leave()), ["방이 닫혔다: left"]);
+  let later: string[] = [];
+  assert.deepEqual(warned(() => (later = leave(alone))), ["방이 닫혔다: left"]);
   assert.deepEqual([reasons, alone.path.play, alone.path.result], [["left"], null, null]);
+  alone.stall(20_000);
   alone.run(3000);
-  alone.hide(20_000);
-  alone.run(3000);
-  assert.equal(alone.ticks.length, before);
+  assert.deepEqual([alone.ticks.length, alone.resyncs, later], [before, 0, []]);
+});
+
+for (const [when, name, stalled, ticks] of [
+  ["박자를 듣다", "tick", 0, 6],
+  ["밀린 박자를 한꺼번에 내다 첫 박자에서", "tick", 10_000, 6],
+  ["다시 붙은 것을 듣다", "resync", 20_000, 5],
+] as const) {
+  test(`${when} 그만둬도 박자도 타이머도 더 없다`, () => {
+    const alone = new Alone();
+    alone.run(500);
+    let later: string[] | null = null;
+    alone.room.on(name, () => (later ??= leave(alone)));
+    alone.stall(stalled);
+    warned(() => alone.run(3000));
+    assert.deepEqual([alone.ticks.length, later], [ticks, []]);
+  });
+}
+
+test("두 번 그만둬도 닫힌 것은 한 번만 알린다", () => {
+  const alone = new Alone();
+  let closed = 0;
+  alone.room.on("close", () => closed++);
+  alone.run(500);
+  warned(() => {
+    alone.room.leave();
+    alone.room.leave();
+  });
+  assert.equal(closed, 1);
 });

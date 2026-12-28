@@ -15,6 +15,7 @@ export class SoloRoom {
     // 박자 0의 때
     zeroAt;
     timer = 0;
+    left = false;
     // 다음 박자에 돌려줄 공유 값과, 키마다 마지막으로 쓴 상태 값
     coming = [];
     desired = {};
@@ -39,6 +40,9 @@ export class SoloRoom {
     }
     // 그만둔다. 방이 닫힐 때와 같이 알린다.
     leave() {
+        if (this.left)
+            return;
+        this.left = true;
         clearTimeout(this.timer);
         this.emit("close", "left");
     }
@@ -52,9 +56,10 @@ export class SoloRoom {
         if (due - this.tick > SOLO_BEHIND_TICKS)
             this.skip(now);
         else
-            while (this.tick < due)
+            while (!this.left && this.tick < due)
                 this.step();
-        this.wait();
+        if (!this.left)
+            this.wait();
     }
     step() {
         for (const [key, value] of this.coming.splice(0)) {
