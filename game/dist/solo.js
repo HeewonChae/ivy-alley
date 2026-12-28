@@ -47,7 +47,7 @@ export class SoloRoom {
     wait() {
         setTimeout(() => this.catchUp(), this.zeroAt + (this.tick + 1) * TICK_MS - this.time());
     }
-    // 지난 시간만큼 박자를 낸다. 타이머가 늦었으면 밀린 것을 한꺼번에 낸다.
+    // 지난 시간만큼 밀린 박자를 한꺼번에 낸다. 너무 밀렸으면 버린다.
     catchUp() {
         const now = this.time();
         const due = Math.floor((now - this.zeroAt) / TICK_MS);
@@ -76,9 +76,8 @@ export class SoloRoom {
         this.emit("resync");
     }
     emit(name, ...values) {
-        if (this.left && name !== "close")
-            return;
         for (const heard of this.heard[name] ?? [])
-            heard(...values);
+            if (!this.left || name === "close")
+                heard(...values);
     }
 }

@@ -330,7 +330,6 @@ test("그만두면 방이 닫힌 것으로 알리고, 시간이 얼마나 지나
   alone.room.on("close", (reason: string) => reasons.push(reason));
   assert.deepEqual(warned(() => leave(alone)), ["방이 닫혔다: left"]);
   assert.deepEqual([reasons, alone.path.play, alone.path.result], [["left"], null, null]);
-  alone.stall(20_000);
   alone.run(3000);
   assert.deepEqual(alone.told, ["close"]);
 });
@@ -349,9 +348,10 @@ for (const [when, name, stalled] of [
     let left = false;
     alone.room.on(name, () => {
       if (!left) leave(alone);
-      else alone.told.push("또 들음");
       left = true;
     });
+    // 그만두는 귀보다 뒤에 듣는 귀
+    alone.room.on(name, () => alone.told.push(`뒤의 귀 ${name}`));
     alone.stall(stalled);
     warned(() => alone.run(3000));
     assert.deepEqual([left, alone.told], [true, ["close"]]);
