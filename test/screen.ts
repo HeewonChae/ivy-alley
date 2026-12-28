@@ -165,7 +165,7 @@ export class Screen {
 }
 
 // 두 칸 앞이 막히면 빈 쪽으로 꺾고, 넘을 수 있으면 먼저 넘는다.
-function dodge({ play }: RoundPath): Move | null {
+export function dodge({ play }: RoundPath): Move | null {
   const { ahead: round, me } = play!;
   const r = round.runners[me.id]!;
   const open = (dir: Dir) => [1, 2].every((by) => {

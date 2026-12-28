@@ -6,7 +6,7 @@
 | Choose which way to run, before the start | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
 | Turn | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
 | Jump over walls | `Space` or click the jump button | Tap the jump button |
-| Watch another runner after you are out | `←` `→`, `A` `D`, drag sideways or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
+| While watching, follow another runner | `←` `→`, `A` `D`, drag sideways or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
 | Turn sound on or off | `M` or click the sound button | Tap the sound button |
 
 ## Tools
@@ -22,7 +22,7 @@ Rules:
 - Every cell a runner leaves becomes a wall. Running into a wall, a tree, a rock or the edge of the map puts you out. Walls of runners who are out stay, in a faded colour.
 - A jump carries you straight over a few cells and leaves a gap in your wall. Then it needs time to recharge.
 - Points for time survived, more for each runner who hits your wall, and a bonus for coming first. The winner keeps their score and streak for the next round.
-- When you are out you watch the others. The next round starts by itself.
+- When you are out, or join in the middle of a round, you watch the others. The next round starts by itself.
 
 It gets harder as walls fill the map. AI runners in three strengths take the places people leave empty. The strongest claims open ground and cuts others off, the weakest walks into dead ends.
 
@@ -44,9 +44,10 @@ The build must:
 
 **Rounds that keep going.** Anyone in the round can start the next one, not only the host, because everyone computes the same result (`RoundPath` in `src/path.ts`). The hard cases were a page that dies without leaving and a whole room that drops at once. One rare problem remains. When the message that starts a round arrives very late, someone who joins just then can end up in a round of their own until the next one starts, and in the worst case the others drop theirs.
 
+**Joining in the middle.** Someone who arrives during a round asks a browser that has it. That browser sends the order of the runners and every turn so far with the step it counted on, in pieces that fit the room's event size. The newcomer computes the round again from the seed, then follows the ticks like everyone else (`receive` and `catchUp` in `src/path.ts`). They keep the ticks that arrive in the meantime, so nothing is missing between the record and now.
+
 **Balance.** Three jumps per round became one jump with a cooldown (`JUMP_COOLDOWN_SECONDS`). Two of the strongest AI runners were too hard for people, so `AI_ORDER` now has one. The camera used to swing on every turn and made us dizzy; `VIEW_LEAD_CELLS` and `VIEW_LEAD_SECONDS` keep it calm.
 
 **What a fork could try.**
 - Change `src/tuning.ts` first: `GRID_CELLS`, `VIEW_CELLS`, `AI_ORDER`. `TICKS_PER_SECOND` must match `data-rooms-tick` in `game/index.html`.
-- Let people who join late watch the round. They only see a waiting message now. A browser that has the round could send them the seed and all turns so far.
 - Add private rooms and a solo mode.

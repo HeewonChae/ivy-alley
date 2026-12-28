@@ -1335,7 +1335,8 @@ test("모르는 종류, 다른 판의 것, 다른 사람의 것, 차례가 틀�
   };
   for (const [name, act] of Object.entries(wrong)) {
     act();
-    stage.tick();
+    // 버린 기록을 들고 있다가 그 앞날이 되었을 때 받지 않는지도 본다.
+    stage.tick(name === "자른 박자가 앞날" ? 12 : 1);
     assert.equal(guest.path.watching, null, name);
   }
   // 겹친 조각은 버리고 이어 모은다.

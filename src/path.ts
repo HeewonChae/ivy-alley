@@ -313,10 +313,10 @@ export class RoundPath {
     const play = this.seen!;
     const { me } = this.room;
     const { start, kept } = play.inputs;
-    const inputs = play.firm.waiting(this.room.states);
-    if (play.me) inputs[me] = play.inputs.waiting = [...kept];
+    const inputs = { ...play.firm.waiting(this.room.states), [me]: [...kept] };
     play.ahead = aheadOf(play.firm, upToStep, { starts: start === null ? {} : { [me]: start }, inputs }, passed);
     play.aheadSteps = Math.max(upToStep, play.firm.steps);
+    play.inputs.waiting = inputs[me]!;
     play.stale = false;
   }
 

@@ -4,7 +4,7 @@ import { secondsToBeat } from "../src/cues.ts";
 import { ahead, JUMP_COOLDOWN_STEPS, type Dir } from "../src/round.ts";
 import { fallen } from "../src/trails.ts";
 import { CELLS_PER_SECOND, GRID_CELLS, RUNNERS } from "../src/tuning.ts";
-import { movesOf, openField, playOut, Screen } from "./screen.ts";
+import { dodge, movesOf, openField, playOut, Screen } from "./screen.ts";
 
 console.log = console.warn = () => {};
 
@@ -201,10 +201,18 @@ for (const [name, come] of [
   }],
 ] as const) {
   test(`도는 판을 받은 화면에는 지난 소리와 효과가 없고, 그 뒤의 탈락 소리는 제때 난다. 꺾기, 내 탈락, 내 담의 소리는 없다: ${name}`, () => {
-    let rests = 0, fell = 0;
-    for (let seed = 1; seed <= 4; seed++) {
+    let rests = 0, fell = 0, turned = 0, running = 0;
+    for (let seed = 1; seed <= 5; seed++) {
       const screen = new Screen(seed);
-      while (screen.play.firm.round.runners.filter(fallen).length < 2) screen.run();
+      // 살아 있는 사람은 끝까지 피해 달린다.
+      const run = () => {
+        for (const each of screen.paths) {
+          const move = each.play?.me.rank === null && each.play.firm.steps > 0 ? dodge(each) : null;
+          if (move !== null && each.ask(move) && each !== screen.path && screen.path.watching && move !== "jump") turned++;
+        }
+        screen.run();
+      };
+      while (!screen.play.firm.round.runners.some(fallen)) run();
       come(screen);
       const { path, effects, trails } = screen;
       const { firm: { round, steps }, me } = path.watching!;
@@ -218,14 +226,15 @@ for (const [name, come] of [
         // 뛰는 창처럼 달려, 길의 끝에서 기다리지 않는다.
         for (const r of path.watching!.ahead.runners) if (r.rank === null && trails.rests(r.id, screen.at)) rests++;
       };
-      for (let i = 0; i < 4; i++) screen.run();
+      running += Number(round.runners[0]!.rank === null);
+      for (let i = 0; i < 4; i++) run();
       assert.ok(effects.outs.length >= before);
       assert.ok(effects.dusts.every((dust) => dust.since === -Infinity || dust.step > steps));
       assert.deepEqual(screen.heard, []);
-      for (let i = 0; i < 2; i++) screen.run();
+      for (let i = 0; i < 2; i++) run();
       screen.heard.length = 0;
       const from = path.watching!.firm.steps;
-      while (!round.ended) screen.run();
+      while (!round.ended) run();
       screen.run();
       const after = new Set(round.runners.filter(fallen).map((r) => r.steps + 1).filter((step) => step > from));
       assert.deepEqual(new Set(screen.heard.filter(({ sound }) => sound === "fall").map((each) => each.steps)), after, `씨앗 ${seed}`);
@@ -234,6 +243,8 @@ for (const [name, come] of [
       fell += after.size;
     }
     assert.equal(rests, 0);
+    // 0번 자리의 캐릭터가 달리는 중에 받은 판이 있고, 받은 뒤에 꺾은 사람이 있다.
+    assert.ok(running > 1 && turned > 1, `${running} ${turned}`);
     assert.ok(fell > 8, `${fell}`);
   });
 }
