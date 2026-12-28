@@ -6,7 +6,8 @@ import { ROOM_KEY, writeRoom } from "../src/values.ts";
 type Told =
   | { name: "join"; player: Player; host: number | null }
   | { name: "leave" | "away" | "back"; seat: number; host: number | null }
-  | { name: "shared"; key: number; value: unknown };
+  | { name: "shared"; key: number; value: unknown }
+  | { name: "event"; value: Uint8Array; sender: number };
 export interface Bundle {
   tick: number;
   told: Told[];
@@ -16,6 +17,12 @@ export interface Bundle {
 interface Snapshot { host: number | null; players: readonly Player[]; states: RoomLike["states"]; shared: Record<number, unknown> }
 
 type Heard = (...values: any[]) => void;
+
+// 이벤트와 공유 값이 함께 쓰는 한도
+const BURST = 10;
+const PER_TICK = 0.8;
+
+const copyOf = (states: RoomLike["states"]): RoomLike["states"] => Object.fromEntries(Object.entries(states).map(([seat, values]) => [seat, { ...values }]));
 
 export class Window implements RoomLike {
   readonly me: number;
@@ -27,6 +34,10 @@ export class Window implements RoomLike {
   // 처음 받을 묶음에서, 들어오기 전에 일어난 알림의 수
   missed = 0;
   phase: "open" | "offline" | "closed" = "open";
+  readonly limits: RoomLike["limits"];
+  // 지금 더 보낼 수 있는 수와 그것을 센 박자
+  private left = BURST;
+  private leftAt: number;
   // 마지막으로 쓴 상태 값. 끊긴 동안 쓴 것은 다시 붙은 뒤에 나간다.
   private desired: Uint8Array | null = null;
   private readonly heard: Record<string, Heard[]> = {};
@@ -38,9 +49,11 @@ export class Window implements RoomLike {
     this.syncTick = syncTick;
     this.host = host;
     this.players = players;
-    this.states = { ...states };
+    this.states = copyOf(states);
     this.shared = { ...shared };
     this.room = room;
+    this.limits = { eventBytes: room?.eventBytes ?? 128 };
+    this.leftAt = room?.now ?? 0;
   }
 
   set(_key: number, value: Uint8Array): ReturnType<RoomLike["set"]> {
@@ -51,9 +64,28 @@ export class Window implements RoomLike {
   }
 
   setShared(key: number, value: Uint8Array): ReturnType<RoomLike["setShared"]> {
-    if (this.phase !== "open") return { sent: false, reason: this.phase };
+    const refused = this.refusal();
+    if (refused) return { sent: false, reason: refused };
     this.room?.tell({ name: "shared", key, value });
     return { sent: true };
+  }
+
+  // 값의 머리 1바이트까지 센다.
+  send(value: Uint8Array): ReturnType<RoomLike["send"]> {
+    const refused = value.length + 1 > this.limits.eventBytes ? "too_large" : this.refusal();
+    if (refused) return { sent: false, reason: refused };
+    this.room?.events.push({ at: this.room.now + this.room.delay, seat: this.me, value });
+    return { sent: true };
+  }
+
+  private refusal() {
+    if (this.phase !== "open") return this.phase;
+    const now = this.room?.now ?? 0;
+    this.left = Math.min(this.left + (now - this.leftAt) * PER_TICK, BURST);
+    this.leftAt = now;
+    if (this.left < 1) return "rate_limited";
+    this.left--;
+    return null;
   }
 
   on(name: string, heard: Heard) {
@@ -69,7 +101,7 @@ export class Window implements RoomLike {
 
   // 다시 붙는다. 방이 든 값으로 모두 갈아 끼운 뒤에 알리고, 끊긴 동안 쓴 상태 값은 그 뒤에 보낸다.
   rejoin(syncTick: number, { host, players, states, shared }: Snapshot, missed: number) {
-    Object.assign(this, { phase: "open", syncTick, host, players, states: { ...states }, shared: { ...shared }, missed });
+    Object.assign(this, { phase: "open", syncTick, host, players, states: copyOf(states), shared: { ...shared }, missed, left: BURST });
     const { desired } = this;
     this.emit("back", this.me);
     this.emit("resync");
@@ -85,7 +117,8 @@ export class Window implements RoomLike {
     if (this.phase !== "open") return;
     for (const each of told.slice(this.missed)) this.hear(each);
     this.missed = 0;
-    for (const [seat, value] of states) this.states[seat] = { 0: value };
+    // 방의 스크립트처럼 자리마다의 객체를 그 자리에서 바꾼다.
+    for (const [seat, value] of states) (this.states[seat] ??= {})[0] = value;
     this.emit("tick", tick);
   }
 
@@ -99,6 +132,8 @@ export class Window implements RoomLike {
       delete this.states[told.seat];
       this.emit("leave", told.seat);
       this.host = told.host;
+    } else if (told.name === "event") {
+      this.emit("event", told.value, told.sender);
     } else if (told.name !== "shared") {
       this.players = this.players.map((p) => (p.seat === told.seat ? { ...p, away: told.name === "away" } : p));
       this.emit(told.name, told.seat);
@@ -118,7 +153,9 @@ export class FakeRoom {
   readonly log: Bundle[] = [];
   readonly windows: Window[] = [];
   delay: number;
+  readonly eventBytes: number;
   sent: { at: number; seat: number; value: Uint8Array }[] = [];
+  events: { at: number; seat: number; value: Uint8Array }[] = [];
   now = 0;
   private coming: Bundle = { tick: 0, told: [], states: new Map() };
   private readonly firstTick: number;
@@ -127,10 +164,11 @@ export class FakeRoom {
   // 들어온 차례
   private joined: number[] = [];
 
-  // 상태 값은 부른 때에서 delay박자 뒤의 묶음에 실린다.
-  constructor(seats: number, { firstTick = 0, delay = 2, shared = { [ROOM_KEY]: writeRoom(20261227) } as Record<number, unknown> } = {}) {
+  // 상태 값과 이벤트는 부른 때에서 delay박자 뒤의 묶음에 실린다.
+  constructor(seats: number, { firstTick = 0, delay = 2, eventBytes = 128, shared = { [ROOM_KEY]: writeRoom(20261227) } as Record<number, unknown> } = {}) {
     this.firstTick = firstTick;
     this.delay = delay;
+    this.eventBytes = eventBytes;
     this.joined = Array.from({ length: seats }, (_, seat) => seat);
     this.held = new Window(-1, 0, { host: 0, players: this.joined.map((seat) => ({ seat, login: `player-${seat}`, away: false })), states: {}, shared }, null);
     for (const seat of this.joined) this.windows.push(new Window(seat, firstTick, this.held, this));
@@ -188,6 +226,7 @@ export class FakeRoom {
   // 그 연결로 오던 것은 버려진다.
   private lose(seat: number) {
     this.sent = this.sent.filter((each) => each.seat !== seat);
+    this.events = this.events.filter((each) => each.seat !== seat);
   }
 
   // 방장이 나가거나 끊기면 붙어 있는 사람 가운데 가장 먼저 들어온 사람이 잇는다.
@@ -204,12 +243,16 @@ export class FakeRoom {
   // 묶음을 만들기만 한다. 언제 받을지는 부른 쪽이 정한다.
   close() {
     this.now++;
+    while (this.events[0] && this.events[0].at <= this.now) {
+      const { seat, value } = this.events.shift()!;
+      this.tell({ name: "event", value, sender: seat });
+    }
     const bundle = this.coming;
     bundle.tick = this.tick;
     while (this.sent[0] && this.sent[0].at <= this.now) {
       const { seat, value } = this.sent.shift()!;
       bundle.states.set(seat, value);
-      this.held.states[seat] = { 0: value };
+      (this.held.states[seat] ??= {})[0] = value;
     }
     this.log.push(bundle);
     this.coming = { tick: 0, told: [], states: new Map() };

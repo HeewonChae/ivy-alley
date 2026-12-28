@@ -13,11 +13,24 @@ const ROOM_BYTES = 5;
 const PUBLIC = 0;
 const HEADER_HEAD = 11;
 const LINE_BYTES = 8;
+// 이벤트의 종류
+const ASK = 1;
+const PART = 2;
+const PART_HEAD = 4;
+// 방의 스크립트가 값에 붙이는 머리
+const VALUE_HEAD = 1;
+const RECORD_HEAD = 13;
+const NO_HEIR = 255;
 // 255의 배수라, 한 바퀴 돌 때도 판 번호 바이트가 이웃한 판에서 겹치지 않는다.
 export const ROUND_NUMBERS = 65280;
 export const roundByteOf = (number) => (number % ROUND_BYTES) + 1;
 // 방의 16비트 박자를 near에 가장 가까운 수로 편다.
 export const unwrap = (tick, near) => near + ((tick - near + 32768) & 65535) - 32768;
+const packInput = ({ step, move }) => (step << 3) | (move === "jump" ? JUMP : move);
+function unpackInput(packed) {
+    const move = packed & 7;
+    return move > JUMP ? null : { step: packed >> 3, move: move === JUMP ? "jump" : move };
+}
 export function writeState(state) {
     const bytes = new Uint8Array(STATE_HEAD + state.inputs.length * 2);
     const view = new DataView(bytes.buffer);
@@ -27,7 +40,7 @@ export function writeState(state) {
     view.setUint32(4, state.checksum);
     view.setUint8(8, state.start ?? START_AS_IS);
     view.setUint8(9, state.first);
-    state.inputs.forEach(({ step, move }, i) => view.setUint16(STATE_HEAD + i * 2, (step << 3) | (move === "jump" ? JUMP : move)));
+    state.inputs.forEach((input, i) => view.setUint16(STATE_HEAD + i * 2, packInput(input)));
     return bytes;
 }
 // 모양이 틀리면 null이다.
@@ -43,11 +56,10 @@ export function readState(value) {
         return null;
     const inputs = [];
     for (let i = 0; i < count; i++) {
-        const packed = view.getUint16(STATE_HEAD + i * 2);
-        const move = packed & 7;
-        if (move > JUMP)
+        const input = unpackInput(view.getUint16(STATE_HEAD + i * 2));
+        if (!input)
             return null;
-        inputs.push({ step: packed >> 3, move: move === JUMP ? "jump" : move });
+        inputs.push(input);
     }
     return {
         roundByte: view.getUint8(0),
@@ -114,4 +126,73 @@ export function readHeader(value, near) {
     if (lines.some(({ who }) => who >= RUNNERS * 2 - people) || new Set(lines.map(({ who }) => who)).size !== count)
         return null;
     return { number, opensAt: unwrap(view.getUint16(2), near), streak: view.getUint16(4), winner: view.getUint32(6), lines };
+}
+export const writeAsk = (roundByte, seat) => Uint8Array.of(ASK, roundByte, seat);
+// 기록을 한 이벤트에 들어가는 만큼씩 자른다.
+export function writeParts(roundByte, record, eventBytes) {
+    const room = eventBytes - VALUE_HEAD - PART_HEAD;
+    const count = Math.ceil(record.length / room);
+    return Array.from({ length: count }, (_, i) => Uint8Array.of(PART, roundByte, i, count, ...record.subarray(i * room, (i + 1) * room)));
+}
+// 모르는 종류이거나 모양이 틀리면 null이다.
+export function readEvent(value) {
+    if (!(value instanceof Uint8Array))
+        return null;
+    const [kind, roundByte, third, count] = value;
+    if (kind === ASK && value.length === 3)
+        return { kind: "ask", roundByte, seat: third };
+    if (kind === PART && value.length > PART_HEAD && third < count)
+        return { kind: "part", roundByte, index: third, count, bytes: value.subarray(PART_HEAD) };
+    return null;
+}
+export function writeRecord({ openedAt, cutAt, heir, row, gone }) {
+    const pairs = [
+        ...row.map(({ start, eaten }) => (start << 14) | eaten.length),
+        ...row.flatMap(({ eaten }) => eaten.map(packInput)),
+        ...gone.map(({ seat, step }) => (step << 4) | seat),
+    ];
+    const bytes = new Uint8Array(RECORD_HEAD + pairs.length * 2);
+    const view = new DataView(bytes.buffer);
+    view.setUint16(0, openedAt);
+    view.setUint16(2, cutAt);
+    view.setUint16(4, row.reduce((bits, { seat }) => bits | (1 << seat), 0));
+    view.setUint8(6, heir?.seat ?? NO_HEIR);
+    view.setUint32(7, heir?.carried ?? 0);
+    view.setUint16(11, heir?.streak ?? 0);
+    pairs.forEach((pair, i) => view.setUint16(RECORD_HEAD + i * 2, pair));
+    return bytes;
+}
+// now는 기록을 읽는 박자다. 모양이 틀리면 null이다.
+export function readRecord(bytes, now) {
+    if (bytes.length < RECORD_HEAD || (bytes.length - RECORD_HEAD) % 2 !== 0)
+        return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+    const openedAt = unwrap(view.getUint16(0), now);
+    const cutAt = unwrap(view.getUint16(2), now);
+    const bits = view.getUint16(4);
+    if (openedAt > cutAt || cutAt > now || bits === 0 || bits >= 1 << RUNNERS)
+        return null;
+    const stands = (seat) => seat < RUNNERS && (bits & (1 << seat)) !== 0;
+    const heir = view.getUint8(6);
+    if (heir !== NO_HEIR && !stands(heir))
+        return null;
+    const seats = Array.from({ length: RUNNERS }, (_, seat) => seat).filter(stands);
+    const pairs = Array.from({ length: (bytes.length - RECORD_HEAD) / 2 }, (_, i) => view.getUint16(RECORD_HEAD + i * 2));
+    if (pairs.length < seats.length)
+        return null;
+    const heads = pairs.splice(0, seats.length);
+    const row = [];
+    for (const [i, head] of heads.entries()) {
+        const count = head & 16383;
+        if (pairs.length < count)
+            return null;
+        const eaten = pairs.splice(0, count).map(unpackInput);
+        if (!eaten.every((input) => input !== null))
+            return null;
+        row.push({ seat: seats[i], start: (head >> 14), eaten });
+    }
+    const gone = pairs.map((pair) => ({ seat: pair & 15, step: pair >> 4 }));
+    if (!gone.every(({ seat }) => stands(seat)))
+        return null;
+    return { openedAt, cutAt, heir: heir === NO_HEIR ? null : { seat: heir, carried: view.getUint32(7), streak: view.getUint16(11) }, row, gone };
 }
