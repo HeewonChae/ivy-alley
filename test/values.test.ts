@@ -111,11 +111,13 @@ test("모양이 틀린 기록은 없는 값이다", () => {
   const wrong = {
     "머리보다 짧다": written.slice(0, 12),
     "열보다 짧다": written.slice(0, 17),
+    "열보다 짧고 먹은 것이 없다": Uint8Array.of(...written.slice(0, 13), 0, 0),
     "입력보다 짧다": written.slice(0, 23),
     "한 바이트 모자란다": written.slice(0, -1),
     "한 바이트 남는다": Uint8Array.of(...written, 0),
     "먹은 수가 남은 것보다 크다": changed(13, 0xff, 0xff),
     "열이 비었다": changed(4, 0, 0),
+    "열이 비었고 다른 것도 없다": Uint8Array.of(0xff, 0xfa, 0x00, 0x2c, 0, 0, 255, 0, 0, 0, 0, 0, 0),
     "열에 9를 넘는 자리가 있다": changed(4, 0x06, 0x12),
     "안고 온 사람이 열에 없다": changed(6, 0),
     "안고 온 사람이 9를 넘는다": changed(6, 33),

@@ -5,9 +5,9 @@ import { bestWith } from "../src/news.ts";
 import { RoundPath, type Play, type Player, type Result } from "../src/path.ts";
 import { ahead, randomFrom, type Dir } from "../src/round.ts";
 import { Trails } from "../src/trails.ts";
-import { AI_NAMES, GRID_CELLS, RUNNERS } from "../src/tuning.ts";
+import { AI_NAMES, ASK_AGAIN_TICKS, GRID_CELLS, RUNNERS } from "../src/tuning.ts";
 import {
-  HEADER_KEY, readEvent, readRecord, readRoom, readState, ROOM_KEY, roundByteOf, writeAsk, writeHeader, writeParts, writeRecord, writeRoom, writeState,
+  HEADER_KEY, readEvent, readRecord, readRoom, readState, ROOM_KEY, roundByteOf, shorten, writeAsk, writeHeader, writeParts, writeRecord, writeRoom, writeState,
   type RoundHeader, type RoundRecord,
 } from "../src/values.ts";
 import { FakeRoom, type Bundle, type Window } from "./fake-room.ts";
@@ -31,8 +31,10 @@ interface Screen {
   results: Record<number, Result>;
   // 판마다 굳은 판이 걸음마다 간 길
   trails: Record<number, Trails>;
-  // 받아 지켜본 판마다 passed가 불린 걸음과 그때의 합
-  watched: Record<number, { from: number; steps: number[]; sums: number[] }>;
+  // 판마다 걸음마다의 나간 사람
+  gone: Record<number, number[][]>;
+  // 받아 지켜본 판마다 passed가 불린 걸음과 그때의 합과 나간 사람
+  watched: Record<number, { from: number; steps: number[]; sums: number[]; gone: number[][] }>;
 }
 
 class Stage {
@@ -100,7 +102,7 @@ class Stage {
     }
   }
 
-  private receive({ window, path, opened, rows, sums, ended, results, trails }: Screen, bundle: Bundle) {
+  private receive({ window, path, opened, rows, sums, ended, results, trails, gone }: Screen, bundle: Bundle) {
     const before = path.play;
     const steps = before?.firm.steps;
     window.receive(bundle);
@@ -111,10 +113,12 @@ class Stage {
       opened[play.number] = this.room.now;
       rows[play.number] = play.row;
       sums[play.number] = [];
+      gone[play.number] = [];
       trails[play.number] = new Trails(play.firm.round, 0);
       this.arrange(play);
     } else if (play.firm.steps !== steps) {
       sums[play.number]!.push(play.firm.round.checksum());
+      gone[play.number]!.push([...play.gone]);
       trails[play.number]!.settle(play.firm.round);
     }
     if (play.next) ended[play.number] = String(writeHeader(play.next));
@@ -135,16 +139,17 @@ class Stage {
   }
 
   private show(window: Window): Screen {
-    const path = new RoundPath(window, undefined, ({ number, firm: { round, steps } }) => {
+    const path = new RoundPath(window, undefined, ({ number, gone, firm: { round, steps } }) => {
       const { watched, trails } = screen;
       if (steps === 0) {
-        watched[number] = { from: this.room.now, steps: [], sums: [] };
+        watched[number] = { from: this.room.now, steps: [], sums: [], gone: [] };
         trails[number] = new Trails(round, 0);
       } else trails[number]!.settle(round);
       watched[number]!.steps.push(steps);
       watched[number]!.sums.push(round.checksum());
+      watched[number]!.gone.push([...gone]);
     });
-    const screen: Screen = { window, path, opened: {}, rows: {}, sums: {}, ended: {}, results: {}, trails: {}, watched: {} };
+    const screen: Screen = { window, path, opened: {}, rows: {}, sums: {}, ended: {}, results: {}, trails: {}, gone: {}, watched: {} };
     return screen;
   }
 }
@@ -988,10 +993,12 @@ function running(seats: number, count: number, options?: ConstructorParameters<t
   drive(stage, count);
   return stage;
 }
-// 지켜본 걸음이 0부터 빠짐없고, 걸음마다의 합과 길이 뛰던 창의 것과 같다.
+// 지켜본 걸음이 0부터 빠짐없고, 걸음마다의 합과 길과 열에서 나간 사람이 뛰던 창의 것과 같다.
 function follows(guest: Screen, runner: Screen, number = 1) {
-  const { steps, sums } = guest.watched[number]!;
+  const { steps, sums, gone } = guest.watched[number]!;
+  const lost = (each: number[]) => runner.rows[number]!.map(({ seat }) => seat).filter((seat) => each.includes(seat));
   assert.deepEqual(steps, steps.map((_, i) => i));
+  assert.deepEqual(gone.slice(1).map(lost), runner.gone[number]!.slice(0, gone.length - 1).map(lost));
   assert.deepEqual(sums.slice(1), runner.sums[number]!.slice(0, sums.length - 1));
   const { paths } = runner.trails[number]!;
   assert.deepEqual(guest.trails[number]!.paths, runner.sums[number]!.length === steps.length - 1 ? paths : guest.trails[number]!.paths.map((path, id) => paths[id]!.slice(0, path.length)));
@@ -1028,6 +1035,8 @@ for (const [name, firstTick, crowned] of [["첫 판", 0, false], ["1등이 점�
       }
       if (n === 45) stage.leave(leaver);
       if (n === 60) stage.drop(cut);
+      // 끊긴 뒤에 나가도 한 번만 적는다.
+      if (n === 70) stage.leave(cut);
       stage.tick();
       if (n > 32) for (const screen of stage.screens) steer(screen, random);
       ticks.push({ states: structuredClone(window.states), gone: [...play.gone] });
@@ -1096,7 +1105,7 @@ test("도는 판에 온 창은 안내 뒤에 그 판을 받아 끝까지 같은 
   assert.ok(stage.room.log.slice(0, guest.opened[2]! - 1).every(({ states }) => !states.has(3)));
 });
 
-test("출발 전에 온 창도 받고, 받은 뒤에 고른 쪽까지 같다", () => {
+test("열에 들지 못했거나 출발 전에 온 창도 받고, 받은 뒤에 고른 쪽까지 같다", () => {
   for (let before = 0; before <= 18; before += 3) {
     const stage = new Stage(2);
     stage.toRound(1);
@@ -1109,6 +1118,18 @@ test("출발 전에 온 창도 받고, 받은 뒤에 고른 쪽까지 같다", (
     }
     assert.ok(follows(guest, runner) >= 9, `${before}박자`);
   }
+  // 둘째 판이 열리기 한 박자 앞에 온다.
+  const stage = new Stage(2);
+  stage.arrange = crownAi;
+  stage.toEnd();
+  stage.arrange = () => {};
+  stage.tick(RESULT_TICKS - 1);
+  const guest = stage.enter("guest");
+  stage.tick();
+  const [runner] = stage.screens as [Screen];
+  assert.deepEqual([runner.path.play!.number, guest.path.play, guest.path.late], [2, null, true]);
+  drive(stage, 40);
+  assert.ok(follows(guest, runner, 2) >= 9);
 });
 
 test("다섯이 함께 와도 기록 하나를 같이 받고, 보내는 중에 온 청하기에는 다 보낸 뒤 한 번만 새로 자른다. 한도가 작아도 같다", () => {
@@ -1175,6 +1196,49 @@ test("방장이 away 없이 빠르게 다시 붙으면 제게 청하지 않고 �
   assert.ok(follows(host, runner) > 30);
 });
 
+test("점수 없이 연승만 안고 온 1등의 판도 같은 합으로 받는다", () => {
+  const stage = running(2, 45);
+  const lines = Array.from({ length: RUNNERS }, (_, i) => ({ who: i < 2 ? i : RUNNERS + i - 2, rank: i + 1, score: 0, name: 0 }));
+  forge(stage, writeHeader({ number: 2, opensAt: stage.room.now + 5, streak: 3, winner: shorten("player-0"), lines }));
+  stage.toRound(2);
+  assert.deepEqual(carriedIn(stage.screens[0]!.path.play!)[0], [0, 3]);
+  const guest = stage.enter("guest");
+  drive(stage, 40);
+  assert.ok(follows(guest, stage.screens[0]!, 2) > 10);
+});
+
+test("지켜보던 사람이 나간 뒤에 온 사람도 그 판을 받는다", () => {
+  const stage = running(2, 45);
+  const first = stage.enter("first");
+  drive(stage, 8);
+  assert.ok(first.path.watching);
+  stage.leave(first);
+  drive(stage, 2);
+  const second = stage.enter("second");
+  drive(stage, 20);
+  assert.ok(follows(second, stage.screens[0]!) > 30);
+});
+
+test("받기 전에 끊겼다 다시 붙으면 모은 것과 청하기를 버리고 바로 다시 청한다. 그 사이 한 사람이 나가도 같은 판을 받는다", () => {
+  // 지연, 온 뒤와 끊긴 뒤와 한 사람이 나간 뒤의 박자. 마지막은 끊긴 동안 잘린 기록이 다시 청한 뒤에 닿는다.
+  for (const [delay, before, cut, left] of [[2, 1, 1, 2], [2, 2, 1, 2], [2, 3, 1, 2], [2, 4, 1, 2], [3, 1, 3, 1]] as const) {
+    const stage = running(3, 45, { delay });
+    const [runner, , third] = stage.screens as [Screen, Screen, Screen];
+    const guest = stage.enter("guest");
+    drive(stage, before);
+    stage.drop(guest, false);
+    drive(stage, cut);
+    stage.leave(third);
+    drive(stage, left);
+    warned(() => stage.room.rejoin(guest.window));
+    const back = stage.room.now;
+    drive(stage, 30);
+    assert.equal(asksIn(stage).at(-1)!.at, back + 1 + delay);
+    assert.equal(guest.watched[1]!.from, back + 1 + 2 * delay);
+    assert.ok(follows(guest, runner) > 30, `지연 ${delay}, ${before}박자`);
+  }
+});
+
 // 답할 사람의 조각을 모두 바꾼다. 없애려면 빈 것을 돌려준다.
 function tamper({ window }: Screen, change: (part: Uint8Array) => Uint8Array[]) {
   const send = window.send.bind(window);
@@ -1212,22 +1276,30 @@ test("청한 사람이 나가거나 말없이 끊기거나 판을 내놓거나 �
 });
 
 test("아무도 답하지 않으면 방장부터 자리 차례로 돌며 다시 청하고, 안내로 남아 다음 판에 선다", () => {
-  const stage = running(3, 30);
-  const host = stage.screens[0]!;
-  // 방장이 1번에게 넘어간다.
-  stage.drop(host);
+  const stage = new Stage(4);
+  // 1번이 방장을 이은 뒤 방장보다 작은 자리에 새 사람이 앉아 둘째 판을 함께 뛴다.
+  stage.arrange = crownAi;
+  stage.toEnd();
+  stage.arrange = () => {};
+  stage.leave(stage.screens[0]!);
+  stage.enter("new");
+  stage.toRound(2);
+  drive(stage, 30);
+  // 판을 내놓은 3번에게는 청하지 않는다.
+  const released = stage.screens.find(({ window }) => window.me === 3)!;
+  stage.drop(released);
   stage.tick(2);
-  warned(() => stage.room.rejoin(host.window));
   for (const screen of stage.screens) tamper(screen, () => []);
+  warned(() => stage.room.rejoin(released.window));
   stage.tick(3);
   const guest = stage.enter("guest");
-  assert.equal(guest.window.host, 1);
+  assert.deepEqual([guest.window.me, guest.window.host], [4, 1]);
   stage.tick(85);
-  const asks = asksIn(stage).filter(({ from }) => from === 3);
-  assert.deepEqual(asks.map(({ to }) => to), [1, 2, 1, 2, 1]);
+  const asks = asksIn(stage).filter(({ from }) => from === 4);
+  assert.deepEqual(asks.map(({ to }) => to), [1, 0, 2, 1, 0]);
   assert.deepEqual(asks.slice(1).map(({ at }, i) => at - asks[i]!.at), [20, 20, 20, 20]);
   assert.deepEqual([guest.path.play, guest.path.watching, guest.path.result], [null, null, null]);
-  stage.toRound(2);
+  stage.toRound(3);
   assert.deepEqual(guest.watched, {});
 });
 
@@ -1283,6 +1355,23 @@ test("모르는 종류, 다른 판의 것, 다른 사람의 것, 차례가 틀�
   assert.equal(cutsIn(stage), before + 1);
 });
 
+test("다음 사람에게 다시 청하면 앞사람에게서 모은 조각에 이어 붙이지 않는다", () => {
+  const stage = running(2, 60);
+  const [host] = stage.screens as [Screen];
+  for (const screen of stage.screens) tamper(screen, () => []);
+  const guest = stage.enter("guest");
+  stage.tick(3);
+  const [first, ...rest] = writeParts(roundByteOf(1), writeRecord(host.path.play!.record(host.path["now"])), 30) as [Uint8Array, ...Uint8Array[]];
+  stage.room.tell({ name: "event", value: first, sender: 0 });
+  stage.until(() => asksIn(stage).length === 2);
+  for (const value of rest) stage.room.tell({ name: "event", value, sender: 1 });
+  stage.tick();
+  assert.equal(guest.path.watching, null);
+  for (const value of [first, ...rest]) stage.room.tell({ name: "event", value, sender: 1 });
+  stage.tick();
+  assert.ok(guest.path.watching);
+});
+
 test("모으기 앞에서 잘린 기록은 버리고 다음 기록을 기다린다. 모으기 시작한 박자까지 담긴 것은 받는다", () => {
   for (const early of [0, 1]) {
     const stage = running(2, 45);
@@ -1317,7 +1406,8 @@ test("합이 다른 판은 받은 박자나 지켜보던 중에 버리고 까닭
     const lines = warned(() => {
       drive(stage, stage === lied ? 5 : 60);
       assert.equal(guest.path.watching, null);
-      assert.equal(guest.watched[1] !== undefined, true);
+      // 버린 판의 걸음은 알리지 않는다. 지켜보던 창에는 걸음 30의 합이 한두 박자 뒤에 닿는다.
+      assert.equal(guest.watched[1]!.steps.at(-1), stage === lied ? 29 : 30);
       // 끊겼다 붙어도 그 판은 청하지 않는다.
       stage.drop(guest);
       stage.tick(3);
@@ -1360,9 +1450,11 @@ test("받기 전에 판이 끝나거나 새 판 머리가 닿으면 모은 것�
   const late = stage.enter("asking");
   assert.ok(watching.path.watching);
   stage.tick(2);
+  assert.ok(late.path["kept"].length > 0 && late.path["request"]);
   forge(stage, writeHeader({ ...FIRST, number: 2, opensAt: stage.room.now + 10 }));
   stage.tick();
   assert.equal(watching.path.watching, null);
+  assert.deepEqual([late.path["kept"], late.path["request"]], [[], null]);
   stage.tick(5);
   assert.deepEqual([late.path.watching, late.watched], [null, {}]);
   stage.toRound(2);
@@ -1376,10 +1468,13 @@ test("뛰던 사람이 모두 나가면 지켜보던 사람이 새 판을 열고
   drive(stage, 8);
   assert.ok(guest.path.watching);
   for (const runner of runners) stage.leave(runner);
+  // 답할 사람이 없으면 청하지 않는다.
+  stage.enter("late");
   const left = stage.room.now;
   stage.toRound(2);
   assert.ok(stage.room.now - left >= 10 && stage.room.now - left <= 12);
   assert.equal(guest.path.watching, null);
+  assert.equal(asksIn(stage).length, 1);
 });
 
 test("방이 닫히면 지켜보던 판도 거둔다", () => {
@@ -1463,6 +1558,10 @@ function tangle(seed: number, count: number, asks: boolean) {
   };
   if (!asks) for (const { window } of stage.screens) window.send = () => ({ sent: true });
   const offline = new Map<Screen, number>();
+  // 보이는 답할 사람이 모두 뛰고 있는데도 판 없이 잇따라 기다린 박자
+  const waits = new Map<Screen, number>();
+  let longest = 0;
+  const answers = (seat: number, number: number) => stage.screens.some((screen) => screen.window.me === seat && !offline.has(screen) && screen.path.play?.number === number);
   for (let n = 0; n < count; n++) {
     const [dice, told, wait] = [next(1000), next(2) === 0, 2 + next(60)];
     const one = stage.screens[next(stage.screens.length)]!;
@@ -1483,15 +1582,22 @@ function tangle(seed: number, count: number, asks: boolean) {
       stage.room.rejoin(screen.window);
     }
     drive(stage, 1, turn);
+    for (const screen of stage.screens) {
+      const { path } = screen;
+      const seats = path.late && !path.watching && !offline.has(screen) ? path["holders"]().map(({ seat }) => seat).filter((seat) => seat !== screen.window.me) : [];
+      const waiting = seats.length > 0 && seats.every((seat) => answers(seat, path["header"]!.number));
+      waits.set(screen, waiting ? (waits.get(screen) ?? 0) + 1 : 0);
+      longest = Math.max(longest, waits.get(screen)!);
+    }
   }
-  return { stage, seen };
+  return { stage, seen, longest };
 }
 
 test("마구 들고 나고 끊기고 죽는 방에서도 지켜보는 창의 합이 뛰는 창과 걸음마다 같고, 뛰는 창과 판 머리는 아무도 청하지 않을 때와 같다", () => {
   let compared = 0;
   const lines = warned(() => {
     for (let seed = 1; seed <= 3; seed++) {
-      const [{ stage, seen }, plain] = [true, false].map((asks) => tangle(seed, 450, asks)) as [ReturnType<typeof tangle>, ReturnType<typeof tangle>];
+      const [{ stage, seen, longest }, plain] = [true, false].map((asks) => tangle(seed, 450, asks)) as [ReturnType<typeof tangle>, ReturnType<typeof tangle>];
       // 같은 번호의 판이 버려지고 다시 열리지는 않으므로 번호로 찾는다.
       const truth = new Map<string, number>();
       for (const { sums } of seen) for (const [number, each] of Object.entries(sums)) each.forEach((sum, i) => truth.set(`${number} ${i + 1}`, sum));
@@ -1506,6 +1612,8 @@ test("마구 들고 나고 끊기고 죽는 방에서도 지켜보는 창의 합
           });
         }
       }
+      // 받을 만큼 머문 창은 모두 받았다. 앞서 말없이 끊긴 사람에게 청했으면 20박자를 더 기다린다.
+      assert.ok(longest <= ASK_AGAIN_TICKS + 2 * stage.room.delay + 2, `씨앗 ${seed}, ${longest}박자`);
       const headers = ({ room }: Stage) => room.log.flatMap(({ told }, i) => told.flatMap((each) => (each.name === "shared" ? [`${i} ${each.value}`] : [])));
       assert.deepEqual(headers(stage), headers(plain.stage));
       assert.deepEqual(seen.map(({ sums, ended }) => ({ sums, ended })), plain.seen.map(({ sums, ended }) => ({ sums, ended })));

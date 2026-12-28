@@ -140,7 +140,7 @@ export class RoundPath {
     askedAgain = 0;
     // 합이 달라 더 청하지 않는 판의 번호
     refused = null;
-    // passed는 받은 판을 만든 때(걸음 0)와 그 판의 걸음마다 부른다.
+    // passed는 받은 판을 만든 때(걸음 0)와 그 판의 걸음마다 부른다. 버린 뒤에는 부르지 않는다.
     constructor(room, time = () => performance.now(), passed = () => { }) {
         this.room = room;
         this.time = time;
@@ -449,7 +449,6 @@ export class RoundPath {
     pushWatching(watching, states) {
         const { firm } = watching;
         const { steps } = firm;
-        watching.stale = true;
         firm.tick(states, watching.gone);
         if (firm.steps > steps)
             this.stepped(watching);
@@ -457,7 +456,8 @@ export class RoundPath {
     stepped(watching) {
         if (this.sum(watching))
             this.compare(watching);
-        this.passed(watching);
+        if (this.watching)
+            this.passed(watching);
     }
     hear(value, sender) {
         const event = readEvent(value);
