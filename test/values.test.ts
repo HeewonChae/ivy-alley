@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  readHeader, readRoom, readState, roundByteOf, shorten, unwrap, writeHeader, writeRoom, writeState, type Input, type Line, type RoundHeader, type State,
+  readEvent, readHeader, readRecord, readRoom, readState, roundByteOf, shorten, unwrap, writeAsk, writeHeader, writeParts, writeRecord, writeRoom, writeState,
+  type Input, type Line, type RoundHeader, type RoundRecord, type State,
 } from "../src/values.ts";
 
 // 방의 스크립트가 재는 크기: 값의 머리 1바이트와 키의 머리 3바이트가 붙는다. 정원이 열인 방에서 한 사람의 몫은 51바이트다.
@@ -68,4 +69,87 @@ test("박자는 앞에 받은 박자에 가장 가까운 수로 편다", () => {
 
 test("판 번호 바이트는 0이 아니고 이웃한 판에서 다르다", () => {
   assert.deepEqual([1, 254, 255, 65279, 0].map(roundByteOf), [2, 255, 1, 255, 1]);
+});
+
+// 3.4의 표대로 손으로 적은 기록. 자리 1, 4, 9가 65530박자에 연 판을 50박자 뒤에 잘랐다.
+const written = Uint8Array.of(
+  // r0, 자른 박자, 열, 자리 4가 안고 온 65538점과 3연승
+  0xff, 0xfa, 0x00, 0x2c, 0x02, 0x12, 4, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03,
+  // 자리 1은 왼쪽으로 출발해 둘을, 자리 4는 아래쪽으로 출발해 하나를 먹었고, 자리 9는 위쪽으로 출발했다.
+  0xc0, 0x02, 0x80, 0x01, 0x00, 0x00,
+  // 자리 1: 걸음 5에 위쪽, 걸음 9에 담 넘기. 자리 4: 걸음 3에 오른쪽
+  0x00, 0x28, 0x00, 0x4c, 0x00, 0x19,
+  // 자리 9가 걸음 300에 탈락한다.
+  0x12, 0xc9,
+);
+const NOW = 65536 + 46;
+const record: RoundRecord = {
+  openedAt: 65530,
+  cutAt: 65580,
+  heir: { seat: 4, carried: 65538, streak: 3 },
+  row: [
+    { seat: 1, start: 3, eaten: [{ step: 5, move: 0 }, { step: 9, move: "jump" }] },
+    { seat: 4, start: 2, eaten: [{ step: 3, move: 1 }] },
+    { seat: 9, start: 0, eaten: [] },
+  ],
+  gone: [{ seat: 9, step: 300 }],
+};
+
+test("표대로 손으로 적은 기록을 읽으면 그 판이고, 쓰고 읽으면 같다", () => {
+  assert.deepEqual(readRecord(written, NOW), record);
+  assert.deepEqual(writeRecord(record), written);
+  const plain: RoundRecord = { ...record, heir: null, gone: [] };
+  assert.deepEqual(readRecord(writeRecord(plain), NOW), plain);
+});
+
+test("모양이 틀린 기록은 없는 값이다", () => {
+  const changed = (at: number, ...values: number[]) => {
+    const bytes = written.slice();
+    bytes.set(values, at);
+    return bytes;
+  };
+  const wrong = {
+    "머리보다 짧다": written.slice(0, 12),
+    "열보다 짧다": written.slice(0, 17),
+    "입력보다 짧다": written.slice(0, 23),
+    "한 바이트 모자란다": written.slice(0, -1),
+    "한 바이트 남는다": Uint8Array.of(...written, 0),
+    "먹은 수가 남은 것보다 크다": changed(13, 0xff, 0xff),
+    "열이 비었다": changed(4, 0, 0),
+    "열에 9를 넘는 자리가 있다": changed(4, 0x06, 0x12),
+    "안고 온 사람이 열에 없다": changed(6, 0),
+    "안고 온 사람이 9를 넘는다": changed(6, 33),
+    "나간 사람이 열에 없다": changed(26, 0xc8),
+    "나간 사람이 9를 넘는다": changed(26, 0xcc),
+    "움직임이 4를 넘는다": changed(20, 0x2d),
+    "r0가 자른 박자보다 뒤다": changed(0, 0x00, 0x2d),
+    "자른 박자가 지금보다 뒤다": changed(2, 0x00, 0x2f),
+  };
+  for (const [name, bytes] of Object.entries(wrong)) assert.equal(readRecord(bytes, NOW), null, name);
+});
+
+test("청하기와 조각은 쓰고 읽으면 같고, 있을 수 있는 가장 큰 기록도 조각마다 한도 안이다", () => {
+  assert.deepEqual(writeAsk(7, 3), Uint8Array.of(1, 7, 3));
+  assert.deepEqual(readEvent(writeAsk(7, 3)), { kind: "ask", roundByte: 7, seat: 3 });
+  const many = (count: number) => Array.from({ length: count }, (): Input => ({ step: 2637, move: "jump" }));
+  const seats = Array.from({ length: 10 }, (_, seat) => seat);
+  // 맵의 빈칸마다 하나씩 먹었다.
+  const longest = writeRecord({ ...record, row: seats.map((seat) => ({ seat, start: 3, eaten: many(seat === 0 ? 5174 : 0) })), gone: seats.map((seat) => ({ seat, step: 2637 })) });
+  assert.equal(longest.length, 10401);
+  for (const [bytes, eventBytes, count] of [[longest, 128, 85], [longest, 64, 177], [written, 128, 1]] as const) {
+    const parts = writeParts(7, bytes, eventBytes);
+    assert.equal(parts.length, count);
+    // 값의 머리 1바이트가 붙는다.
+    assert.ok(parts.every((part, i) => (i < count - 1 ? part.length + 1 === eventBytes : part.length < eventBytes)));
+    const read = parts.map((part) => readEvent(part)!);
+    assert.deepEqual(read.map((part) => part.kind === "part" && [part.roundByte, part.index, part.count]), parts.map((_, i) => [7, i, count]));
+    assert.deepEqual(Uint8Array.from(read.flatMap((part) => (part.kind === "part" ? [...part.bytes] : []))), bytes);
+  }
+});
+
+test("모르는 종류와 모양이 틀린 이벤트는 없는 것이다", () => {
+  const wrong = [
+    undefined, null, 1, "1", [1, 7, 3], [], [0], [1, 7], [1, 7, 3, 0], [2, 7, 0, 1], [2, 7, 1, 1, 9], [2, 7, 0, 0, 9], [3, 7, 0, 1, 9],
+  ].map((value, i) => (i > 4 ? Uint8Array.from(value as number[]) : value));
+  for (const value of wrong) assert.equal(readEvent(value), null);
 });
