@@ -31,6 +31,8 @@ export const HOLDER_GRACE_TICKS = 10;
 export const REOPEN_WAIT_TICKS = 30;
 // 도는 판의 기록을 청한 사람에게서 이만큼 아무것도 오지 않으면 다음 사람에게 청한다(멀티플레이 설계 2.7).
 export const ASK_AGAIN_TICKS = 20;
+// 혼자 할 때 박자가 시계보다 이만큼 넘게 밀리면 하던 판을 버리고 새 판을 연다. 결과가 보이는 박자보다 길어야 한다(멀티플레이 설계 3.1).
+export const SOLO_BEHIND_TICKS = 150;
 // 가장 긴 판(멀티플레이 설계 2.2)
 export const ROUND_MAX_STEPS = 2637;
 
