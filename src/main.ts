@@ -254,19 +254,14 @@ async function loadAll() {
 // 여는 화면에 보일 것부터 받는다. 소리는 기다리지 않는다.
 async function load() {
   const describe = (to: Sprites, name: string) => files.take(`sprites/${name}.json`, async (file) => to.describe(JSON.parse(await file.text()) as Atlas));
-  const sheet = (to: Sprites, file: string, described: Promise<void>) => files.take(`sprites/${file}`, async (blob) => {
-    const image = await createImageBitmap(blob);
-    await described;
-    to.unpack(file, image);
-  });
+  const sheet = (to: Sprites, file: string) => files.take(`sprites/${file}`, async (blob) => to.unpack(file, await createImageBitmap(blob)));
   const logo = files.take("sprites/logo.png", async (file) => art.single("logo", await createImageBitmap(file)));
-  const frames = describe(art, "ui");
-  const pieces = describe(sprites, "sprites");
-  await Promise.all([logo, frames, pieces, sheet(art, "ui.png", frames), sheet(sprites, "terrain.png", pieces)]);
+  await Promise.all([logo, describe(art, "ui"), describe(sprites, "sprites")]);
+  await Promise.all([sheet(art, "ui.png"), sheet(sprites, "terrain.png")]);
   speaker.load();
   const font = files.take("fonts/Pretendard-SemiBold.woff2", async (file) => new FontFace("Pretendard", await file.arrayBuffer(), { weight: "600" }).load())
     .catch((error) => console.warn(`글꼴을 받지 못했다: ${error}`));
-  await Promise.all(sprites.sheets.map((file) => sheet(sprites, file, pieces)));
+  await Promise.all(sprites.sheets.map((file) => sheet(sprites, file)));
   return font;
 }
 
