@@ -2,7 +2,7 @@
 
 A browser game for up to ten players. You never stop running, and an ivy-covered wall rises on every cell you leave behind. Crash into a wall and you are out. The last one still running wins the round.
 
-It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no title screen, private room, solo mode or music yet. All text in the game is Korean.
+It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no private room, solo mode or music yet. All text in the game is Korean.
 
 ## Rules
 
@@ -17,6 +17,7 @@ It is made for the multiplayer rooms of Forkomos, a site for browser games. It i
 
 | Action | Keyboard and mouse | Touch |
 |---|---|---|
+| Enter a room, on the opening screen | Enter, or click the button | Tap the button |
 | Turn (before the start: choose which way to run) | Arrow keys or WASD, or drag | Swipe anywhere |
 | Jump | Space, or click the jump button | Tap the jump button |
 | Watch another runner after you are out | Left / right arrow or A / D, or drag, or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
@@ -34,7 +35,7 @@ You need Node.js 22.18 or later. Run `npm install` once.
 | Check that the committed `game/dist/` matches `src/` | `npm run check:build` |
 | Serve the game at `http://localhost:4741` | `python3 -m http.server 4741 --directory game` |
 
-**No round starts outside Forkomos.** The game enters a room through two Forkomos scripts, `sdk/v1.js` and `sdk/v1-rooms.js`. They are not covered by this repository's license and are not included, so a copy you serve yourself only shows a message that it cannot enter a room.
+**No round starts outside Forkomos.** The game enters a room through two Forkomos scripts, `sdk/v1.js` and `sdk/v1-rooms.js`. They are not covered by this repository's license and are not included, so in a copy you serve yourself the start button only leads to a message that it cannot enter a room.
 
 Forkomos publishes the `game/` folder as it is and does not build it. Commit `game/dist/` together with every change to `src/`.
 

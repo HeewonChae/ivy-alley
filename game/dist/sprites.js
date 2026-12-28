@@ -1,6 +1,7 @@
-const LOAD_SECONDS = 20;
-// 배치하는 단위. 그림이 한 칸에 몇 점이든 한 칸은 24이고, 화면에서는 이것의 정수 배다(#27).
+// 배치하는 단위. 한 칸은 24이고, 화면에서는 이것의 정수 배다(#27).
 export const CELL = 24;
+// 한 칸에 드는 그림의 점
+const CELL_POINTS = 48;
 // 햇빛이 왼쪽 위에서 온다. 높이 1의 그림자가 옮겨 가는 만큼
 export const SUN = { x: 0.78, y: 0.4 };
 export const SHADOW = "#b9a9d3";
@@ -29,25 +30,33 @@ export class Sprites {
     all = [];
     byName = {};
     shadows = new Map();
-    animations;
-    // 배치하는 단위 하나에 드는 그림의 점. 24점 그림이면 1, 48점이면 2
-    dots;
+    atlas = { sprites: {} };
+    // 배치하는 단위 하나에 드는 그림의 점
+    dots = CELL_POINTS / CELL;
     // 배치하는 단위 하나가 차지하는 화면의 픽셀. fit 전에는 0
     zoom = 0;
     enlarged = layer();
-    constructor({ cell, sprites, animations = {} }, sheets) {
-        this.animations = animations;
-        const dots = this.dots = cell / CELL;
-        for (const [name, { sheet, x, y, w, h, ax, ay }] of Object.entries(sprites)) {
-            this.byName[name] = this.add(sheets[sheet], x, y, w / dots, h / dots, ax / dots, ay / dots);
+    // 그림의 자리를 적은 것. 그림보다 먼저 준다.
+    describe(atlas) {
+        this.atlas = atlas;
+    }
+    get sheets() {
+        return [...new Set(Object.values(this.atlas.sprites).map(({ sheet }) => sheet))];
+    }
+    // 받은 시트 한 장의 그림들을 쓸 수 있게 한다.
+    unpack(file, image) {
+        const { dots } = this;
+        for (const [name, { sheet, x, y, w, h, ax, ay }] of Object.entries(this.atlas.sprites)) {
+            if (sheet === file)
+                this.byName[name] = this.add(image, x, y, w / dots, h / dots, ax / dots, ay / dots);
         }
     }
-    static async load(name) {
-        const get = (file) => fetch(`sprites/${file}`, { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
-        const atlas = await (await get(`${name}.json`)).json();
-        const files = [...new Set(Object.values(atlas.sprites).map(({ sheet }) => sheet))];
-        const sheets = await Promise.all(files.map(async (file) => [file, await createImageBitmap(await (await get(file)).blob())]));
-        return new Sprites(atlas, Object.fromEntries(sheets));
+    // 시트에 들지 않은 낱장
+    single(name, image) {
+        this.byName[name] = this.add(image, 0, 0, image.width / this.dots, image.height / this.dots, 0, 0);
+    }
+    has(name) {
+        return name in this.byName;
     }
     named(name) {
         return this.byName[name];
@@ -79,7 +88,7 @@ export class Sprites {
     }
     // 달려온 거리(칸)에 맞는 장
     running(look, dir, cells) {
-        const { frames, cellsPerLoop } = this.animations[`${lookOf(look).character}-run-${SIDES[dir]}`];
+        const { frames, cellsPerLoop } = this.atlas.animations[`${lookOf(look).character}-run-${SIDES[dir]}`];
         return { name: frames[Math.floor((cells / cellsPerLoop) * frames.length) % frames.length], flipped: dir === 3 };
     }
     jumping(look, dir) {
@@ -87,13 +96,13 @@ export class Sprites {
     }
     // 탈락한 지, 1등 동작을 시작한 지 seconds초에 맞는 장. Infinity면 마지막 장이다.
     timed(look, move, seconds) {
-        const { frames, fps, loop } = this.animations[`${lookOf(look).character}-${move}`];
+        const { frames, fps, loop } = this.atlas.animations[`${lookOf(look).character}-${move}`];
         const frame = Math.floor(seconds * fps);
         return frames[loop && frame < Infinity ? frame % frames.length : Math.min(frame, frames.length - 1)];
     }
     // 한 번만 도는 효과의 seconds초에 맞는 장. 다 돌았으면 없다.
     effect(name, seconds) {
-        const { frames, fps } = this.animations[`effect-${name}`];
+        const { frames, fps } = this.atlas.animations[`effect-${name}`];
         const frame = frames[Math.floor(seconds * fps)];
         return frame && this.byName[frame];
     }

@@ -48,6 +48,42 @@ export function placeResult(width: number, height: number, dpr: number, mine: bo
   return { kind, x, y, w, h, row, first, second, rows, mine: mineAt, last, winner };
 }
 
+// 여는 화면(DESIGN.md의 "Home"). 길이는 u고, gap은 로고와 아래의 판 사이다.
+const HOME = {
+  regular: { pad: 11, button: 52, gap: 12, most: 244 },
+  tight: { pad: 7, button: 46, gap: 6, most: 420 },
+};
+const LOGO = { width: 192, height: 72 };
+const LOGO_BESIDE_GAP = 24;
+const LOGO_BESIDE_LEAST = 480;
+// 까닭을 담은 가장 높은 판의 글: 제목, 사이, 두 줄의 까닭, 다음에 할 일, 사이. 넓은 판에서는 까닭이 한 줄이다.
+const REASON = { short: 72, long: 90, wide: 252 };
+const LOGO_DOWN = 0.45;
+
+// inset은 창의 안전 영역이다(기기의 픽셀). 자리는 기기의 픽셀, 나머지는 u다. 로고는 판의 높이가 바뀌어도 그대로다.
+export function placeHome(width: number, height: number, dpr: number, inset: { left: number; top: number; right: number; bottom: number }) {
+  const { u, EDGE, short } = measure(width, height, dpr);
+  const left = inset.left / u + EDGE;
+  const top = inset.top / u + EDGE;
+  const wide = width / u - left - inset.right / u - EDGE;
+  const high = height / u - top - inset.bottom / u - EDGE;
+  const { pad, button, gap, most } = HOME[short || (width / u < 480 && height / u < 400) ? "tight" : "regular"];
+  const beside = height <= width && wide + 2 * EDGE >= LOGO_BESIDE_LEAST;
+  const w = Math.min(most, Math.floor(beside ? wide - LOGO.width - LOGO_BESIDE_GAP : wide));
+  const px = (length: number) => Math.round(length * u);
+  if (beside) {
+    const x = left + (wide - LOGO.width - LOGO_BESIDE_GAP - w) / 2;
+    const middle = (h: number) => px(top + (high - h) / 2);
+    return { logo: { x: px(x), y: middle(LOGO.height) }, x: px(x + LOGO.width + LOGO_BESIDE_GAP), w, pad, button, top: middle };
+  }
+  const above = LOGO.height + gap;
+  const least = 2 * pad + button;
+  const tallest = least + (w < REASON.wide ? REASON.long : REASON.short);
+  const y = top + Math.max(Math.min((high - above - least) * LOGO_DOWN, high - above - tallest), 0);
+  const across = (part: number) => px(left + (wide - part) / 2);
+  return { logo: { x: across(LOGO.width), y: px(y) }, x: across(w), w, pad, button, top: (_h: number) => px(y + above) };
+}
+
 // 담 넘기가 다시 찬 만큼(0~1). 넘은 걸음에 비어 있고, 다시 넘을 수 있는 걸음에 다 찬다. since는 마지막 걸음에서 더 간 만큼이다.
 export function jumpFilled({ cooldown, rank }: Pick<Runner, "cooldown" | "rank">, since: number) {
   if (cooldown === 0) return 1;

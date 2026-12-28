@@ -1,8 +1,10 @@
 import { Board } from "./board.js";
 import { listen } from "./controls.js";
 import { Cues, Quiet } from "./cues.js";
-import { controlsText, Hud, loadFont } from "./hud.js";
+import { Downloads } from "./downloads.js";
+import { controlsText, Hud } from "./hud.js";
 import { bestWith, News } from "./news.js";
+import { Opening } from "./opening.js";
 import { RoundPath } from "./path.js";
 import { closedText, refusedText } from "./reasons.js";
 import { Speaker } from "./speaker.js";
@@ -12,11 +14,14 @@ import { fallen } from "./trails.js";
 import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.js";
 const byId = (id) => document.getElementById(id);
 const jumpButton = byId("jump");
-const againButton = byId("again");
 // 이 방문의 내 최고 점수
 let best = 0;
-// 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다.
-function show({ play }) {
+// 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다. 방의 무엇을 보일지 정해질 때까지는 여는 화면을 그대로 둔다.
+function show({ play, result, away, late }) {
+    if (play || result || away || late)
+        opening.hide();
+    if (opening.shown)
+        return;
     byId("hud").hidden = !play;
     byId("ground").hidden = play !== null;
 }
@@ -136,7 +141,7 @@ function start(room) {
     room.on("resync", () => show(path));
     room.on("close", (reason) => {
         over.abort();
-        show(path);
+        byId("hud").hidden = byId("ground").hidden = true;
         hud.drawResult(null, false, best, 0);
         hud.drawSound(speaker.on, false);
         hud.drawAway(false, 0);
@@ -150,6 +155,9 @@ function start(room) {
         before = now;
         if (seconds > AWAY_SECONDS)
             quiet.begin();
+        show(path);
+        if (opening.shown)
+            return;
         const result = drawPlay(now, seconds);
         const { play, away } = path;
         hud.drawCard(play || result || away ? null : ["다음 판을 기다리고 있어요", "지금 판이 끝나면 함께 출발해요", controlsText()]);
@@ -210,43 +218,59 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "KeyM" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey)
         speaker.toggle();
 });
-window.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || againButton.hidden)
-        return;
-    e.preventDefault();
-    if (!e.repeat)
-        againButton.click();
-});
-const [sprites, art] = await Promise.all([Sprites.load("sprites"), Sprites.load("ui"), loadFont()]);
+const art = new Sprites();
+const sprites = new Sprites();
 const hud = new Hud(art);
 const board = new Board(byId("board"), hud, sprites);
+const files = new Downloads();
+const opening = new Opening(board, hud, art, sprites, files);
+await loadAll();
+await opening.wait("게임 참여");
 await enter();
-byId("message").hidden = true;
+// 새로 고치면 앞의 누름이 사라지므로 그 자리에서 다시 받는다.
+async function loadAll() {
+    opening.load();
+    try {
+        const font = await load();
+        // 받는 중의 글이 도중에 바뀌지 않게 다 받은 뒤에 쓴다. 받지 못하면 기기의 글꼴로 간다.
+        if (font)
+            document.fonts.add(font);
+    }
+    catch (error) {
+        console.warn(`그림을 받지 못했다: ${error}`);
+        await opening.wait("다시 받기", { title: "그림을 받지 못했어요", next: "인터넷 연결을 확인하고 다시 받아 주세요" });
+        await loadAll();
+    }
+}
+// 여는 화면에 보일 것부터 받는다. 소리는 기다리지 않는다.
+async function load() {
+    const describe = (to, name) => files.take(`sprites/${name}.json`, async (file) => to.describe(JSON.parse(await file.text())));
+    const sheet = (to, file, described) => files.take(`sprites/${file}`, async (blob) => {
+        const image = await createImageBitmap(blob);
+        await described;
+        to.unpack(file, image);
+    });
+    const logo = files.take("sprites/logo.png", async (file) => art.single("logo", await createImageBitmap(file)));
+    const frames = describe(art, "ui");
+    const pieces = describe(sprites, "sprites");
+    await Promise.all([logo, frames, pieces, sheet(art, "ui.png", frames), sheet(sprites, "terrain.png", pieces)]);
+    speaker.load();
+    const font = files.take("fonts/Pretendard-SemiBold.woff2", async (file) => new FontFace("Pretendard", await file.arrayBuffer(), { weight: "600" }).load())
+        .catch((error) => console.warn(`글꼴을 받지 못했다: ${error}`));
+    await Promise.all(sprites.sheets.map((file) => sheet(sprites, file, pieces)));
+    return font;
+}
 async function enter() {
+    opening.enter();
     const opened = await window.forkomos?.rooms.match({ ticks: true });
     if (opened?.ok)
         return start(opened.room);
     const reason = opened?.reason ?? "방의 스크립트(sdk/v1.js)가 없다";
     console.warn(`방에 들어가지 못했다: ${reason}`);
-    stayOut("방에 들어가지 못했어요", refusedText(reason));
+    await stayOut("방에 들어가지 못했어요", refusedText(reason));
 }
 // 방에 없는 동안. 스스로 다시 들어가지 않는다: 같은 계정의 두 창이 서로를 끝없이 밀어낸다.
-function stayOut(title, why) {
-    let entering = false;
-    let over = false;
-    againButton.addEventListener("click", async () => {
-        entering = true;
-        await enter();
-        over = true;
-    }, { once: true });
-    requestAnimationFrame(function frame() {
-        if (over)
-            return;
-        requestAnimationFrame(frame);
-        board.fit();
-        if (entering)
-            hud.drawCard(["방에 들어가고 있어요"]);
-        else
-            hud.drawCard([title, why, "버튼을 누르면 새 방에 들어가요"], true);
-    });
+async function stayOut(title, why) {
+    await opening.wait("다시 들어가기", { title, why, next: "버튼을 누르면 새 방에 들어가요" });
+    await enter();
 }

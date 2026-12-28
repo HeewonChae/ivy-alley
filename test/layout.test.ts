@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jumpFilled, measure, placeResult } from "../src/layout.ts";
+import { jumpFilled, measure, placeHome, placeResult } from "../src/layout.ts";
 import { JUMP_COOLDOWN_STEPS } from "../src/round.ts";
 import { REGULAR, SMALL } from "../src/tuning.ts";
 
@@ -73,5 +73,32 @@ for (const [width, height, dpr, kind, row, w, h, side] of RESULTS) {
     // 내 결과의 줄이 없으면 그 줄과 사이만큼 낮고, 줄의 높이는 그대로다.
     const bare = placeResult(W, H, dpr, false);
     assert.deepEqual([bare.kind, bare.row, place.h - bare.h], [kind, row, { regular: 19, tight: 17, line: 0 }[kind]]);
+  });
+}
+
+// DESIGN.md의 "Home". 뒤는 로고의 옆에 판이 서는가다. 노치는 위, 오른쪽, 아래, 왼쪽(CSS px)이다.
+const BESIDE = ([width, height, dpr]: number[]) => width! >= height! && Math.round(width! * dpr!) / measure(Math.round(width! * dpr!), Math.round(height! * dpr!), dpr!).u >= 480;
+const NOTCH = [47, 0, 34, 0];
+const HOMES: [width: number, height: number, dpr: number, notch: number[]][] = [
+  ...RESULTS.map(([width, height, dpr]): (typeof HOMES)[number] => [width, height, dpr, [0, 0, 0, 0]]),
+  [390, 844, 3, NOTCH], [844, 390, 3, [0, 47, 21, 47]], [300, 220, 1, [0, 0, 0, 0]], [500, 260, 1, [0, 0, 0, 0]], [567, 320, 2, [0, 44, 21, 44]],
+];
+for (const [width, height, dpr, notch] of HOMES) {
+  test(`여는 화면: ${width}×${height}(${dpr})${notch.some(Boolean) ? " 노치" : ""}`, () => {
+    const W = Math.round(width * dpr), H = Math.round(height * dpr);
+    const [top, right, bottom, left] = notch.map((side) => side * dpr) as [number, number, number, number];
+    const { u } = measure(W, H, dpr);
+    const { logo, x, w, pad, button, top: topOf } = placeHome(W, H, dpr, { left, top, right, bottom });
+    const beside = x > logo.x + 192 * u;
+    if (!notch.some(Boolean)) assert.equal(beside, BESIDE([width, height, dpr]));
+    assert.ok(w >= 244 && w <= 420 && button >= 44);
+    // 버튼만 있는 판과, 까닭이 가장 긴 판
+    for (const h of [2 * pad + button, 2 * pad + button + (w < 252 ? 90 : 72)]) {
+      const y = topOf(h);
+      // 바깥 줄 1u까지 안전한 영역 안에 있다. 가장 작은 창에서는 아래의 여백에 걸친다.
+      assert.ok(logo.x >= left && logo.y >= top && logo.x + 192 * u <= W - right);
+      assert.ok(x - u >= left && y - u >= top && x + (w + 1) * u <= W - right && y + (h + 1) * u <= H - bottom, `${[x, y, w, h]}`);
+      assert.ok(beside || y - u >= logo.y + 72 * u);
+    }
   });
 }

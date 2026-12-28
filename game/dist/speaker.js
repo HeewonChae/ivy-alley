@@ -1,16 +1,14 @@
 // 효과음을 튼다. 브라우저가 소리를 열어 주기 전의 것은 버린다.
+import { receive } from "./downloads.js";
 import { TURN_RATE_APART, TURN_RATE_SPREAD, TURN_VOLUME_SPREAD_DB } from "./tuning.js";
 const SOUNDS = ["count", "start", "turn", "jump", "land", "out", "hit", "fall", "win"];
-const LOAD_SECONDS = 20;
 const SAMPLE_RATE = 48000;
 // 마우스와 키보드는 누를 때, 터치는 뗄 때 열린다. 읽어 주는 도구는 click만 보낸다.
 const PRESSES = ["pointerdown", "touchend", "click", "keydown"];
 const within = (spread) => (Math.random() * 2 - 1) * spread;
 async function load(sound) {
-    const answer = await fetch(`sounds/${sound}.m4a`, { signal: AbortSignal.timeout(LOAD_SECONDS * 1000) });
-    if (!answer.ok)
-        throw new Error(`${answer.status}`);
-    return new OfflineAudioContext(1, 1, SAMPLE_RATE).decodeAudioData(await answer.arrayBuffer());
+    const file = await receive(`sounds/${sound}.m4a`);
+    return new OfflineAudioContext(1, 1, SAMPLE_RATE).decodeAudioData(await file.arrayBuffer());
 }
 export class Speaker {
     on = true;
@@ -22,11 +20,18 @@ export class Speaker {
     constructor() {
         if (!("AudioContext" in window))
             return;
-        for (const sound of SOUNDS) {
-            load(sound).then((buffer) => this.loaded.set(sound, buffer), (error) => console.warn(`소리를 받지 못했다: ${sound}, ${error}`));
-        }
         for (const name of PRESSES)
             window.addEventListener(name, () => this.open(), { capture: true });
+    }
+    // 게임은 이것을 기다리지 않는다. 다시 부르면 아직 없는 것만 받는다.
+    load() {
+        if (!("AudioContext" in window))
+            return;
+        for (const sound of SOUNDS) {
+            if (this.loaded.has(sound))
+                continue;
+            load(sound).then((buffer) => this.loaded.set(sound, buffer), (error) => console.warn(`소리를 받지 못했다: ${sound}, ${error}`));
+        }
     }
     toggle() {
         this.on = !this.on;
