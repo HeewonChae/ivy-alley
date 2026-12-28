@@ -31,8 +31,7 @@ body {
   font: 600 calc(24 * var(--u)) Pretendard, system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: calc(2 * var(--u)); text-transform: uppercase;
   user-select: text; -webkit-user-select: text; touch-action: manipulation;
 }
-#code::placeholder { font-size: calc(12 * var(--u)); letter-spacing: 0; color: #667068; opacity: 1; transform: translateY(calc(-4 * var(--u))); }
-#code:disabled, #code:disabled::placeholder { color: #465249; -webkit-text-fill-color: #465249; opacity: 1; }
+#code:disabled { color: #465249; -webkit-text-fill-color: #465249; opacity: 1; }
 #prev:focus-visible, #next:focus-visible, #opening button:focus-visible, #code:focus-visible, #sound:focus-visible canvas, #solo:focus-visible canvas { outline: calc(2 * var(--u)) solid #25423a; outline-offset: calc(2 * var(--u)); }
 </style>
 </head>
@@ -56,9 +55,9 @@ body {
 <div id="ground" hidden><canvas id="card" hidden></canvas></div>
 <div id="opening">
 <div id="scrim"></div>
+<canvas id="logo" role="img" aria-label="담쟁이 골목"></canvas>
 <canvas id="how" hidden></canvas>
 <div id="menu">
-<canvas id="logo" role="img" aria-label="담쟁이 골목"></canvas>
 <canvas id="home" hidden></canvas>
 <button id="start" type="button" hidden disabled><canvas></canvas></button>
 <button id="alone" type="button" aria-label="혼자 하기" hidden><canvas></canvas></button>
@@ -66,7 +65,7 @@ body {
 <button id="to-code" type="button" aria-label="코드로 들어가기" hidden><canvas></canvas></button>
 <div id="codes" hidden>
 <canvas id="code-face"></canvas>
-<input id="code" type="text" aria-label="코드" placeholder="코드 6글자" maxlength="6" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+<input id="code" type="text" aria-label="코드 6글자" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
 <button id="go" type="button" aria-label="들어가기"><canvas></canvas></button>
 </div>
 </div>

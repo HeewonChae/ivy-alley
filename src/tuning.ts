@@ -90,6 +90,7 @@ export const PROGRESS_AFTER_SECONDS = 0.5;
 export const STEP_MS = 50;
 export const INK = "#25423a";
 export const PAPER = "#f7f4ea";
+export const MUTED = "#667068";
 export const PAPER_SHADE = "#dcd8c8";
 export const FIELD = "#ffffff";
 export const LINE = "#1f3f36";

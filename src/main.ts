@@ -6,7 +6,7 @@ import { controlsText, Hud, whyText, type Phase, type Reason } from "./hud.ts";
 import { bestWith, News } from "./news.ts";
 import { Opening } from "./opening.ts";
 import { RoundPath, type MyPlay, type Play, type Result, type RoomLike } from "./path.ts";
-import { closedText, refusedText } from "./reasons.ts";
+import { closedText, isGone, refusedText } from "./reasons.ts";
 import { SoloRoom } from "./solo.ts";
 import { Speaker } from "./speaker.ts";
 import { firstOf, Spectator } from "./spectate.ts";
@@ -213,8 +213,12 @@ function start(room: RoomLike, gate: Gate | null = null) {
     hud.drawResult(null, false, best, 0);
     hud.drawSound(speaker.on, false);
     hud.drawAway(false, 0);
-    if (reason === "left") home();
-    else home("다시 들어가기", { title: "방이 닫혔어요", why: closedText(reason), next: gate ? "친구와 하려면 비밀방을 다시 만들어 주세요" : INTO_NEW, alone: true });
+    if (reason === "left") return void home();
+    const why = closedText(reason);
+    if (gate && !isGone(reason)) {
+      back = gate.code;
+      home("다시 들어가기", { title: "방에서 나왔어요", why, next: "버튼을 누르면 있던 비밀방에 다시 들어가요", alone: true });
+    } else home("다시 들어가기", { title: "방이 닫혔어요", why, next: gate ? "친구와 하려면 비밀방을 다시 만들어 주세요" : INTO_NEW, alone: true });
   });
 
   function frame(now: number) {
@@ -299,8 +303,8 @@ const hud = new Hud(art, window.forkomos !== undefined);
 const board = new Board(byId("board") as HTMLCanvasElement, hud, sprites);
 const files = new Downloads();
 const opening = new Opening(board, hud, art, sprites, files);
-// 초대 링크로 왔으면 그 방의 코드. 처음 누른 시작 버튼만 그 방으로 데려간다.
-let invite: Promise<string | null> | null = window.forkomos?.rooms.invited() ?? null;
+// 시작 버튼이 데려갈 비밀방의 코드: 초대받은 방이나 끊겨 나온 방. 무엇이든 고르면 비운다.
+let back: Promise<string | null> | string | null = window.forkomos?.rooms.invited() ?? null;
 await loadAll();
 speaker.loadMusic();
 await home();
@@ -337,15 +341,17 @@ async function load() {
 async function home(label = "게임 참여", reason: Reason | null = null): Promise<void> {
   const choice = await opening.wait(label, reason);
   opening.enter();
+  const known = choice === "start" ? await back : null;
+  back = null;
   const rooms = window.forkomos?.rooms;
   if (!rooms || choice === "alone") return start(new SoloRoom());
-  const code = choice === "code" ? opening.code : choice === "start" ? await invite : null;
-  if (choice === "start") invite = null;
+  const code = choice === "code" ? opening.code : known;
   // 들어가지 못하면 고쳐 쓰거나 다시 해 볼 수 있게 칸에 남긴다.
   opening.code = code ?? "";
   const options: Options = { ticks: true };
   const opened = await (code !== null ? rooms.join(code, options) : choice === "make" ? rooms.create(options) : rooms.match(options));
   if (opened.ok) return start(opened.room, code !== null || choice === "make" ? opened.room : null);
   console.warn(`방에 들어가지 못했다: ${opened.reason}`);
-  return home("다시 들어가기", { title: "방에 들어가지 못했어요", why: refusedText(opened.reason), next: INTO_NEW, alone: true });
+  const lost = known !== null && (opened.reason === "not_found" || opened.reason === "invalid");
+  return home("다시 들어가기", { title: "방에 들어가지 못했어요", why: lost ? "그 비밀방이 없어졌어요" : refusedText(opened.reason), next: INTO_NEW, alone: true });
 }

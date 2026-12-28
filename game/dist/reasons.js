@@ -18,5 +18,8 @@ const CLOSED = new Map([
     // 다시 붙는 사이에 방이 사라졌다.
     ["not_found", LOST],
 ]);
+// 있던 방이 없어진 것이 확실한 까닭
+const GONE = new Set(["idle", "restart", "not_found"]);
 export const refusedText = (reason) => REFUSED.get(reason) ?? OTHER;
+export const isGone = (reason) => GONE.has(reason);
 export const closedText = (reason) => CLOSED.get(reason) ?? OTHER;

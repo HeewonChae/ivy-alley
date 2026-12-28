@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jumpFilled, measure, placeHome, placeLobby, placeResult, placeSolo } from "../src/layout.ts";
+import { jumpFilled, measure, placeOpening, placeResult, placeSolo } from "../src/layout.ts";
 import { JUMP_COOLDOWN_STEPS } from "../src/round.ts";
 import { REGULAR, SMALL } from "../src/tuning.ts";
 
@@ -105,51 +105,42 @@ for (const [width, height, dpr, notch] of HOMES) {
   const [top, right, bottom, left] = notch.map((side) => side * dpr) as [number, number, number, number];
   const inset = { left, top, right, bottom };
   const { u, EDGE } = measure(W, H, dpr);
-  const Hu = H / u;
   const safe = (W - left - right) / u;
   const name = `${width}×${height}(${dpr})${notch.some(Boolean) ? " 노치" : ""}`;
 
-  test(`여는 화면: ${name}`, () => {
-    const tight = Hu < 270 || (safe < 480 && Hu < 400);
+  test(`여는 화면과 비밀방 대기: ${name}`, () => {
+    // 쓸 높이가 330u부터 보통의 판, 258u부터 낮은 판, 그 앞은 글 제목이다.
+    const high = (H - top - bottom) / u - 2 * EDGE, wide = Math.floor(safe - 2 * EDGE);
+    const tight = high < 330, words = high < 258;
     for (const rooms of [true, false]) {
-      const place = placeHome(W, H, dpr, inset, rooms);
-      const { x, w, pad, button, space, centre, brand, controls, typing, top: topOf } = place;
-      assert.deepEqual([place.tight, pad, button], tight ? [true, 7, 46] : [false, 11, 52]);
-      assert.ok(w >= 244 && w <= 420);
-      const beside = x > centre;
-      assert.equal(beside, !tight && safe >= 480 && W >= H);
-      const under = rooms ? (tight ? 1 : 2) * (space + 44) : 0;
-      // 버튼만 있는 판과, 까닭이 가장 긴 판
-      for (const said of [0, w < 252 ? 90 : 72]) {
-        const h = 2 * pad + button + under + said;
-        const y = topOf(h);
-        // 바깥 줄 1u까지 안전한 영역 안에 있다. 가장 작은 창에서는 아래의 여백에 걸친다.
-        assert.ok(x - u >= left && y - u >= top && x + (w + 1) * u <= W - right && y + (h + 1) * u <= H - bottom, `${[x / u, y / u, w, h]}`);
-        // 까닭이 있으면 낮은 창의 조작은 없고 제목(24u)만 있다. 가장 작은 창에서는 조작의 줄이 판에 닿는다.
-        const [from, to] = tight ? [brand - (said ? 12 : 18) * u, brand + (said ? 12 : 18) * u] : [brand, controls + 9 * u];
-        assert.ok(from >= top && (beside || to <= y) && to <= H - bottom, `${[from / u, to / u, y / u]}`);
-        if (!tight) assert.ok(controls - brand === (72 + 12 + 9) * u && centre - 96 * u >= left && centre + 96 * u <= W - right);
+      const place = placeOpening(W, H, dpr, inset, rooms);
+      const { pad, button, space, centre, brand, controls, top: y, raised, home, typing, lobby } = place;
+      assert.deepEqual([place.tight, place.words, pad, button], [tight, words, ...(tight ? [7, 46] : [11, 52])]);
+      assert.deepEqual([home.w, typing.w, lobby.w], [words ? 420 : 252, 316, words ? 420 : 340].map((most) => Math.min(most, wide)));
+      for (const { x, w } of [home, typing, lobby]) {
+        assert.ok(Math.abs(x + (w * u) / 2 - centre) <= 1 + u / 2 && x - u >= left && x + (w + 1) * u <= W - right, `${[x / u, w]}`);
       }
-      assert.deepEqual([typing.y, typing.w], [Math.round(top + EDGE * u), Math.min(316, Math.floor(safe - 2 * EDGE))]);
-      assert.ok(typing.x >= left + (EDGE - 1) * u && typing.x + typing.w * u <= W - right - (EDGE - 1) * u);
+      assert.equal(typing.y, Math.round(top + EDGE * u));
+      // 제목의 줄, 조작, 판이 겹치지 않고 바깥 줄 1u까지 안전한 영역 안에 있다. 가장 작은 창에서는 제목의 줄이 판에 닿는다.
+      const card = 2 * pad + button + (rooms ? (tight ? 1 : 2) * (space + 44) : 0);
+      const logo = words ? [brand - 12 * u, brand + 12 * u] as const : [brand, brand + 72 * u] as const;
+      assert.ok(logo[0] >= top && logo[1] <= raised - u && y + (card + 1) * u <= H - bottom && raised + (card + 72 + 1) * u <= H - bottom, `${[brand / u, y / u, raised / u, card]}`);
+      if (words) assert.deepEqual([controls, y], [brand, raised]);
+      else assert.deepEqual([controls - 9 * u - logo[1], y - raised, y - controls - 9 * u], [12 * u, 30 * u, (tight ? 6 : 12) * u]);
+      assert.ok(controls + (words ? 18 : 9) * u <= y);
+      // 대기의 판은 같은 자리에 서고, 안의 것은 위에서부터 겹치지 않고 놓인다. 낮은 판에서는 코드와 링크가 한 줄이다.
+      const { h, head, code, link, foot, start, side } = lobby;
+      assert.deepEqual([h, start, side], tight ? [128, 44, 9] : [190, 52, 11]);
+      if (rooms) assert.ok(y + (h + 1) * u <= H - bottom);
+      assert.ok(head + 9 < code.y && code.y + code.h <= link + (tight ? 44 : 0) && link + 44 < foot && foot + start < h && link >= head + 9);
     }
   });
-
-  test(`비밀방 대기: ${name}`, () => {
-    const place = placeLobby(W, H, dpr, inset);
-    const { x, y, w, h, side, head, code, link, foot, start, controls } = place;
-    const short = Hu < 270;
-    assert.deepEqual([place.short, w, h, start, side], [short, Math.min(short ? 420 : 300, Math.floor(safe - 2 * EDGE)), short ? 128 : 190, short ? 44 : 52, short ? 9 : 11]);
-    assert.ok(x - u >= left && x + (w + 1) * u <= W - right);
-    // 판과 조작 한 줄이 겹치지 않고, 함께 안전한 영역의 가운데에 선다. 낮은 창에서는 버튼이 사이트의 모서리(52 CSS px) 위에 온다.
-    const [from, to] = short ? [controls - 9 * u, y + h * u] : [y, controls + 9 * u];
-    assert.ok(short ? controls + 9 * u <= y - u : controls - 9 * u >= y + (h + 1) * u);
-    const corner = H - Math.ceil(52 * dpr) - (y + (foot + start) * u);
-    const off = from - top - (H - bottom - to);
-    assert.ok(from >= top + (EDGE - 1) * u && (Math.abs(off) <= 2 || (short && off < 0 && Math.abs(corner) <= 1)), `${[from / u, to / u, corner]}`);
-    assert.ok(corner >= -1);
-    assert.equal(place.left, short ? Math.round(left + EDGE * u) : null);
-    // 안의 것은 위에서부터 겹치지 않고 놓인다. 낮은 창에서는 코드와 링크가 한 줄이다.
-    assert.ok(head + 9 < code.y && code.y + code.h <= link + (short ? 44 : 0) && link + 44 < foot && foot + start < h && link >= head + 9);
-  });
 }
+
+test("여는 화면의 배치는 쓸 높이 330u와 258u에서 갈린다", () => {
+  const at = (high: number) => {
+    const { tight, words } = placeOpening(400, high + 2 * REGULAR.EDGE, 1, { left: 0, top: 0, right: 0, bottom: 0 }, true);
+    return [tight, words];
+  };
+  assert.deepEqual([330, 329, 258, 257].map(at), [[false, false], [true, false], [true, false], [true, true]]);
+});

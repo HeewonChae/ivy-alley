@@ -74,6 +74,16 @@ export class Opening {
             document.activeElement.blur();
             this.choose("code");
         };
+        // 붙여 넣은 빈칸과 "-", 여섯 글자를 넘은 것을 칸에서 지운다. 글자를 조합하는 동안에 바꾸면 조합이 깨진다.
+        const tidy = () => {
+            if (field.value !== this.code)
+                field.value = this.code;
+        };
+        field.addEventListener("input", (e) => {
+            if (!e.isComposing)
+                tidy();
+        });
+        field.addEventListener("compositionend", tidy);
         row.addEventListener("focusin", () => type(true));
         row.addEventListener("focusout", (e) => type(row.contains(e.relatedTarget)));
         // 코드를 쓰는 동안의 키는 코드의 것이다.
@@ -91,7 +101,7 @@ export class Opening {
         byId("scrim").onclick = () => field.blur();
     }
     get code() {
-        return this.field.value.trim();
+        return this.field.value.replace(/[\s-]/g, "").slice(0, 6);
     }
     set code(code) {
         this.field.value = code;
@@ -159,8 +169,6 @@ export class Opening {
             if (this.sprites.has("ground"))
                 this.drawAlley(now);
         }
-        if (lobby)
-            return hud.drawLobby(this.room, now < this.copiedUntil, now);
         const loading = this.doing === "load";
         // 로고, 골목, 버튼의 차례로 보인다.
         const late = this.alleyAt !== null && now - this.logoAt >= PROGRESS_AFTER_SECONDS * 1000 && art.has("panel");
@@ -168,7 +176,10 @@ export class Opening {
         const home = { label: !loading || late || this.again ? this.label : null, filled, waits: this.doing === "enter", reason: this.reason, typing: this.typing };
         if (art.has("logo"))
             hud.drawBrand(home);
-        hud.drawHome(home, now);
+        if (lobby)
+            hud.drawLobby(this.room, now < this.copiedUntil, now);
+        else
+            hud.drawHome(home, now);
     }
     drawAlley(now) {
         this.alleyAt ??= now;
