@@ -1,5 +1,5 @@
 // 판 위에 겹치는 화면(DESIGN.md의 "Home", "Play", "Spectate", "Result", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
-import { jumpFilled, measure, placeHome, placeResult } from "./layout.ts";
+import { jumpFilled, measure, placeHome, placeResult, placeSolo } from "./layout.ts";
 import type { News, Notice } from "./news.ts";
 import type { Play, Result } from "./path.ts";
 import { layer, type Sprite, type Sprites } from "./sprites.ts";
@@ -39,10 +39,12 @@ const PRESS_DROP = 3;
 const SITE_CORNER = 52;
 // 구경의 안내. 버튼은 side×side, 얼굴 판은 face×side, 그 안의 얼굴은 portrait×portrait이고, 그림의 가운데는 버튼의 위 끝에서 middle만큼 아래다.
 const SWITCH = { side: 44, face: 52, portrait: 32, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
-// 소리 버튼의 그림은 side×side고, 그 가운데에 두고 누르는 넓이는 target×target이다. icon은 그림의 위 끝에서 아이콘까지다.
-const TOOL = { side: 28, target: 44, icon: 5 };
-// 여는 화면의 버튼. 글과의 사이, 글의 가운데를 셈할 때 빼는 아래의 그늘, 쓸 수 없을 때 글을 내리는 만큼이다.
-const START = { gap: 8, shade: 3, spentDrop: 1 };
+// 도구의 그림은 높이가 side고, 그 가운데에 두고 누르는 넓이는 높이가 target이다. icon은 그림의 위 끝에서 아이콘까지, pad는 그림의 옆 끝에서 안의 것까지다.
+const TOOL = { side: 28, target: 44, icon: 5, pad: 6 };
+// 여는 화면의 버튼. 글과의 사이, 글의 가운데를 셈할 때 빼는 아래의 그늘, "혼자 하기"의 옆 끝에서 글까지다.
+const START = { gap: 8, shade: 3, side: 11 };
+// 쓸 수 없는 버튼의 글을 내리는 만큼
+const SPENT_DROP = 1;
 // 그림을 받지 못했을 때 그림 대신 칠하는 색
 const FLAT: Record<string, string> = { panel: PAPER, "button-primary": ACTION, "button-primary-pressed": ACTION_DOWN, "button-disabled": SPENT };
 // flame은 불꽃의 오른쪽 끝이다.
@@ -58,8 +60,8 @@ type Words = [text: string, color: string][];
 type Pen = CanvasRenderingContext2D;
 // 한 줄에 놓는 것. 폭은 기기의 픽셀이고 높이는 u다. middle은 줄의 가운데다.
 interface Row { width: number; height: number; write: (g: Pen, left: number, middle: number) => void }
-// 방에 없는 까닭. why는 붉게, 다음에 할 일인 next는 보통의 색으로 쓴다.
-export interface Reason { title: string; why?: string; next: string }
+// 방에 없는 까닭. why는 붉게, 다음에 할 일인 next는 보통의 색으로 쓴다. alone이면 "혼자 하기"도 고를 수 있다.
+export interface Reason { title: string; why?: string; next: string; alone?: boolean }
 // out은 방금 탈락해 안내가 아직 없는 구경, watch는 그 뒤의 구경, over는 결과가 보이는 동안이다.
 export type Phase = "run" | "out" | "watch" | "over";
 const spectating = (phase: Phase) => phase === "out" || phase === "watch";
@@ -144,7 +146,9 @@ export class Hud {
   private readonly marks = new Map<number, HTMLCanvasElement>();
   private readonly jump = byId("jump");
   private readonly sound = byId("sound");
+  private readonly solo = byId("solo");
   private readonly start = byId("start") as HTMLButtonElement;
+  private readonly alone = byId("alone");
   private readonly switches = [
     { button: byId("prev"), toward: -1, icon: "icon-prev", key: "←" },
     { button: byId("next"), toward: 1, icon: "icon-next", key: "→" },
@@ -154,6 +158,8 @@ export class Hud {
   // 손가락마다 누르고 있는 버튼
   private readonly presses = new Map<number, HTMLElement>();
   private stripWidth = 0;
+  // 한 번 누르기 전의 혼자 하는 중의 왼쪽 끝(기기의 픽셀)
+  private soloLeft = 0;
   private chip = "";
   // 조작 안내의 자리를 고른 판과, 위에 두는가
   private guided: Play | null = null;
@@ -169,7 +175,7 @@ export class Hud {
 
   constructor(art: Sprites) {
     this.art = art;
-    for (const button of [this.jump, this.sound, this.start, ...this.switches.map(({ button }) => button)]) {
+    for (const button of [this.jump, this.sound, this.solo, this.start, this.alone, ...this.switches.map(({ button }) => button)]) {
       button.addEventListener("pointerdown", (e) => this.presses.set(e.pointerId, button));
     }
     for (const name of ["pointerup", "pointercancel"] as const) window.addEventListener(name, (e) => this.presses.delete(e.pointerId));
@@ -211,6 +217,7 @@ export class Hud {
     this.art.fit(u);
     this.drawn.clear();
     this.marks.clear();
+    this.soloLeft = width;
     const left = this.inset.left + EDGE * u;
     const top = this.inset.top + EDGE * u;
     this.size(this.map.canvas, left + MAP_PAD * u, top + MAP_PAD * u, (MAP - 2 * MAP_PAD) * u, (MAP - 2 * MAP_PAD) * u);
@@ -252,19 +259,24 @@ export class Hud {
     canvas.getContext("2d")!.drawImage(image, 0, 0);
   }
 
-  // 여는 화면의 판과 버튼. label이 null이면 감춘다. filled는 버튼이 왼쪽부터 찬 만큼(0~1)이고, 다 차야 누를 수 있다. waits면 글 뒤에 "…"이 돈다.
+  // 여는 화면의 판과 버튼. label이 null이면 감춘다. 까닭에 alone이 있으면 "혼자 하기"가 오른쪽에 선다. filled는 버튼이 왼쪽부터 찬 만큼(0~1)이고, 다 차야 누를 수 있다. waits면 글 뒤에 "…"이 돈다.
   drawStart(label: string | null, filled: number, waits: boolean, reason: Reason | null, now: number) {
-    const { start, u, home: { x, w, pad, button, top } } = this;
+    const { start, alone, u, home: { x, w, pad, button, top } } = this;
     const card = canvasOf("home");
     card.hidden = start.hidden = label === null;
+    alone.hidden = start.hidden || !reason?.alone;
     start.disabled = filled < 1;
-    const long = w - 2 * pad;
+    const inner = w - 2 * pad;
+    const other = line([["혼자 하기", INK]], u);
+    const side = alone.hidden ? 0 : Math.ceil(other.width / u) + 2 * START.side;
+    const long = inner - (alone.hidden ? 0 : side + GAP);
     const green = Math.floor(long * filled);
     const pressed = this.pressing(start) && !start.disabled;
+    const otherPressed = this.pressing(alone);
     const dots = waits ? this.dotsAt(now) : 0;
-    if (label === null || this.same(card, `${label} ${dots} ${green} ${pressed} ${reason?.title} ${reason?.why}`)) return;
+    if (label === null || this.same(card, `${label} ${dots} ${green} ${pressed} ${otherPressed} ${reason?.title} ${reason?.why}`)) return;
     start.setAttribute("aria-label", label);
-    const rows = reason ? [...this.broken(reason.why ?? "", long * u), line([[reason.next, INK]], u)] : [];
+    const rows = reason ? [...this.broken(reason.why ?? "", inner * u), line([[reason.next, INK]], u)] : [];
     const above = pad + (reason ? BIG_ROW + GAP + rows.length * ROW + START.gap : 0);
     const h = above + button + pad;
     const y = top(h);
@@ -288,8 +300,15 @@ export class Hud {
       text.write(b, (long * u - text.width) / 2, ((button - START.shade) / 2 + drop) * u);
       b.restore();
     };
-    paint("button-disabled", ON_SPENT, START.spentDrop, green, long);
+    paint("button-disabled", ON_SPENT, SPENT_DROP, green, long);
     paint(pressed ? "button-primary-pressed" : "button-primary", ON_ACTION, pressed ? PRESS_DROP : 0, 0, green);
+    if (alone.hidden) return;
+    const picture = alone.firstElementChild as HTMLCanvasElement;
+    this.put(alone, x + (pad + long + GAP) * u, y + above * u, side * u, button * u);
+    this.size(picture, 0, 0, side * u, button * u);
+    const a = picture.getContext("2d")!;
+    this.frame(a, otherPressed ? "button-pressed" : "button", side, button);
+    other.write(a, (side * u - other.width) / 2, ((button - START.shade) / 2 + (otherPressed ? PRESS_DROP : 0)) * u);
   }
 
   // room(기기의 픽셀)보다 긴 글은 문장마다 줄을 바꾼다.
@@ -423,6 +442,51 @@ export class Hud {
     this.frame(g, pressed ? "button-pressed" : "button", TOOL.side, TOOL.side);
     const { image } = this.art.named(on ? "icon-sound" : "icon-sound-off");
     g.drawImage(image, ((TOOL.side - ICON) / 2) * u, (TOOL.icon + (pressed ? PRESS_DROP : 0)) * u);
+  }
+
+  // 혼자 하는 판의 도구. usable이 거짓이면 누를 수 없는 틀이고, armed는 한 번 누른 동안이다. ran은 결과가 보일 때 내가 그 판을 뛰었는가고, 결과가 없으면 null이다.
+  // 소리 버튼을 감춰야 하면 참을 돌려준다.
+  drawSolo(usable: boolean, armed: boolean, ran: boolean | null) {
+    const { solo, inset, u } = this;
+    const { below, alone, label } = placeSolo(this.width, this.height, devicePixelRatio, armed, ran === null ? null : this.placeOf(ran).y);
+    const pressed = usable && this.pressing(solo);
+    solo.hidden = false;
+    if (this.same(solo, `${usable} ${below} ${alone} ${label} ${pressed}`)) return alone;
+    solo.setAttribute("aria-label", armed ? label : "혼자 하는 중");
+    solo.setAttribute("aria-disabled", `${!usable}`);
+    solo.tabIndex = usable ? 0 : -1;
+    const words = label && line([[label, usable ? (armed ? WARN : INK) : ON_SPENT]], u);
+    const { width, write } = joined([...(words ? [words] : []), ...(armed ? [] : [this.icon("icon-solo")])], GAP * u);
+    const wide = Math.ceil(width / u) + 2 * TOOL.pad;
+    const around = (TOOL.target - TOOL.side) / 2;
+    const right = this.width - inset.right - (below || alone ? 0 : TOOL.target * u);
+    const left = right - (wide + 2 * around) * u;
+    // 좁아지거나 모퉁이로 옮겨도 처음 누른 자리를 또 누르면 먹게 한다.
+    const from = armed ? Math.min(left, this.soloLeft) : left;
+    this.soloLeft = from;
+    this.put(solo, from, inset.top + (below ? TOOL.target * u : 0), right - from, TOOL.target * u);
+    const face = solo.firstElementChild as HTMLCanvasElement;
+    this.size(face, left - from + around * u, around * u, wide * u, TOOL.side * u);
+    const g = face.getContext("2d")!;
+    const name = usable ? (pressed ? "button-pressed" : "button") : "button-disabled";
+    this.frame(g, name, wide, TOOL.side);
+    if (armed) this.warnEdge(g, name, wide, TOOL.side);
+    write(g, (wide * u - width) / 2, (TOOL.icon + ICON / 2 + (usable ? (pressed ? PRESS_DROP : 0) : SPENT_DROP)) * u);
+    return alone;
+  }
+
+  // 버튼의 틀에서 바깥 줄만 WARN으로 칠한다.
+  private warnEdge(g: Pen, name: "button" | "button-pressed" | "button-disabled", w: number, h: number) {
+    const { u } = this;
+    const edge = layer(w * u, h * u);
+    this.frame(edge, name, w, h);
+    edge.globalCompositeOperation = "source-in";
+    edge.fillStyle = WARN;
+    edge.fillRect(0, 0, w * u, h * u);
+    edge.globalCompositeOperation = "destination-out";
+    edge.translate(u, u);
+    this.frame(edge, name, w - 2, h - 2);
+    g.drawImage(edge.canvas, 0, 0);
   }
 
   // 연결이 끊긴 동안의 안내. now는 밀리초다.

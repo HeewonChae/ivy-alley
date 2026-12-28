@@ -27,6 +27,8 @@ export class Speaker {
   // 음악만의 크기. volume 앞에 있다.
   private musicVolume: GainNode | null = null;
   private music: AudioBufferSourceNode | null = null;
+  // 울리고 있는 효과음
+  private readonly playing = new Set<AudioBufferSourceNode>();
   private low = false;
   // 바로 앞에 튼 꺾기의 빠르기
   private turnRate = 0;
@@ -66,6 +68,8 @@ export class Speaker {
     const source = new AudioBufferSourceNode(this.volume.context, { buffer });
     if (sound === "turn") this.vary(source).connect(this.volume);
     else source.connect(this.volume);
+    this.playing.add(source);
+    source.onended = () => this.playing.delete(source);
     source.start();
   }
 
@@ -79,7 +83,9 @@ export class Speaker {
     this.music.start(context.currentTime + Math.max(at - performance.now(), 0) / 1000, MUSIC_LOOP.from);
   }
 
-  stopMusic() {
+  // 음악과 울리던 효과음을 멈춘다.
+  stop() {
+    for (const source of this.playing) source.stop();
     this.music?.stop();
     this.music = null;
     this.lowerMusic(false);

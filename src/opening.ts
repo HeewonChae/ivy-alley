@@ -17,6 +17,7 @@ export class Opening {
   private readonly sprites: Sprites;
   private readonly files: Downloads;
   private readonly button = byId("start");
+  private readonly alone = byId("alone");
   // 버튼의 글. 받는 동안과 들어가는 동안에는 누를 수 없다.
   private label = "";
   private doing: "load" | "wait" | "enter" = "load";
@@ -36,7 +37,8 @@ export class Opening {
     this.sprites = sprites;
     this.files = files;
     window.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || !this.shown) return;
+      // 초점이 있는 "혼자 하기"는 브라우저가 누른다.
+      if (e.key !== "Enter" || !this.shown || (e.target === this.alone && !this.alone.hidden)) return;
       e.preventDefault();
       if (!e.repeat) this.button.click();
     });
@@ -50,10 +52,13 @@ export class Opening {
     this.show("enter", "들어가고 있어요");
   }
 
-  // 누를 때까지 기다린다. 아이폰은 게임 안을 누르기 전까지 1초에 30장만 그리고, click이 그것을 푸는 것으로 확인된 누름이다(#66).
+  // 누를 때까지 기다리고, "혼자 하기"를 눌렀으면 참을 돌려준다. 아이폰은 게임 안을 누르기 전까지 1초에 30장만 그리고, click이 그것을 푸는 것으로 확인된 누름이다(#66).
   wait(label: string, reason: Reason | null = null) {
     this.show("wait", label, reason);
-    return new Promise((go) => this.button.addEventListener("click", go, { once: true }));
+    return new Promise<boolean>((go) => {
+      this.button.onclick = () => go(false);
+      this.alone.onclick = () => go(true);
+    });
   }
 
   hide() {

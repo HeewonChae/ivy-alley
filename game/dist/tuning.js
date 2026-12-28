@@ -73,6 +73,8 @@ export const WALL_RISES_AFTER_CELLS = 0;
 export const REGULAR = { EDGE: 8, MAP: 68, JUMP_PAD: 8 };
 export const SMALL = { EDGE: 6, MAP: 60, JUMP_PAD: 4 };
 export const NOTICE_SECONDS = 3;
+// 혼자 하는 중을 한 번 누른 뒤 이 안에 또 누르면 처음 화면으로 간다.
+export const EXIT_ARM_SECONDS = 3;
 // 로고가 뜨고 이만큼 지나도 덜 받았을 때만 받는 중임을 보인다.
 export const PROGRESS_AFTER_SECONDS = 0.5;
 export const STEP_MS = 50;

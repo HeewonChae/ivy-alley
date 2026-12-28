@@ -48,6 +48,17 @@ export function placeResult(width: number, height: number, dpr: number, mine: bo
   return { kind, x, y, w, h, row, first, second, rows, mine: mineAt, last, winner };
 }
 
+// 혼자 하는 판의 도구(DESIGN.md의 "Tools", "Result"). armed는 한 번 누른 동안이고, panelTop은 결과의 판의 위 끝(기기의 픽셀)이다. 결과가 없으면 null이다.
+// alone이면 소리 버튼을 감추고 그 자리에 서고, below면 소리 버튼의 아래에 선다.
+export function placeSolo(width: number, height: number, dpr: number, armed: boolean, panelTop: number | null) {
+  const { u } = measure(width, height, dpr);
+  const wide = width / u;
+  const beside = panelTop !== null && panelTop / u < TOOL ? (wide - RESULT_WIDTH) / 2 : Infinity;
+  const below = beside < 88;
+  const alone = armed && !below && (wide < 480 || beside < 109);
+  return { below, alone, label: armed ? "한 번 더" : wide < 560 || beside < 150 ? "" : "혼자 하는 중" };
+}
+
 // 여는 화면(DESIGN.md의 "Home"). 길이는 u고, gap은 로고와 아래의 판 사이다.
 const HOME = {
   regular: { pad: 11, button: 52, gap: 12, most: 244 },

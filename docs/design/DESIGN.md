@@ -223,7 +223,7 @@ The limits are in "Supported window range".
 | Chip slot | Right of the score strip, 6 u gap, 3 u below its top | 18 u tall. Holds the gain ("+10") or the countdown ("출발 2"), never both. The gain stays `NOTICE_SECONDS`; what I gain meanwhile is added to it ("+20") |
 | Notices | Under the map panel, 4 u gap | `MAP` wide, 22 u each, 2 u apart: portrait, icon and icon every 20 u, the three together in the middle (56 u, which leaves 2 u at each end in small). 3 at most; 2 in short and portrait tiers |
 | Tools | Top right, 8 u from both edges | 28 u tall, 16 u apart: sound (28 u square) and, in a solo round only, the solo tool to its left (90 u with its text, 28 u without) |
-| Armed solo tool | The same tool, its right edge where it was. Nothing else appears | 49 u wide: "한 번 더" alone, no icon, in every tier. Stack tier: alone in the corner (the sound tool hides until it disarms), so the top band still holds the score strip and the chip in the narrowest window |
+| Armed solo tool | The same tool, its right edge where it was. Nothing else appears | 49 u wide: "한 번 더" alone, no icon, in every tier. Its touch target also keeps the place the tool had before, so pressing the same spot twice always works. Stack tier: alone in the corner (the sound tool hides until it disarms), so the top band still holds the score strip and the chip in the narrowest window |
 | Jump | Bottom right. The touch target ends `EDGE` from the right edge and above the site's corner (see Tiers): `max(EDGE + the safe-area inset, 52 CSS px)` from the bottom edge. The circle is `JUMP_PAD` inside it | 64 u; touch target `64 + 2 × JUMP_PAD` (80 u, 72 u in small) |
 | Countdown controls line | Bottom band: centred between the left edge and the right column, bottom at `EDGE`. When my character's centre is lower than `Hu / 2 + 20`: top zone, centred between the map panel and the right edge, top at 46 u | One line, 24 u tall, 204 u wide with the keyboard wording and 180 u with the touch wording; it fits in every supported window |
 | Reconnecting | Scrim over everything, panel in the centre | Panel by content |
@@ -245,7 +245,7 @@ The mock still draws the older screen: a large "탈락", "my result" at the bott
 | Notices | As in play, in every tier: the same place and the same number. In the narrowest supported window the guide starts 10 u right of them | Same |
 | Camera | The one I follow stays in the centre of the window, up to the camera's limits. The camera never leads here: the lead (`VIEW_LEAD_CELLS`) is for the one who steers, and here it would put the character behind the guide in some windows (1180×820, the 800×600 frame, the low phone frames) | — |
 | Board under the guide | While the guide shows, the camera's lower limit is counted from the top of the guide, not from the bottom of the window: below the map it shows as much more, so the bottom row of the map stops above the guide and the one I follow is not behind it. Only this limit moves: the camera's values and its limits at the top and the sides stay as they are, and play keeps its own limit | `EDGE + 44` u: 52 u with `EDGE` at 8 u, 50 u at 6 u. 28 u more while "why I am watching" shows, so that line does not cover them either. 0 while the guide is not shown |
-| Waiting for the board | Centred panel on a plain ground instead of the board. It is also what shows, with no time on it, after a round that was thrown away without a result, until the next round opens (game design doc, "여럿이 하는 판"). While the connection is lost it gives way to the reconnecting panel, which stands in the same place. A room that closed or could not be joined goes to home instead (see Home) | Up to 340 u wide |
+| Waiting for the board | Centred panel on a plain ground instead of the board. It is also what shows, with no time on it, after a round that was thrown away without a result, until the next round opens (game design doc, "여럿이 하는 판"). Its second line is "지금 판이 끝나면 함께 출발해요"; in a solo round, where nobody else is running, "곧 새 판이 열려요". While the connection is lost it gives way to the reconnecting panel, which stands in the same place. A room that closed or could not be joined goes to home instead (see Home) | Up to 340 u wide |
 
 ### Result
 
@@ -320,7 +320,7 @@ The winner's character. The camera shows the winner, human or AI, in the strip t
 | Private room / code | "비밀방 만들기" full width, then the code field (24 u text) + "들어가기" | One row: "비밀방 만들기", "코드로 들어가기" (opens the code field) |
 | Typing a code | Only the code row stays, pinned to the top of the window in every tier: top at `EDGE` under the safe-area inset, `min(100%, 316)` u wide, centred. The height an on-screen keyboard takes differs by device, so the row never sits lower | Same |
 
-Built: the alley, the logo, the start button and the reason. Not built: the controls line, private room, code and solo.
+Built: the alley, the logo, the start button, the reason and solo. Not built: the controls line, private room and code.
 
 | State | Start button | Above it in the card |
 |---|---|---|
