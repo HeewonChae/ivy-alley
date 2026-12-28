@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  readEvent, readHeader, readRecord, readRoom, readState, roundByteOf, shorten, unwrap, writeAsk, writeHeader, writeParts, writeRecord, writeRoom, writeState,
+  isPrivateRoom, readEvent, readHeader, readRecord, readRoom, readState, roundByteOf, shorten, unwrap, writeAsk, writeHeader, writeKeepOpen, writeParts,
+  writeRecord, writeRoom, writeState,
   type Input, type Line, type RoundHeader, type RoundRecord, type State,
 } from "../src/values.ts";
 
@@ -56,6 +57,16 @@ test("방의 값은 쓰고 읽으면 같고, 모양이 틀리면 없는 값이�
   assert.equal(readRoom(writeRoom(0xfedcba98)), 0xfedcba98);
   assert.equal(writeRoom(1).length, 5);
   for (const value of [undefined, 7, new Uint8Array(4), new Uint8Array(6), new Uint8Array([1, 0, 0, 0, 7])]) assert.equal(readRoom(value), null);
+});
+
+test("비밀방의 값도 씨앗을 읽고, 종류로 공개 방과 갈린다", () => {
+  assert.equal(readRoom(writeRoom(0xfedcba98, true)), 0xfedcba98);
+  assert.deepEqual([writeRoom(7, true), writeRoom(7), 7, new Uint8Array([2, 0])].map(isPrivateRoom), [true, false, false, false]);
+});
+
+test("방을 열어 두는 이벤트는 1바이트고, 받는 쪽은 버린다", () => {
+  assert.deepEqual([...writeKeepOpen()], [0]);
+  assert.equal(readEvent(writeKeepOpen()), null);
 });
 
 test("이름은 UTF-8 바이트의 FNV-1a로 줄인다", () => {

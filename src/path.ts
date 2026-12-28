@@ -6,12 +6,12 @@ import { aiNamesOf, COUNTDOWN_TICKS, FirmRound, goneBy, looksOf, type States } f
 import { Inputs } from "./inputs.ts";
 import type { Move, Round, Runner } from "./round.ts";
 import {
-  ASK_AGAIN_TICKS, CELLS_PER_SECOND, CHECK_EVERY_STEPS, HOLDER_GRACE_TICKS, PING_MAX_MS, PING_MIN_MS, REOPEN_WAIT_TICKS, RESULT_SECONDS,
-  ROUND_MAX_STEPS, RUNNERS, TICKS_PER_SECOND, WRITE_STAGGER_TICKS,
+  ASK_AGAIN_TICKS, CELLS_PER_SECOND, CHECK_EVERY_STEPS, HOLDER_GRACE_TICKS, KEEP_OPEN_TICKS, PING_MAX_MS, PING_MIN_MS, REOPEN_WAIT_TICKS,
+  RESULT_SECONDS, ROUND_MAX_STEPS, RUNNERS, TICKS_PER_SECOND, WRITE_STAGGER_TICKS,
 } from "./tuning.ts";
 import {
-  HEADER_KEY, readEvent, readHeader, readRecord, readRoom, readState, ROOM_KEY, ROUND_NUMBERS, roundByteOf, shorten, STATE_KEY, unwrap, writeAsk,
-  writeHeader, writeParts, writeRecord, writeRoom, writeState, type RoundHeader, type RoundRecord,
+  HEADER_KEY, isPrivateRoom, readEvent, readHeader, readRecord, readRoom, readState, ROOM_KEY, ROUND_NUMBERS, roundByteOf, shorten, STATE_KEY, unwrap,
+  writeAsk, writeHeader, writeKeepOpen, writeParts, writeRecord, writeRoom, writeState, type RoundHeader, type RoundRecord,
 } from "./values.ts";
 
 const RESULT_TICKS = RESULT_SECONDS * TICKS_PER_SECOND;
@@ -170,6 +170,8 @@ export class RoundPath {
   // 자리마다 들어오거나 돌아온 때(박자)
   private readonly joinedAt = new Map<number, number>();
   private roomSeed: number | null = null;
+  // 방의 값이 오기 전에는 만들 때 받은 것이다.
+  private isPrivate: boolean;
   // 따르는 판 머리와 그 판이 열렸는가
   private header: RoundHeader | null = null;
   private opened = false;
@@ -197,10 +199,12 @@ export class RoundPath {
   private refused: number | null = null;
 
   // passed는 받은 판을 만든 때(걸음 0)와 그 판의 걸음마다 부른다. 버린 뒤에는 부르지 않는다.
-  constructor(room: RoomLike, time = () => performance.now(), passed: (watching: Play) => void = () => {}) {
+  // isPrivate는 매칭이 아닌 길로 온 방인가다.
+  constructor(room: RoomLike, time = () => performance.now(), passed: (watching: Play) => void = () => {}, isPrivate = false) {
     this.room = room;
     this.time = time;
     this.passed = passed;
+    this.isPrivate = isPrivate;
     this.now = room.syncTick;
     // 나감 없이 죽은 앞 페이지의 값이다.
     if (room.states[room.me]) {
@@ -230,7 +234,7 @@ export class RoundPath {
       this.result = null;
     });
     room.on("shared", (key, value) => {
-      if (key === ROOM_KEY) this.roomSeed = readRoom(value) ?? this.roomSeed;
+      if (key === ROOM_KEY) this.learnRoom(value);
       if (key === HEADER_KEY) this.follow(readHeader(value, this.now));
     });
     room.on("tick", (tick) => {
@@ -275,6 +279,17 @@ export class RoundPath {
   // 서지 못한 판이 돌고 있다.
   get late() {
     return this.opened && !this.play;
+  }
+
+  // 첫 판을 기다리는 비밀방에서 내가 방장인가. 그런 방이 아니면 null
+  get lobby() {
+    if (!this.isPrivate || this.roomSeed === null || this.header) return null;
+    return this.room.host === this.room.me ? "host" : "guest";
+  }
+
+  // 비밀방의 첫 판을 연다. 방장만 할 수 있고, 다음 박자부터 방이 받을 때까지 쓴다.
+  start() {
+    if (this.lobby === "host") this.reopen = { next: emptyHeader(1, this.now), since: this.now };
   }
 
   get roundTripMs() {
@@ -333,7 +348,8 @@ export class RoundPath {
     this.clock = new ScreenClock();
     this.joinedAt.clear();
     for (const { seat } of room.players) this.joinedAt.set(seat, this.now);
-    this.roomSeed = readRoom(room.shared[ROOM_KEY]);
+    this.roomSeed = null;
+    this.learnRoom(room.shared[ROOM_KEY]);
     this.header = readHeader(room.shared[HEADER_KEY], this.now);
     this.opened = this.header !== null && this.header.opensAt <= this.now;
     this.result = this.header && !this.opened ? this.resultOf(this.header) : null;
@@ -342,6 +358,13 @@ export class RoundPath {
     this.wroteRoom = false;
     this.wroteHeader = false;
     this.forget();
+  }
+
+  private learnRoom(value: unknown) {
+    const seed = readRoom(value);
+    if (seed === null) return;
+    this.roomSeed = seed;
+    this.isPrivate = isPrivateRoom(value);
   }
 
   // 받던 기록과 모으던 박자를 버린다.
@@ -416,6 +439,8 @@ export class RoundPath {
     this.watch();
     this.write();
     this.answer();
+    // 방의 번호로 세어, 방장이 바뀌어도 같은 때에 보낸다.
+    if (this.lobby === "host" && tick % KEEP_OPEN_TICKS === 0) this.warnUnsent(this.room.send(writeKeepOpen()));
   }
 
   // 붙어 있는 사람 가운데 열린 판을 가진 사람과 그 상태 값. 자리 번호가 작은 차례다.
@@ -431,7 +456,7 @@ export class RoundPath {
   private watch() {
     const { header, now } = this;
     if (!header) {
-      if (this.roomSeed !== null) this.reopen ??= { next: emptyHeader(1, now), since: now };
+      if (this.roomSeed !== null && !this.isPrivate) this.reopen ??= { next: emptyHeader(1, now), since: now };
     } else if (this.opened) {
       if (now - header.opensAt < ROUND_MAX_TICKS + RESULT_TICKS && this.holders().length > 0) {
         this.heldAt = now;
@@ -609,7 +634,7 @@ export class RoundPath {
   private write() {
     const { room, play } = this;
     if (this.roomSeed === null) {
-      if (room.host === room.me && !this.wroteRoom) this.wroteRoom = this.share(ROOM_KEY, writeRoom(Math.floor(Math.random() * 2 ** 32)));
+      if (room.host === room.me && !this.wroteRoom) this.wroteRoom = this.share(ROOM_KEY, writeRoom(Math.floor(Math.random() * 2 ** 32), this.isPrivate));
       return;
     }
     const next = play ? play.next : this.reopen?.next;

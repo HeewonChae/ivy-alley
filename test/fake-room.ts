@@ -21,6 +21,8 @@ type Heard = (...values: any[]) => void;
 // 이벤트와 공유 값이 함께 쓰는 한도
 const BURST = 10;
 const PER_TICK = 0.8;
+// 아무도 보내지도 들어오지도 않고 이만큼 지나면 방이 닫힌다.
+const IDLE_TICKS = 1200;
 
 const copyOf = (states: RoomLike["states"]): RoomLike["states"] => Object.fromEntries(Object.entries(states).map(([seat, values]) => [seat, { ...values }]));
 
@@ -159,6 +161,8 @@ export class FakeRoom {
   now = 0;
   private coming: Bundle = { tick: 0, told: [], states: new Map() };
   private readonly firstTick: number;
+  // 마지막으로 누가 보내거나 들어오거나 돌아온 때
+  private heardAt = 0;
   // 방이 든 값. 새로 온 창이 이것을 받는다.
   private readonly held: Window;
   // 들어온 차례
@@ -219,6 +223,7 @@ export class FakeRoom {
   }
 
   private comeBack(seat: number) {
+    this.heardAt = this.now;
     this.lose(seat);
     if (this.held.players.some((p) => p.seat === seat && p.away)) this.tell({ name: "back", seat, host: this.held.host ?? seat });
   }
@@ -236,6 +241,7 @@ export class FakeRoom {
   }
 
   tell(told: Told) {
+    if (told.name !== "leave" && told.name !== "away") this.heardAt = this.now;
     this.held.hear(told);
     this.coming.told.push(told);
   }
@@ -251,11 +257,14 @@ export class FakeRoom {
     bundle.tick = this.tick;
     while (this.sent[0] && this.sent[0].at <= this.now) {
       const { seat, value } = this.sent.shift()!;
+      // 같은 값은 보낸 것으로 치지 않는다.
+      if (String(value) !== String(this.held.states[seat]?.[0])) this.heardAt = this.now;
       bundle.states.set(seat, value);
       (this.held.states[seat] ??= {})[0] = value;
     }
     this.log.push(bundle);
     this.coming = { tick: 0, told: [], states: new Map() };
+    if (this.now - this.heardAt >= IDLE_TICKS) for (const window of this.windows) if (window.phase !== "closed") window.close("idle");
     return bundle;
   }
 }
