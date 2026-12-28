@@ -41,6 +41,7 @@ export class Play {
     seat;
     // 열에 있는 사람 가운데 나간 사람과 탈락으로 치는 걸음
     lost = [];
+    // seat는 이 판에 선 내 자리 번호다. 지켜보는 판이면 열에 내 자리가 있어도 null이다.
     constructor(header, row, roomSeed, opensAt, seat) {
         this.number = header.number;
         this.firm = new FirmRound(header, row.map((p) => p.seat), roomSeed);
@@ -55,8 +56,9 @@ export class Play {
         }
         this.ahead = this.firm.round.copy();
     }
+    // 지켜보는 판이면 null
     get me() {
-        return this.firm.round.runners.find((r) => r.seat === this.seat);
+        return this.seat === null ? null : this.firm.round.runners.find((r) => r.seat === this.seat);
     }
     // 나갔거나 자리를 비웠다.
     leave(seat) {
@@ -106,6 +108,8 @@ export class RoundPath {
     watching = null;
     // 끝난 판의 결과. 다음 판이 열리면 null
     result = null;
+    // 끊겼다 돌아온 사람이다. 아니면 새로 들어온 사람이다.
+    cameBack = false;
     room;
     time;
     clock = new ScreenClock();
@@ -147,8 +151,10 @@ export class RoundPath {
         this.passed = passed;
         this.now = room.syncTick;
         // 나감 없이 죽은 앞 페이지의 값이다.
-        if (room.states[room.me])
+        if (room.states[room.me]) {
+            this.cameBack = true;
             this.release("앞 페이지의 값이 남아 있다");
+        }
         this.enter();
         room.on("join", ({ seat }) => this.joinedAt.set(seat, this.now));
         room.on("back", (seat) => this.joinedAt.set(seat, this.now));
@@ -163,6 +169,7 @@ export class RoundPath {
         }
         room.on("event", (value, sender) => this.hear(value, sender));
         room.on("resync", () => {
+            this.cameBack = true;
             this.release("다시 붙었다");
             this.enter();
         });
@@ -186,6 +193,10 @@ export class RoundPath {
                 tally.longestTickMs = Math.max(tally.longestTickMs, time() - from);
         });
     }
+    // 화면에 보일 판. 서 있는 판이나 지켜보는 판이고, 없으면 null이다.
+    get seen() {
+        return this.play ?? this.watching;
+    }
     // 결과가 보이는 동안 다음 판까지 남은 초
     get secondsToOpen() {
         return this.result && Math.ceil(this.ticksToOpen(this.tickedAt) / TICKS_PER_SECOND);
@@ -194,9 +205,9 @@ export class RoundPath {
     ticksToOpen(now) {
         return this.result ? this.ticksTo(this.result.opensAt, now) : 0;
     }
-    // 서 있는 판의 출발까지 남은 초. 출발할 때까지 1이다.
+    // 보이는 판의 출발까지 남은 초. 출발할 때까지 1이다.
     secondsToStart(now) {
-        return Math.max(Math.ceil(this.ticksTo(this.play.opensAt + COUNTDOWN_TICKS, now) / TICKS_PER_SECOND), 1);
+        return Math.max(Math.ceil(this.ticksTo(this.seen.opensAt + COUNTDOWN_TICKS, now) / TICKS_PER_SECOND), 1);
     }
     // 그 박자까지 남은 박자(실수). 박자와 박자 사이에도 준다. 방의 syncTick은 붙을 때만 바뀌어 쓰지 않는다.
     ticksTo(tick, now) {
@@ -222,15 +233,15 @@ export class RoundPath {
         this.send(play);
         return true;
     }
-    // 판에 서 있을 때, 그리는 프레임마다 부른다. 화면이 그릴 걸음(실수)을 돌려준다. away면 한동안 그리지 못했다.
+    // 보이는 판이 있을 때, 그리는 프레임마다 부른다. 화면이 그릴 걸음(실수)을 돌려준다. away면 한동안 그리지 못했다.
     look(now, seconds, away) {
-        const play = this.play;
+        const play = this.seen;
         const { tally } = play;
         if (away)
             this.clock.jump();
         const running = this.stepAt(play, now) > 0;
         this.clock.moveLead(seconds, running);
-        if (play.me.rank === null) {
+        if (play.me?.rank === null) {
             if (now >= this.pingAt)
                 this.send(play);
             if (running) {
@@ -244,13 +255,14 @@ export class RoundPath {
     }
     // 앞선 판을 다시 만든다. passed는 굳은 판 뒤의 걸음마다 그 걸음을 간 판을 받는다.
     foresee(upToStep, passed) {
-        const play = this.play;
+        const play = this.seen;
         const { me } = this.room;
         const { start, kept } = play.inputs;
-        const inputs = { ...play.firm.waiting(this.room.states), [me]: [...kept] };
+        const inputs = play.firm.waiting(this.room.states);
+        if (play.me)
+            inputs[me] = play.inputs.waiting = [...kept];
         play.ahead = aheadOf(play.firm, upToStep, { starts: start === null ? {} : { [me]: start }, inputs }, passed);
         play.aheadSteps = Math.max(upToStep, play.firm.steps);
-        play.inputs.waiting = inputs[me];
         play.stale = false;
     }
     // 화면의 걸음. 출발 앞에서는 0보다 작다.
@@ -447,6 +459,7 @@ export class RoundPath {
         this.watching = null;
     }
     pushWatching(watching, states) {
+        watching.stale = true;
         const { firm } = watching;
         const { steps } = firm;
         firm.tick(states, watching.gone);
@@ -518,7 +531,7 @@ export class RoundPath {
         const from = this.time();
         const { kept } = this;
         const row = record.row.map(({ seat }) => ({ seat, login: null, away: false }));
-        const watching = new Play(emptyHeader(number, record.openedAt), row, roomSeed, record.openedAt, this.room.me);
+        const watching = new Play(emptyHeader(number, record.openedAt), row, roomSeed, record.openedAt, null);
         this.forget();
         this.watching = watching;
         this.passed(watching);

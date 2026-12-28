@@ -73,6 +73,8 @@ for (const [width, height, dpr, kind, row, w, h, side] of RESULTS) {
     // 내 결과의 줄이 없으면 그 줄과 사이만큼 낮고, 줄의 높이는 그대로다.
     const bare = placeResult(W, H, dpr, false);
     assert.deepEqual([bare.kind, bare.row, place.h - bare.h], [kind, row, { regular: 19, tight: 17, line: 0 }[kind]]);
+    // 1등은 낮아진 판이 비운 자리의 가운데에 선다.
+    if (side === "아래") assert.equal(bare.winner.y, (bare.y + bare.h * u + H) / 2);
   });
 }
 

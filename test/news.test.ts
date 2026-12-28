@@ -3,7 +3,7 @@ import test from "node:test";
 import { News, type Cause } from "../src/news.ts";
 import { RoundPath, type Play } from "../src/path.ts";
 import { Round, type Dir } from "../src/round.ts";
-import { GRID_CELLS, NOTICE_SECONDS, POINTS_FOR_FIRST, POINTS_PER_CRASH, RUNNERS, SPECTATE_AFTER_SECONDS } from "../src/tuning.ts";
+import { GRID_CELLS, NOTICE_SECONDS, POINTS_FOR_FIRST, POINTS_PER_CRASH, RUNNERS, SPECTATE_AFTER_SECONDS, SPECTATE_REASON_SECONDS } from "../src/tuning.ts";
 import { FakeRoom } from "./fake-room.ts";
 
 console.log = () => {};
@@ -170,6 +170,45 @@ test("소리: 함께 탈락하면 내 탈락이고, 1등은 1등이 있을 때�
   none.round.step([], EVERYONE);
   none.news.settle(0);
   assert.deepEqual([...none.news.sounds.keys()], ["fall", "out"]);
+});
+
+// 지켜보는 판에는 내 캐릭터가 없다.
+const watched = (round: Round, gone: number[] = []) => new News({ firm: { round }, gone, me: null } as unknown as Play);
+
+test("받은 판에서 이미 탈락해 있던 쪽은 알리지 않고, 그 뒤의 탈락만 알린다", () => {
+  const { round } = arrange({ 5: [10, 10, RIGHT], 7: [40, 40, RIGHT], 8: [50, 10, RIGHT] }, [[11, 10, TREE], [42, 40, ROCK]]);
+  // 8은 나갔다.
+  round.step([], [8]);
+  const news = watched(round, [8]);
+  assert.deepEqual([news.notices, [...news.sounds], news.alive], [[], [], 8]);
+  round.step([], [8]);
+  news.settle(0);
+  assert.deepEqual([told(news), [...news.sounds]], [[[7, "rock"]], ["fall"]]);
+});
+
+test("지켜보는 판에는 내 점수, 내 탈락, 내 담에 부딪힌 소리, 오른 점수가 없다", () => {
+  const { round } = arrange({ [ME]: [11, 10, UP], 5: [10, 10, RIGHT] }, [[11, 8, TREE]]);
+  const news = watched(round);
+  round.step([], []);
+  news.settle(0);
+  assert.deepEqual([news.score, news.gain, told(news), [...news.sounds]], [null, 0, [[5, wallOf(ME)]], ["fall"]]);
+  news.sounds.clear();
+  round.step([], []);
+  news.settle(0);
+  assert.notEqual(round.runners[ME]!.rank, null);
+  assert.deepEqual([news.fresh, [...news.sounds]], [false, ["fall"]]);
+  // 1등 소리는 난다.
+  round.step([], EVERYONE.filter((id) => id !== 6));
+  news.settle(0);
+  assert.ok(news.sounds.has("win"));
+});
+
+test("구경하는 까닭은 판이 처음 보인 때부터 SPECTATE_REASON_SECONDS 동안만 보이고, 판에 선 사람에게는 없다", () => {
+  const { round, news } = arrange({});
+  assert.equal(news.explains(10), false);
+  const guest = watched(round);
+  assert.equal(SPECTATE_REASON_SECONDS, 5);
+  assert.deepEqual([10, 12, 14.99, 15, 100].map((now) => guest.explains(now)), [true, true, true, false, false]);
 });
 
 test("앞선 판에서만 탈락했다 고쳐지는 것은 알리지 않는다", () => {

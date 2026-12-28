@@ -5,7 +5,7 @@ import { bestWith } from "../src/news.ts";
 import { RoundPath, type Play, type Player, type Result } from "../src/path.ts";
 import { ahead, randomFrom, type Dir } from "../src/round.ts";
 import { Trails } from "../src/trails.ts";
-import { AI_NAMES, ASK_AGAIN_TICKS, GRID_CELLS, RUNNERS } from "../src/tuning.ts";
+import { AI_NAMES, ASK_AGAIN_TICKS, GRID_CELLS, LEAD_MARGIN_MS, RUNNERS } from "../src/tuning.ts";
 import {
   HEADER_KEY, readEvent, readRecord, readRoom, readState, ROOM_KEY, roundByteOf, shorten, writeAsk, writeHeader, writeParts, writeRecord, writeRoom, writeState,
   type RoundHeader, type RoundRecord,
@@ -1484,6 +1484,77 @@ test("방이 닫히면 지켜보던 판도 거둔다", () => {
   assert.ok(guest.path.watching);
   warned(() => guest.window.close("idle"));
   assert.equal(guest.path.watching, null);
+});
+
+for (const [name, cameBack, come] of [
+  ["빈자리에 온 창", false, (stage: Stage) => stage.enter("guest")],
+  ["달리던 사람이 나간 자리에 앉은 창", false, (stage: Stage) => {
+    stage.leave(stage.screens[1]!);
+    return stage.enter("guest");
+  }],
+  ["망을 끊었다 이은 창", true, (stage: Stage) => {
+    const screen = stage.screens[1]!;
+    screen.window.drop();
+    stage.tick(3);
+    stage.room.rejoin(screen.window);
+    return screen;
+  }],
+  ["나감 없이 죽은 페이지의 자리에 새로 연 창", true, (stage: Stage) => {
+    stage.die(stage.screens[1]!, false);
+    stage.tick(3);
+    return stage.revisit(1);
+  }],
+] as const) {
+  test(`받은 판에는 열에 내 자리가 있어도 내 캐릭터가 없고, 그리는 동안에도 상태 값을 쓰지 않고 앞섬이 처음 값 그대로다: ${name}`, () => {
+    const stage = running(3, 60);
+    const guest = come(stage);
+    stage.until(() => guest.path.watching !== null);
+    const { path, window: { me } } = guest;
+    const watching = path.watching!;
+    const mine = watching.firm.round.runners.find((r) => r.seat === me);
+    assert.deepEqual([path.seen === watching, path.play, watching.me, path.cameBack], [true, null, null, cameBack]);
+    assert.deepEqual([mine !== undefined, mine?.rank === null], [me !== 3, cameBack]);
+    // 끊긴 동안 쓴 값은 다시 붙은 뒤에 나간다.
+    stage.tick(3);
+    const from = stage.room.log.length;
+    while (!watching.firm.round.ended) {
+      stage.tick();
+      path.look(performance.now() + 1000, 0.1, false);
+      path.foresee(watching.firm.steps + 1, () => {});
+      assert.equal(path.ask(((watching.firm.steps % 4) as Dir)), false);
+      for (const screen of stage.screens) if (screen !== guest) steer(screen, () => 1);
+    }
+    assert.ok(stage.room.log.length - from > 50);
+    assert.ok(stage.room.log.slice(from).every(({ states }) => !states.has(me)));
+    assert.equal(path["clock"].leadMs, LEAD_MARGIN_MS);
+    // 돌아온 사람의 캐릭터가 먹은 것을 내 입력으로 세지 않는다.
+    assert.equal((watching.firm.taken[me]?.eaten.length ?? 0) > 0, me !== 3);
+    assert.deepEqual([watching.tally.pressed, watching.tally.onTime, watching.tally.frames, watching.inputs.first], [0, 0, 0, 0]);
+    stage.toRound(2);
+    assert.ok(path.play!.me.seat === me && path.seen === path.play);
+  });
+}
+
+test("지켜보는 창의 앞선 판에도 남이 실어 보낸 꺾기가 그 걸음에 들어 있다", () => {
+  const stage = running(2, 60, { delay: 1 });
+  const guest = stage.enter("guest");
+  stage.until(() => guest.path.watching !== null);
+  const [runner] = stage.screens as [Screen];
+  const { play } = runner.path;
+  const { watching } = guest.path;
+  // 다섯 걸음 앞에서 먹을 꺾기를 싣는다.
+  const dir = ((play!.me.dir + 1) % 4) as Dir;
+  const step = play!.firm.steps + 5;
+  play!.inputs.kept.push({ step, move: dir });
+  runner.path["send"](play!);
+  stage.tick(2);
+  guest.path.foresee(step, () => {});
+  assert.equal(watching!.ahead.runners[play!.me.id]!.dir, dir);
+  assert.notEqual(watching!.firm.round.runners[play!.me.id]!.dir, dir);
+  // 박자가 닿을 때마다 앞선 판을 다시 만들게 한다.
+  assert.equal(watching!.stale, false);
+  stage.tick();
+  assert.equal(watching!.stale, true);
 });
 
 test("새 사람이 두 박자마다 끊임없이 와도 모두 받는다", () => {

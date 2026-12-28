@@ -69,6 +69,8 @@ const canvasOf = (id: string) => byId(id) as HTMLCanvasElement;
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const keys = matchMedia("(hover: hover) and (pointer: fine)");
 const ruler = layer();
+// 탈락하지 않고 구경하는 까닭
+export const whyText = (cameBack: boolean) => `${cameBack ? "끊겼다 돌아왔어요" : "판이 도는 중에 들어왔어요"}. 다음 판부터 함께 달려요`;
 export const controlsText = () => (keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘어요" : "밀어서 꺾고, 버튼으로 담을 넘어요");
 
 const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as const);
@@ -160,8 +162,8 @@ export class Hud {
   private height = 0;
   private inset = { left: 0, top: 0, right: 0, bottom: 0 };
   private tier = measure(1, 1, 1);
-  // 결과의 판의 자리. 판이 보일 때와 판 없이 볼 때
-  private places = { board: placeResult(1, 1, 1, true), bare: placeResult(1, 1, 1, false) };
+  // 결과의 판의 자리. 그 판을 뛰어 내 결과가 있을 때와 없을 때
+  private places = { ran: placeResult(1, 1, 1, true), bare: placeResult(1, 1, 1, false) };
   private resultDrawn: Result | null = null;
   private home = placeHome(1, 1, 1, this.inset);
 
@@ -179,14 +181,18 @@ export class Hud {
     return Math.max(inset.left + (EDGE + MAP) * u, this.jump.hidden ? 0 : inset.right + (EDGE + JUMP_SIZE + 2 * JUMP_PAD) * u);
   }
 
-  // 구경의 안내가 창의 아래 끝에서 차지하는 높이(기기의 픽셀)
-  bandBelow(phase: Phase) {
-    return phase === "watch" ? this.inset.bottom + (this.tier.EDGE + SWITCH.side) * this.u : 0;
+  // 구경의 안내와, explained면 그 위의 까닭까지 창의 아래 끝에서 차지하는 높이(기기의 픽셀)
+  bandBelow(phase: Phase, explained: boolean) {
+    return phase === "watch" ? this.inset.bottom + (this.tier.EDGE + SWITCH.side + (explained ? GAP + LOW_HEIGHT : 0)) * this.u : 0;
   }
 
-  // 결과에서 1등과 머리 위의 연승의 가운데가 놓일 자리(기기의 픽셀)
-  get winnerAt() {
-    return this.places.board.winner;
+  // 결과에서 1등과 머리 위의 연승의 가운데가 놓일 자리(기기의 픽셀). ran은 내가 그 판을 뛰었는가다.
+  winnerAt(ran: boolean) {
+    return this.placeOf(ran).winner;
+  }
+
+  private placeOf(ran: boolean) {
+    return ran ? this.places.ran : this.places.bare;
   }
 
   // 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
@@ -197,7 +203,7 @@ export class Hud {
     this.height = height;
     this.inset = { left: inset("Left"), top: inset("Top"), right: inset("Right"), bottom: inset("Bottom") };
     this.tier = measure(width, height, devicePixelRatio);
-    this.places = { board: placeResult(width, height, devicePixelRatio, true), bare: placeResult(width, height, devicePixelRatio, false) };
+    this.places = { ran: placeResult(width, height, devicePixelRatio, true), bare: placeResult(width, height, devicePixelRatio, false) };
     this.home = placeHome(width, height, devicePixelRatio, this.inset);
     const { EDGE, MAP, JUMP_PAD } = this.tier;
     const u = this.u = this.tier.u;
@@ -215,7 +221,7 @@ export class Hud {
     const middle = Math.round(this.width / 2);
     for (const { button, toward } of this.switches) {
       const x = middle + (toward * (SWITCH.face / 2 + GAP) - (toward < 0 ? SWITCH.side : 0)) * u;
-      this.put(button, x, this.height - this.bandBelow("watch"), SWITCH.side * u, SWITCH.side * u);
+      this.put(button, x, this.height - this.bandBelow("watch", false), SWITCH.side * u, SWITCH.side * u);
       this.size(button.firstElementChild as HTMLCanvasElement, 0, 0, SWITCH.side * u, SWITCH.side * u);
     }
     const tool = TOOL.target * u;
@@ -225,15 +231,17 @@ export class Hud {
     document.body.style.setProperty("--u", this.css(u));
   }
 
-  // 판이 있을 때 프레임마다 부른다. followed는 따라가는 쪽의 생김새 번호, at은 화면의 걸음, countdown은 출발까지 남은 초, myHeight는 창에서 내 가운데의 높이다.
-  draw(play: Play, news: News, phase: Phase, followed: number, at: number, countdown: number, myHeight: number) {
+  // 판이 있을 때 프레임마다 부른다. followed는 따라가는 쪽의 생김새 번호, why는 구경하는 까닭, at은 화면의 걸음, countdown은 출발까지 남은 초, height는 창에서 따라가는 쪽의 가운데의 높이다.
+  draw(play: Play, news: News, phase: Phase, followed: number, why: string | null, at: number, countdown: number, height: number) {
+    const { me } = play;
     const waiting = play.aheadSteps === 0;
-    this.drawPanel(news.alive, phase);
-    this.drawStrip(phase, play.me.rank, news.score, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
-    this.drawNotices(news.notices, phase);
+    this.drawPanel(news.alive, phase, me !== null);
+    this.drawStrip(phase, me && me.rank, news.score, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
+    this.drawNotices(news.notices, phase, me !== null);
     this.drawFollow(followed, phase);
-    this.drawGuide(play, phase === "run" && waiting, myHeight);
-    this.drawJump(Math.floor(JUMP_SIZE * jumpFilled(play.ahead.runners[play.me.id]!, at - play.aheadSteps)));
+    this.drawWhy(why);
+    this.drawGuide(play, phase === "run" && waiting, height);
+    if (me) this.drawJump(Math.floor(JUMP_SIZE * jumpFilled(play.ahead.runners[me.id]!, at - play.aheadSteps)));
   }
 
   drawLogo() {
@@ -299,8 +307,8 @@ export class Hud {
     this.centerPanel(card, lines.map((text, i) => line([[text, INK]], this.u, i === 0 ? BIG : TEXT)));
   }
 
-  // 결과의 판. best는 내 최고 점수, left는 다음 판까지 남은 박자(실수)다. 판 없이 보는 결과에는 내 결과의 줄이 없다.
-  drawResult(result: Result | null, onBoard: boolean, best: number, left: number) {
+  // 결과의 판. ran은 내가 그 판을 뛰었는가고, 아니면 내 결과의 줄이 없다. best는 내 최고 점수, left는 다음 판까지 남은 박자(실수)다.
+  drawResult(result: Result | null, ran: boolean, best: number, left: number) {
     const card = canvasOf("result");
     const time = canvasOf("time");
     card.hidden = time.hidden = result === null;
@@ -308,18 +316,18 @@ export class Hud {
     if (result !== this.resultDrawn) this.drawn.delete(card);
     this.resultDrawn = result;
     const { u } = this;
-    const { kind, x, y, w, h, row, first, second, rows, mine, last } = onBoard ? this.places.board : this.places.bare;
+    const { kind, x, y, w, h, row, first, second, rows, mine, last } = this.placeOf(ran);
     const inLine = kind === "line";
     const carries = result.lines.some((each) => each.mine && each.rank === 1);
     const record = line([["내 최고 ", INK], [`${best}`, VALUE], ["점", INK]], u);
     // 가장 낮은 배치에서는 내 결과가 남은 시간의 앞에 선다.
-    const before = !onBoard || !inLine ? null : carries ? joined([line([["안고 가요", INK]], u), record], APART.part * u) : record;
+    const before = !ran || !inLine ? null : carries ? joined([line([["안고 가요", INK]], u), record], APART.part * u) : record;
     const middle = (top: number, height: number) => (top + height / 2) * u;
-    if (!this.same(card, `${onBoard} ${best}`)) {
+    if (!this.same(card, `${ran} ${best}`)) {
       const g = this.panel(card, "panel", x, y, w, h);
       this.writeWinner(g, result, w, inLine, middle(first, inLine ? ICON : BIG_ROW), middle(second, ICON));
       result.lines.forEach((each, i) => this.writeLine(g, each, w, rows + i * row, row));
-      if (onBoard && !inLine) {
+      if (ran && !inLine) {
         if (carries) line([["점수를 안고 가요", INK]], u).write(g, PAD_SIDE * u, middle(mine, ICON));
         record.write(g, (w - PAD_SIDE) * u - record.width, middle(mine, ICON));
       }
@@ -330,7 +338,7 @@ export class Hud {
     const wide = w - PAD_SIDE - from;
     const bar = wide - Math.ceil(until.width / u) - APART.bar;
     const filled = Math.ceil(bar * Math.min(left / (RESULT_SECONDS * TICKS_PER_SECOND), 1));
-    if (this.same(time, `${onBoard} ${from} ${Math.ceil(left / TICKS_PER_SECOND)} ${filled}`)) return;
+    if (this.same(time, `${ran} ${from} ${Math.ceil(left / TICKS_PER_SECOND)} ${filled}`)) return;
     this.size(time, x + from * u, y + last * u, wide * u, TIME_HEIGHT * u);
     const g = time.getContext("2d")!;
     until.write(g, 0, (TIME_HEIGHT / 2) * u);
@@ -468,17 +476,18 @@ export class Hud {
   }
 
   // 결과의 판이 왼쪽 열에서 위로부터 high(u)까지 놓인 것에 GAP보다 가까이 온다.
-  private crowded(high: number) {
-    const { inset, tier: { EDGE, MAP }, u, places: { board } } = this;
-    return board.x < inset.left + (EDGE + MAP + GAP) * u && board.y < inset.top + (EDGE + high + GAP) * u;
+  private crowded(high: number, ran: boolean) {
+    const { inset, tier: { EDGE, MAP }, u } = this;
+    const { x, y } = this.placeOf(ran);
+    return x < inset.left + (EDGE + MAP + GAP) * u && y < inset.top + (EDGE + high + GAP) * u;
   }
 
   // 결과에서는 남은 수가 없고, 결과의 판이 가까이 오면 지도도 없다.
-  private drawPanel(alive: number, phase: Phase) {
+  private drawPanel(alive: number, phase: Phase, ran: boolean) {
     const { inset, tier: { EDGE, MAP }, u } = this;
     const canvas = canvasOf("panel");
     const over = phase === "over";
-    canvas.hidden = this.map.canvas.hidden = over && this.crowded(MAP);
+    canvas.hidden = this.map.canvas.hidden = over && this.crowded(MAP, ran);
     if (canvas.hidden || this.same(canvas, over ? "" : `${alive}`)) return;
     const g = this.panel(canvas, "panel", inset.left + EDGE * u, inset.top + EDGE * u, MAP, MAP + (over ? 0 : ALIVE_HEIGHT));
     // 지도의 바탕으로 골목이 비치게 비운다.
@@ -492,11 +501,11 @@ export class Hud {
     write(g, left + (ICON + COUNT_GAP) * u, middle * u);
   }
 
-  // 점수 띠와 그 옆의 자리. 구경하는 동안에는 점수의 앞에 내 등수가 선다.
-  private drawStrip(phase: Phase, rank: number | null, score: number, chip: string) {
+  // 점수 띠와 그 옆의 자리. 구경하는 동안에는 점수의 앞에 내 등수가 선다. 내 점수가 없으면 띠도 없다.
+  private drawStrip(phase: Phase, rank: number | null, score: number | null, chip: string) {
     const strip = canvasOf("strip");
     const slot = canvasOf("chip");
-    strip.hidden = phase === "over";
+    strip.hidden = phase === "over" || score === null;
     slot.hidden = phase !== "run" || chip === "";
     const ranked = spectating(phase);
     const { inset, tier: { EDGE, MAP }, u } = this;
@@ -522,10 +531,10 @@ export class Hud {
   }
 
   // 결과에서는 남은 수가 비운 만큼 올라간다. 결과의 판이 가까이 오면 없다.
-  private drawNotices(notices: Notice[], phase: Phase) {
+  private drawNotices(notices: Notice[], phase: Phase, ran: boolean) {
     const { inset, tier: { EDGE, MAP, notices: most }, u } = this;
     const above = MAP + (phase === "over" ? 0 : ALIVE_HEIGHT) + GAP;
-    byId("notices").hidden = phase === "over" && this.crowded(above + most * (NOTICE.height + NOTICE.gap) - NOTICE.gap);
+    byId("notices").hidden = phase === "over" && this.crowded(above + most * (NOTICE.height + NOTICE.gap) - NOTICE.gap, ran);
     const shown = notices.slice(-most);
     for (const [notice, slip] of this.slips) {
       if (shown.includes(notice)) continue;
@@ -560,7 +569,7 @@ export class Hud {
     if (follow.hidden) return;
     if (!this.same(follow, `${followed}`)) {
       const x = Math.round(this.width / 2) - (SWITCH.face / 2) * u;
-      const g = this.panel(follow, "panel-low", x, this.height - this.bandBelow(phase), SWITCH.face, SWITCH.side);
+      const g = this.panel(follow, "panel-low", x, this.height - this.bandBelow(phase, false), SWITCH.face, SWITCH.side);
       const { art, x: from, y: top, w, h } = this.art.named(`face-${followed}`);
       const { dots } = this.art;
       const size = SWITCH.portrait * u;
@@ -573,6 +582,18 @@ export class Hud {
       if (!this.same(button, `${pressed} ${keys.matches}`)) this.drawSwitch(picture.getContext("2d")!, pressed, keys.matches ? key : this.art.named(icon));
       if (appears) this.sway(picture, toward);
     }
+  }
+
+  // 구경의 안내 위의 한 줄. null이면 감춘다.
+  private drawWhy(text: string | null) {
+    const why = canvasOf("why");
+    why.hidden = text === null;
+    if (text === null || this.same(why, text)) return;
+    const { u } = this;
+    const { width, write } = line([[text, INK]], u);
+    const wide = lowPanelWidth(width / u);
+    const x = Math.round(this.width / 2) - (wide / 2) * u;
+    write(this.panel(why, "panel-low", x, this.height - this.bandBelow("watch", true), wide, LOW_HEIGHT), (wide * u - width) / 2, (LOW_HEIGHT / 2) * u);
   }
 
   private drawSwitch(g: Pen, pressed: boolean, sign: string | Sprite) {

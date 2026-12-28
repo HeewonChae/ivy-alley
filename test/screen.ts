@@ -2,18 +2,18 @@
 import { Cues, Quiet } from "../src/cues.ts";
 import { Effects } from "../src/effects.ts";
 import { News } from "../src/news.ts";
-import { RoundPath, type Play } from "../src/path.ts";
+import { RoundPath, type MyPlay, type Play } from "../src/path.ts";
 import { ahead, type Dir, type Move } from "../src/round.ts";
 import type { Sound } from "../src/speaker.ts";
 import { fallen, Trails, type Spot } from "../src/trails.ts";
 import { AWAY_SECONDS, GRID_CELLS, RUNNERS } from "../src/tuning.ts";
 import { ROOM_KEY, writeRoom } from "../src/values.ts";
-import { FakeRoom, type Bundle } from "./fake-room.ts";
+import { FakeRoom, type Bundle, type Window } from "./fake-room.ts";
 
 const FRAME_MS = 20;
 const TICK_MS = 100;
 
-// 사람 둘이 선 방의 첫 판을 0번 창의 화면으로 본다. main.ts처럼 박자마다 굳은 판을, 프레임마다 앞선 판을 잇는다.
+// 사람 둘이 선 방의 첫 판을 0번 창의 화면으로 본다. visit을 부르면 그 뒤로는 새로 온 창의 화면이다. main.ts처럼 박자마다 굳은 판을, 프레임마다 앞선 판을 잇는다.
 export class Screen {
   readonly room: FakeRoom;
   readonly paths: RoundPath[];
@@ -27,12 +27,15 @@ export class Screen {
   covers: (cell: Spot) => boolean = () => false;
   // 프레임을 그릴 때마다 부른다.
   each = () => {};
-  // 0번 창에 박자가 오지 않고 쌓이는 중이다.
+  // 보는 창에 박자가 오지 않고 쌓이는 중이다.
   frozen = false;
   trails!: Trails;
   effects!: Effects;
-  private news!: News;
+  news!: News;
   private cues!: Cues;
+  // 화면으로 보는 창
+  private window: Window;
+  path: RoundPath;
   private readonly quiet = new Quiet();
   private shown: Play | null = null;
   private drawnAt = 0;
@@ -41,10 +44,39 @@ export class Screen {
   constructor(seed: number, delay = 2) {
     this.room = new FakeRoom(2, { delay, shared: { [ROOM_KEY]: writeRoom(seed) } });
     this.paths = this.room.windows.map((window) => new RoundPath(window, () => this.now));
-    while (!this.paths[0]!.play) this.tick();
+    this.window = this.room.windows[0]!;
+    this.path = this.paths[0]!;
+    while (!this.path.play) this.tick();
   }
 
-  get play(): Play {
+  // 새로 온 창이 도는 판을 받을 때까지 간다. come은 그 창을 방에 들인다.
+  visit(come: (room: FakeRoom) => Window) {
+    this.window = come(this.room);
+    this.path = new RoundPath(this.window, () => this.now, (watching) => this.pass(watching));
+    this.shown = null;
+    this.heard.length = 0;
+    while (!this.path.watching) {
+      this.now += TICK_MS;
+      this.tick();
+    }
+    this.drawnAt = this.now;
+  }
+
+  // 받은 판의 걸음
+  private pass(watching: Play) {
+    const { round, steps } = watching.firm;
+    if (steps === 0) {
+      this.quiet.begin();
+      this.trails = new Trails(round, null);
+      this.effects = new Effects(this.trails);
+    } else {
+      this.trails.settle(round);
+      this.effects.settle(round, watching.gone);
+    }
+    if (watching === this.shown) this.news.settle(this.now / 1000);
+  }
+
+  get play(): MyPlay {
     return this.paths[0]!.play!;
   }
 
@@ -80,34 +112,36 @@ export class Screen {
     const bundle = this.room.close();
     this.kept.push(bundle);
     if (!this.frozen) this.take(Infinity);
-    this.room.windows[1]!.receive(bundle);
+    for (const window of this.room.windows) if (window !== this.window) window.receive(bundle);
   }
 
   private take(count: number) {
     for (const bundle of this.kept.splice(0, count)) {
-      this.room.windows[0]!.receive(bundle);
+      this.window.receive(bundle);
       this.quiet.tick(this.now / 1000);
-      const { play } = this.paths[0]!;
-      if (play && play !== this.shown) {
+      const { play, seen } = this.path;
+      if (seen && seen !== this.shown) {
         this.at = 0;
-        this.trails = new Trails(play.firm.round, play.me.id);
-        this.effects = new Effects(this.trails);
-        this.news = new News(play);
+        if (play) {
+          this.trails = new Trails(play.firm.round, play.me.id);
+          this.effects = new Effects(this.trails);
+        }
+        this.news = new News(seen);
         this.cues = new Cues(this.trails, this.news, (sound) => {
-          if (this.quiet.over(this.now / 1000)) this.heard.push({ sound, at: this.at, steps: play.firm.steps });
+          if (this.quiet.over(this.now / 1000)) this.heard.push({ sound, at: this.at, steps: seen.firm.steps });
         });
       } else if (play && play.firm.steps > this.trails.steps) {
         this.trails.settle(play.firm.round);
         this.effects.settle(play.firm.round, play.gone);
         this.news.settle(this.now / 1000);
       }
-      this.shown = play;
+      this.shown = seen;
     }
   }
 
   private draw() {
-    const [path, theirs] = this.paths as [RoundPath, RoundPath];
-    const { play } = this;
+    const { path } = this;
+    const play = path.seen!;
     const seconds = (this.now - this.drawnAt) / 1000;
     this.drawnAt = this.now;
     const away = seconds > AWAY_SECONDS;
@@ -121,10 +155,12 @@ export class Screen {
     }
     this.effects.look(this.at, this.now / 1000, this.quiet.over(this.now / 1000), this.covers);
     this.each();
-    this.cues.look(play, this.at, path.secondsToStart(this.now), this.target ?? play.me.id);
-    if (!theirs.play) return;
-    const theirStep = Math.max(Math.floor(theirs.look(this.now, seconds, away)), theirs.play.firm.steps);
-    if (theirs.play.stale || theirStep !== theirs.play.aheadSteps) theirs.foresee(theirStep, () => {});
+    this.cues.look(play, this.at, path.secondsToStart(this.now), this.target ?? play.me!.id);
+    for (const theirs of this.paths) {
+      if (theirs === path || !theirs.play) continue;
+      const theirStep = Math.max(Math.floor(theirs.look(this.now, seconds, away)), theirs.play.firm.steps);
+      if (theirs.play.stale || theirStep !== theirs.play.aheadSteps) theirs.foresee(theirStep, () => {});
+    }
   }
 }
 

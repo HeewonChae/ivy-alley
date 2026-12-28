@@ -19,14 +19,15 @@ export class Trails {
   steps = 0;
   // 남을 고쳐 그린 수
   corrections = 0;
-  private readonly me: number;
+  private readonly me: number | null;
   // 마지막으로 그린 걸음과 그때의 길
   private drawnStep = 0;
   private drawn: Leg[];
   // 고쳐지기 전의 자리가 새 자리에서 떨어진 만큼(칸)과 고친 때(걸음)
   private readonly shifts: (Place & { since: number })[];
 
-  constructor(round: Round, me: number) {
+  // 지켜보는 판이면 me가 null이다.
+  constructor(round: Round, me: number | null) {
     this.me = me;
     this.paths = round.runners.map(({ x, y }) => [{ x, y, air: false }]);
     this.drawn = this.paths.map((_, id) => this.leg(id, 0));

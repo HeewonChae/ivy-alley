@@ -1,6 +1,6 @@
 import { ahead } from "./round.js";
 import { fallen } from "./trails.js";
-import { NOTICE_SECONDS, POINTS_FOR_FIRST, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS } from "./tuning.js";
+import { NOTICE_SECONDS, POINTS_FOR_FIRST, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS, SPECTATE_REASON_SECONDS } from "./tuning.js";
 // 탈락한 뒤에는 자리와 방향이 바뀌지 않아, 부딪힌 칸은 늘 바로 앞이다.
 export function causeOf({ runners, things }, r, left) {
     if (left)
@@ -32,15 +32,20 @@ export class News {
     freshUntil = 0;
     gainUntil = 0;
     crashes = 0;
-    out = new Set();
+    // 이미 알린 탈락
+    out;
     play;
+    // 지켜보는 판이 처음 보인 때
+    seenAt = null;
+    // 받은 판에서 이미 탈락해 있던 쪽은 알리지 않는다.
     constructor(play) {
         this.play = play;
+        this.out = new Set(play.firm.round.runners.filter(fallen));
     }
-    // 1등 점수는 결과에서만 보인다.
+    // 1등 점수는 결과에서만 보인다. 지켜보는 판에는 내 점수가 없다.
     get score() {
-        const { score, rank } = this.play.me;
-        return rank === 1 ? score - POINTS_FOR_FIRST : score;
+        const { me } = this.play;
+        return me && (me.rank === 1 ? me.score - POINTS_FOR_FIRST : me.score);
     }
     get alive() {
         return this.play.firm.round.runners.filter((r) => !fallen(r)).length;
@@ -54,7 +59,7 @@ export class News {
                 continue;
             this.out.add(r);
             this.notices.push({ look: r.look, cause: causeOf(round, r, r.seat !== null && this.play.gone.includes(r.seat)), until });
-            this.sounds.add(r === me ? "out" : r.crashedInto === me.id && !fallen(me) ? "hit" : "fall");
+            this.sounds.add(r === me ? "out" : me && r.crashedInto === me.id && !fallen(me) ? "hit" : "fall");
             if (r !== me)
                 continue;
             this.fresh = true;
@@ -62,12 +67,19 @@ export class News {
         }
         if (round.ended && round.runners.some(({ rank }) => rank === 1))
             this.sounds.add("win");
-        const { crashes } = me;
+        const crashes = me?.crashes ?? 0;
         if (crashes === this.crashes)
             return;
         this.gain += (crashes - this.crashes) * POINTS_PER_CRASH;
         this.gainUntil = until;
         this.crashes = crashes;
+    }
+    // 구경하는 까닭을 보이는 동안인가. 판이 보이는 프레임마다 부른다.
+    explains(now) {
+        if (this.play.me)
+            return false;
+        this.seenAt ??= now;
+        return now < this.seenAt + SPECTATE_REASON_SECONDS;
     }
     expire(now) {
         this.notices = this.notices.filter(({ until }) => until > now);

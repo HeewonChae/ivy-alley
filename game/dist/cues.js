@@ -58,7 +58,7 @@ export class Cues {
             this.started = true;
             play("start");
         }
-        const turns = trails.turns(ahead.runners[me.id], step);
+        const turns = me ? trails.turns(ahead.runners[me.id], step) : 0;
         if (turns > this.turns) {
             this.turns = turns;
             play("turn");

@@ -191,3 +191,49 @@ test("음악의 첫 박은 달리기 시작하는 걸음 1의 세 걸음 앞에 
   const beatOf = (step: number) => Math.round(step + secondsToBeat(step) * CELLS_PER_SECOND);
   assert.deepEqual([-12.4, -5, -2, -1.9, 1, 1.1, 100.5].map(beatOf), [-2, -2, -2, 1, 1, 4, 103]);
 });
+
+for (const [name, come] of [
+  ["새로 온 창", (screen: Screen) => screen.visit((room) => room.enter("guest"))],
+  // 뛰던 사람의 페이지가 나감 없이 죽어, 제 캐릭터가 아직 달리는 판을 받는다.
+  ["돌아온 창", (screen: Screen) => {
+    screen.room.windows[0]!.phase = "closed";
+    screen.visit((room) => room.revisit(0));
+  }],
+] as const) {
+  test(`도는 판을 받은 화면에는 지난 소리와 효과가 없고, 그 뒤의 탈락 소리는 제때 난다. 꺾기, 내 탈락, 내 담의 소리는 없다: ${name}`, () => {
+    let rests = 0, fell = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const screen = new Screen(seed);
+      while (screen.play.firm.round.runners.filter(fallen).length < 2) screen.run();
+      come(screen);
+      const { path, effects, trails } = screen;
+      const { firm: { round, steps }, me } = path.watching!;
+      assert.equal(me, null);
+      const before = round.runners.filter(fallen).length;
+      const { id } = round.runners.find((r) => !fallen(r))!;
+      screen.target = id;
+      screen.each = () => {
+        // 받은 때의 탈락과 먼지는 다 지난 것이다.
+        for (const out of effects.outs.slice(0, before)) assert.equal(out.since, -Infinity);
+        // 뛰는 창처럼 달려, 길의 끝에서 기다리지 않는다.
+        for (const r of path.watching!.ahead.runners) if (r.rank === null && trails.rests(r.id, screen.at)) rests++;
+      };
+      for (let i = 0; i < 4; i++) screen.run();
+      assert.ok(effects.outs.length >= before);
+      assert.ok(effects.dusts.every((dust) => dust.since === -Infinity || dust.step > steps));
+      assert.deepEqual(screen.heard, []);
+      for (let i = 0; i < 2; i++) screen.run();
+      screen.heard.length = 0;
+      const from = path.watching!.firm.steps;
+      while (!round.ended) screen.run();
+      screen.run();
+      const after = new Set(round.runners.filter(fallen).map((r) => r.steps + 1).filter((step) => step > from));
+      assert.deepEqual(new Set(screen.heard.filter(({ sound }) => sound === "fall").map((each) => each.steps)), after, `씨앗 ${seed}`);
+      assert.deepEqual(["turn", "out", "hit"].map((sound) => screen.count(sound as "turn")), [0, 0, 0]);
+      assert.equal(screen.count("win"), Number(round.runners.some(({ rank }) => rank === 1)));
+      fell += after.size;
+    }
+    assert.equal(rests, 0);
+    assert.ok(fell > 8, `${fell}`);
+  });
+}
