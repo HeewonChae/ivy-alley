@@ -975,7 +975,7 @@ function lobby(seats: number, options?: ConstructorParameters<typeof FakeRoom>[1
 const LONGEST_WAIT = 90;
 const lobbies = (stage: Stage) => stage.screens.map(({ path }) => path.lobby);
 const keepsIn = (stage: Stage) => stage.room.log.flatMap(({ tick, told }) => told.flatMap((each) => (each.name === "event" && String(each.value) === "0" ? [{ tick, sender: each.sender }] : [])));
-// 창이 쓴 판 머리를 방에 닿기 전에 붙든다.
+// 창이 쓴 값(방의 값, 판 머리)을 방에 닿기 전에 붙든다.
 function catchHeaders({ window }: Screen) {
   const caught: Uint8Array[] = [];
   window.setShared = (_key, value) => {
@@ -1071,15 +1071,25 @@ test("끊긴 동안의 시작과 닿지 못한 시작은 다시 붙으면 없던
   }
 });
 
-test("비밀방을 만든 사람이 방의 값을 쓰기 전에 끊겼다 다시 붙어도 비밀방이다", () => {
-  const stage = new Stage(1, { shared: {} }, true);
-  const [{ window }] = stage.screens as [Screen];
-  stage.drop(stage.screens[0]!);
-  stage.tick(5);
-  assert.deepEqual(seedsIn(stage), []);
-  warned(() => stage.room.rejoin(window));
-  stage.tick(30);
-  assert.deepEqual([lobbies(stage), headersIn(stage)], [["host"], []]);
+test("비밀방을 만든 사람이 방의 값을 쓰기 전이나 쓴 값이 닿기 전에 끊겼다 다시 붙어도 비밀방이다", () => {
+  for (const wrote of [false, true]) {
+    const stage = new Stage(1, { shared: {} }, true);
+    const [{ window }] = stage.screens as [Screen];
+    const write = window.setShared;
+    if (wrote) {
+      const caught = catchHeaders(stage.screens[0]!);
+      stage.tick();
+      assert.equal(caught.length, 1);
+    }
+    stage.drop(stage.screens[0]!);
+    stage.tick(5);
+    assert.deepEqual(seedsIn(stage), []);
+    window.setShared = write;
+    warned(() => stage.room.rejoin(window));
+    stage.tick(30);
+    assert.ok(isPrivateRoom(window.shared[ROOM_KEY]));
+    assert.deepEqual([lobbies(stage), headersIn(stage)], [["host"], []]);
+  }
 });
 
 test("방장이 바뀌는 때에 둘이 시작해 판 머리가 둘이어도 모두 같은 판에 선다", () => {
