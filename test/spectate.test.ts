@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Round, type Dir } from "../src/round.ts";
-import { Spectator } from "../src/spectate.ts";
+import { firstOf, Spectator } from "../src/spectate.ts";
 import { GRID_CELLS, RUNNERS, SPECTATE_AFTER_SECONDS } from "../src/tuning.ts";
 
 const UP = 0, RIGHT = 1, LEFT = 3;
@@ -140,6 +140,37 @@ test("멈춰 있는 동안 바꾸면 곧바로 옮기고, 새 상대가 탈락�
   out(round, 3);
   assert.equal(after(spectator, round, 1.9), 3);
   assert.equal(after(spectator, round, 0.1), 5);
+});
+
+test("받은 판에서는 점수가 가장 높은 쪽부터, 끊겼다 돌아온 사람은 달리고 있는 제 캐릭터부터 따라간다", () => {
+  const round = new Round(1, [1, 4]);
+  // 자리 4의 차례는 1이고, 2부터는 자리 번호가 없는 AI다. 탈락한 쪽의 점수는 치지 않는다.
+  score(round, { 3: 90, 5: 50, 7: 50 });
+  out(round, 3);
+  assert.equal(firstOf(round, 4, []), 1);
+  // 그 판의 열에 없거나 이미 탈락했다.
+  assert.equal(firstOf(round, 0, []), 5);
+  out(round, 1);
+  assert.equal(firstOf(round, 4, []), 5);
+});
+
+test("이미 끝난 판을 받으면 결과의 맨 위에 놓이는 쪽을 비춘다", () => {
+  const won = arrange({});
+  won.step([], EVERYONE.filter((id) => id !== 6));
+  assert.equal(firstOf(won, ME, []), 6);
+  const none = arrange({});
+  score(none, { 5: 50 });
+  none.step([], EVERYONE);
+  assert.equal(firstOf(none, ME, []), 5);
+});
+
+test("끝난 판에서는 좌우로 바꿔도 결과가 뜰 때까지 보던 자리에 머문다", () => {
+  const round = arrange({});
+  const spectator = new Spectator(ME);
+  round.step([], EVERYONE.filter((id) => id !== 6));
+  spectator.turn(round, 1);
+  assert.equal(spectator.target, ME);
+  assert.equal(after(spectator, round, 0), 6);
 });
 
 test("판이 끝나면 멈춰 있던 동안에도 곧바로 1등을 따라가 머물고, 바꿔도 그대로다", () => {

@@ -11,7 +11,7 @@ It is made for the multiplayer rooms of Forkomos, a site for browser games. It i
 - The walls of a runner who is out wither but stay, so the alley keeps getting tighter.
 - A jump carries you straight over three cells, and no wall rises on them. You land on the cell after them, or on the cell to the side if you press a turn in the air. That cell has to be free. You can jump again 10 seconds after you took off. The edge of the map cannot be jumped.
 - You get 1 point for every second you last, 10 when someone runs into your wall while you are still running, and 20 for winning. A winner takes their score and winning streak into the next round. Everyone else starts again from 0.
-- When you are out, you watch the others until the round ends. The next round starts 5 seconds later. If you join in the middle of a round, you play from the next one.
+- When you are out, you watch the others until the round ends. The next round starts 5 seconds later. If you join in the middle of a round, or lose the connection and come back, you watch that round and play from the next one.
 
 ## Controls
 
@@ -20,7 +20,7 @@ It is made for the multiplayer rooms of Forkomos, a site for browser games. It i
 | Enter a room, on the opening screen | Enter, or click the button | Tap the button |
 | Turn (before the start: choose which way to run) | Arrow keys or WASD, or drag | Swipe anywhere |
 | Jump | Space, or click the jump button | Tap the jump button |
-| Watch another runner after you are out | Left / right arrow or A / D, or drag, or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
+| While watching, follow another runner | Left / right arrow or A / D, or drag, or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
 | Turn sound on or off | M, or click the sound button | Tap the sound button |
 
 ## Run and check

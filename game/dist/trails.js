@@ -15,6 +15,7 @@ export class Trails {
     drawn;
     // 고쳐지기 전의 자리가 새 자리에서 떨어진 만큼(칸)과 고친 때(걸음)
     shifts;
+    // 지켜보는 판이면 me가 null이다.
     constructor(round, me) {
         this.me = me;
         this.paths = round.runners.map(({ x, y }) => [{ x, y, air: false }]);

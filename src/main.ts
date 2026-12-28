@@ -2,13 +2,13 @@ import { Board } from "./board.ts";
 import { listen } from "./controls.ts";
 import { Cues, Quiet, secondsToBeat } from "./cues.ts";
 import { Downloads } from "./downloads.ts";
-import { controlsText, Hud, type Phase } from "./hud.ts";
+import { controlsText, Hud, whyText, type Phase } from "./hud.ts";
 import { bestWith, News } from "./news.ts";
 import { Opening } from "./opening.ts";
-import { RoundPath, type Play, type Result, type RoomLike } from "./path.ts";
+import { RoundPath, type MyPlay, type Play, type Result, type RoomLike } from "./path.ts";
 import { closedText, refusedText } from "./reasons.ts";
 import { Speaker } from "./speaker.ts";
-import { Spectator } from "./spectate.ts";
+import { firstOf, Spectator } from "./spectate.ts";
 import { Sprites, type Atlas } from "./sprites.ts";
 import { fallen } from "./trails.ts";
 import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.ts";
@@ -31,14 +31,14 @@ const MUSIC_AHEAD_SECONDS = 0.1;
 let best = 0;
 
 // 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다. 방의 무엇을 보일지 정해질 때까지는 여는 화면을 그대로 둔다.
-function show({ play, result, away, late }: RoundPath) {
-  if (play || result || away || late) opening.hide();
+function show({ seen, result, away, late }: RoundPath) {
+  if (seen || result || away || late) opening.hide();
   if (opening.shown) return;
-  byId("hud").hidden = !play;
-  byId("ground").hidden = play !== null;
+  byId("hud").hidden = !seen;
+  byId("ground").hidden = seen !== null;
 }
 
-function logPlay({ tally, firm, me }: Play, roundTripMs: number | null, corrections: number) {
+function logPlay({ tally, firm, me }: MyPlay, roundTripMs: number | null, corrections: number) {
   const { pressed, onTime, frames, leadSumMs, leadMaxMs, longestTickMs } = tally;
   console.log(
     `판 누름 ${pressed}, 제때 ${onTime}, 왕복 ${roundTripMs?.toFixed(0)}ms, 앞섬 평균 ${(leadSumMs / frames).toFixed(0)}ms, 앞섬 가장 큼 ${leadMaxMs.toFixed(0)}ms, `
@@ -64,10 +64,23 @@ function logResult({ number, lines }: Result) {
 function start(room: RoomLike) {
   const over = new AbortController();
   const { signal } = over;
-  const path = new RoundPath(room);
+  const path = new RoundPath(room, undefined, (watching) => {
+    const { round, steps } = watching.firm;
+    if (steps === 0) {
+      // 지난 소리와 효과를 내지 않는다.
+      quiet.begin();
+      endRun();
+      if (watching.number !== lowIn) speaker.lowerMusic(false);
+      board.open(round, null);
+    } else board.settle(round, watching.gone);
+    // 따라잡는 동안에는 아직 화면의 판이 아니다.
+    if (watching === shown) news.settle(performance.now() / 1000);
+  });
   // 화면에 펼친 판과 콘솔에 적은 결과
   let shown: Play | null = null;
   let logged: Result | null = null;
+  // 내가 탈락해 음악을 줄인 판의 번호
+  let lowIn: number | null = null;
   // 화면의 걸음(실수)
   let at = 0;
   let before = performance.now();
@@ -77,17 +90,17 @@ function start(room: RoomLike) {
   let cues: Cues;
   const quiet = new Quiet();
   const letGo = listen(jumpButton, (move) => {
-    const { play } = path;
-    if (!play || path.away || !fallen(play.me)) return path.ask(move);
+    const { seen } = path;
+    if (!seen || path.away || (seen.me && !fallen(seen.me))) return path.ask(move);
     if (move === 1 || move === 3) {
-      spectator.turn(play.firm.round, move === 1 ? 1 : -1);
+      spectator.turn(seen.firm.round, move === 1 ? 1 : -1);
       // 길게 민 손가락 하나가 상대를 여럿 넘기지 않게 한다.
       letGo();
     }
     return false;
   }, signal);
 
-  // 내가 탈락하거나 결과가 보이면 부른다.
+  // 내가 탈락하거나 결과가 보이거나 지켜보기 시작하면 부른다.
   const endRun = () => {
     if (jumpButton.hidden) return;
     jumpButton.hidden = true;
@@ -117,20 +130,22 @@ function start(room: RoomLike) {
   for (const [id, by] of [["prev", -1], ["next", 1]] as const) {
     const button = byId(id);
     listenTo(button, () => {
-      if (path.play && !path.away && !button.hidden) spectator.turn(path.play.firm.round, by);
+      if (path.seen && !path.away && !button.hidden) spectator.turn(path.seen.firm.round, by);
     });
   }
 
   room.on("tick", () => {
     quiet.tick(performance.now() / 1000);
-    const { play, result } = path;
-    if (play && play !== shown) {
+    const { play, seen, result } = path;
+    if (seen && seen !== shown) {
       at = 0;
-      jumpButton.hidden = false;
-      speaker.lowerMusic(false);
-      board.open(play.firm.round, play.me);
-      spectator = new Spectator(play.me.id);
-      news = new News(play);
+      if (play) {
+        jumpButton.hidden = false;
+        speaker.lowerMusic(false);
+        board.open(play.firm.round, play.me);
+      }
+      spectator = new Spectator(play ? play.me.id : firstOf(seen.firm.round, room.me, seen.gone));
+      news = new News(seen);
       cues = new Cues(board.trails, news, (sound) => {
         if (quiet.over(performance.now() / 1000)) speaker.play(sound);
       });
@@ -141,10 +156,11 @@ function start(room: RoomLike) {
       if (fallen(play.me)) {
         endRun();
         speaker.lowerMusic(true);
+        lowIn = play.number;
       }
       if (play.next) logPlay(play, path.roundTripMs, board.trails.corrections);
     }
-    shown = play;
+    shown = seen;
     if (result && result !== logged) {
       logResult(result);
       best = bestWith(result, best);
@@ -174,41 +190,43 @@ function start(room: RoomLike) {
     show(path);
     if (opening.shown) return;
     const result = drawPlay(now, seconds);
-    const { play, away } = path;
-    hud.drawCard(play || result || away ? null : ["다음 판을 기다리고 있어요", "지금 판이 끝나면 함께 출발해요", controlsText()]);
+    const { play, seen, away } = path;
+    hud.drawCard(seen || result || away ? null : ["다음 판을 기다리고 있어요", "지금 판이 끝나면 함께 출발해요", controlsText()]);
     hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
     hud.drawSound(speaker.on, true);
     hud.drawAway(away, now);
   }
 
-  // 보일 결과를 돌려준다. 마지막 탈락의 효과가 다 보일 때까지는 없다.
+  // 보일 결과를 돌려준다. 마지막 탈락의 효과가 다 보이고, 지켜보던 판이면 결과가 닿을 때까지는 없다.
   function drawPlay(now: number, seconds: number) {
-    const { play } = path;
-    if (!play) {
+    const { seen } = path;
+    if (!seen) {
       board.fit();
       speaker.startMusic(now);
       return path.result;
     }
     const away = seconds > AWAY_SECONDS;
     at = path.look(now, seconds, away);
-    const wait = secondsToBeat(path.stepAt(play, now));
+    const wait = secondsToBeat(path.stepAt(seen, now));
     if (wait < MUSIC_AHEAD_SECONDS) speaker.startMusic(now + wait * 1000);
-    const { round, steps } = play.firm;
+    const { me, firm: { round, steps } } = seen;
     const step = Math.max(Math.floor(at), steps);
-    if (play.stale || step !== play.aheadSteps || away) board.foresee(round, at, away, (passed) => path.foresee(step, passed));
+    if (seen.stale || step !== seen.aheadSteps || away) board.foresee(round, at, away, (passed) => path.foresee(step, passed));
     board.look(at, now / 1000, quiet.over(now / 1000));
-    const crashing = round.ended && board.crashing(now / 1000);
-    const result = crashing ? null : path.result;
+    const settling = round.ended && (!path.result || board.crashing(now / 1000));
+    const result = settling ? null : path.result;
     if (result) endRun();
-    if (!crashing) {
+    if (!settling) {
       spectator.look(round, seconds);
       news.expire(now / 1000);
     }
     const countdown = path.secondsToStart(now);
-    cues.look(play, at, countdown, spectator.target);
-    const phase: Phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
-    board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);
-    hud.draw(play, news, phase, round.runners[spectator.target]!.look, at, countdown, board.heightOf(play.me.id, at));
+    cues.look(seen, at, countdown, spectator.target);
+    const phase: Phase = result ? "over" : me && !fallen(me) ? "run" : news.fresh ? "out" : "watch";
+    const why = news.explains(now / 1000) && !result ? whyText(path.cameBack) : null;
+    const { target } = spectator;
+    board.draw({ ahead: seen.ahead, firm: round, me: me && me.id, target, phase, explained: why !== null, at, now: now / 1000 }, seconds);
+    hud.draw(seen, news, phase, round.runners[target]!.look, why, at, countdown, board.heightOf(target, at));
     return result;
   }
 
@@ -216,19 +234,20 @@ function start(room: RoomLike) {
   requestAnimationFrame(frame);
 
   window.render_game_to_text = () => {
-    const { play, result, secondsToOpen } = path;
+    const { seen, watching, result, secondsToOpen } = path;
     return JSON.stringify({
-      me: room.me,
-      round: play?.number ?? null,
-      steps: play?.firm.steps ?? 0,
-      ended: play?.firm.round.ended ?? false,
-      target: play ? spectator.target : null,
-      runners: play?.firm.round.runners.map(({ seat, look, x, y, dir, inAir, cooldown, rank, score, streak }) => ({ seat, look, x, y, dir, inAir, cooldown, rank, score, streak })) ?? [],
+      // 지켜보는 판에는 내 캐릭터가 없다.
+      me: watching ? null : room.me,
+      round: seen?.number ?? null,
+      steps: seen?.firm.steps ?? 0,
+      ended: seen?.firm.round.ended ?? false,
+      target: seen ? spectator.target : null,
+      runners: seen?.firm.round.runners.map(({ seat, look, x, y, dir, inAir, cooldown, rank, score, streak }) => ({ seat, look, x, y, dir, inAir, cooldown, rank, score, streak })) ?? [],
       result,
       secondsToOpen,
       // 화면이 그리는 앞선 판
       at,
-      drawn: play?.ahead.runners.map(({ id, x, y, dir, cooldown, rank }) => ({ ...board.trails.place(id, at), cell: [x, y], dir, cooldown, rank })) ?? [],
+      drawn: seen?.ahead.runners.map(({ id, x, y, dir, cooldown, rank }) => ({ ...board.trails.place(id, at), cell: [x, y], dir, cooldown, rank })) ?? [],
     });
   };
 }

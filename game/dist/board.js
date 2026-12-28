@@ -83,7 +83,7 @@ export class Board {
     // 좌우로 골목 밖을 이만큼(칸) 더 보인다. 구석에 겹친 지도, 글자, 버튼이 가장자리를 달리는 나를 가리지 않게 한다.
     beside = 0;
     eye = { x: 0, y: 0 };
-    // 지금 가운데에 두는 쪽(판의 차례)
+    // 지금 가운데에 두는 쪽(판의 차례). 받은 판을 아직 그리지 않았으면 -1
     watched = 0;
     // 판을 가린 단계(실수). 0이면 다 열렸고 COVER_STEPS면 다 가렸다.
     cover = 0;
@@ -171,18 +171,19 @@ export class Board {
             x += house.w;
         }
     }
+    // 지켜보는 판이면 me가 null이다.
     open(round, me) {
         this.furnish(round.things);
-        this.trails = new Trails(round, me.id);
+        this.trails = new Trails(round, me && me.id);
         this.effects = new Effects(this.trails);
         // 감췄던 버튼이 다시 보이는 때다. 창의 크기가 그대로면 fit이 다시 재지 않는다.
         this.widen();
-        this.watched = me.id;
+        this.watched = me ? me.id : -1;
         this.cover = 0;
         this.staged = false;
         this.wonAt = null;
         this.won = null;
-        this.lead = { ...this.wantedLead(me), below: 0 };
+        this.lead = { ...(me ? this.wantedLead(me) : NO_LEAD), below: 0 };
         this.leadSpeed = { x: 0, y: 0, below: 0 };
     }
     // 사람 없는 골목의 위쪽 끝. 방에 없는 동안 여는 화면의 뒤에 보인다. 창에 맞춘 뒤에 부른다.
@@ -286,24 +287,25 @@ export class Board {
     block(cell, name) {
         this.cells[indexOf(cell)] = this.sprites.named(name);
     }
-    draw({ ahead, firm, me, target, phase, at, now }, seconds) {
+    draw({ ahead, firm, me, target, phase, explained, at, now }, seconds) {
         const fitted = this.fit();
         const turned = this.turnTo(target, seconds);
         const over = phase === "over";
         const watched = ahead.runners[this.watched];
         const spot = this.middle(watched.id, at);
-        const out = fallen(firm.runners[me]);
+        const mine = me === null ? null : firm.runners[me];
+        const steers = mine !== null && !fallen(mine);
         if (over && this.watched === target)
-            this.stage(firm.runners[target], spot, fitted || turned, seconds);
+            this.stage(firm.runners[target], mine !== null, spot, fitted || turned, seconds);
         else {
-            const below = this.hud.bandBelow(phase) / this.zoom / CELL;
+            const below = this.hud.bandBelow(phase, explained) / this.zoom / CELL;
             if (fitted || turned)
                 Object.assign(this.lead, { below });
-            this.moveLead({ ...(out ? NO_LEAD : this.wantedLead(watched)), below }, seconds);
+            this.moveLead({ ...(steers ? this.wantedLead(watched) : NO_LEAD), below }, seconds);
         }
         this.follow(spot);
-        if (!calm.matches)
-            this.shake(firm.runners[me], now);
+        if (mine && !calm.matches)
+            this.shake(mine, now);
         const s = this.screen;
         const { width, height } = s.canvas;
         const running = ahead.runners.filter((r) => !fallen(firm.runners[r.id]));
@@ -318,7 +320,7 @@ export class Board {
         const standing = running.map((r) => ({ r, ...this.rowsOf(r, at), y: this.trails.place(r.id, at).y })).sort((a, b) => a.y - b.y);
         const { from, to } = this.trails.leg(watched.id, Math.floor(at));
         // 고리는 달리는 내 발밑에만 있다.
-        const ringRow = out || over ? Infinity : from.y;
+        const ringRow = steers && !over ? from.y : Infinity;
         for (let y = seen.top; y <= seen.bottom; y++) {
             this.drawRow(y, seen);
             for (const { r, crashed, since } of this.effects.outs)
@@ -389,16 +391,18 @@ export class Board {
                 this.sprites.draw(this.screen, sprite, (x + 0.5) * CELL, (y + 1) * CELL);
         }
     }
-    // 다 가린 프레임에 옮기고 참을 돌려준다. 먼 거리를 훑는 것도, 앞서던 만큼이 한 번에 풀리는 것도 보이지 않는다.
+    // 다 가린 프레임에 옮기고 참을 돌려준다. 받은 판의 첫 프레임에는 가리지 않고 바로 비춘다. 먼 거리를 훑는 것도, 앞서던 만큼이 한 번에 풀리는 것도 보이지 않는다.
     turnTo(target, seconds) {
         const steps = seconds / COVER_STEP_SECONDS;
         if (this.watched === target) {
             this.cover = Math.max(this.cover - steps, 0);
             return false;
         }
-        this.cover = Math.min(this.cover + steps, COVER_STEPS);
-        if (this.cover < COVER_STEPS)
-            return false;
+        if (this.watched >= 0) {
+            this.cover = Math.min(this.cover + steps, COVER_STEPS);
+            if (this.cover < COVER_STEPS)
+                return false;
+        }
         this.watched = target;
         this.lead = { x: 0, y: 0, below: 0 };
         this.leadSpeed = { x: 0, y: 0, below: 0 };
@@ -510,13 +514,13 @@ export class Board {
         this.eye = { x: this.eye.x + x, y: this.eye.y + y };
     }
     // 결과에서 비출 쪽과 그 머리 위의 연승을 판이 비운 자리의 가운데에 둔다. 따라가던 쪽이면 지금 보이는 데서 옮겨 가고, now면 바로 둔다.
-    stage(r, spot, now, seconds) {
+    stage(r, ran, spot, now, seconds) {
         const { width, height } = this.screen.canvas;
         const { h } = this.sprites.named(this.sprites.timed(r.look, "win", 0));
         const foot = (fallen(r) ? CELL / 2 - OUT_LIFT : bodyBelow(0)) * this.zoom;
         const above = r.rank === 1 && r.seat !== null ? this.hud.mark(0).height + this.hud.u : 0;
         const middle = foot - (h * this.zoom + above) / 2;
-        const { x, y } = this.hud.winnerAt;
+        const { x, y } = this.hud.winnerAt(ran);
         const cell = CELL * this.zoom;
         const wanted = { x: (width / 2 - x) / cell, y: (height / 2 + middle - y) / cell, below: 0 };
         if (now) {

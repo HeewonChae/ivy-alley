@@ -4,7 +4,7 @@ import { aheadOf } from "./ahead.ts";
 import { ScreenClock } from "./clock.ts";
 import { aiNamesOf, COUNTDOWN_TICKS, FirmRound, goneBy, looksOf, type States } from "./firm.ts";
 import { Inputs } from "./inputs.ts";
-import type { Move, Round } from "./round.ts";
+import type { Move, Round, Runner } from "./round.ts";
 import {
   ASK_AGAIN_TICKS, CELLS_PER_SECOND, CHECK_EVERY_STEPS, HOLDER_GRACE_TICKS, PING_MAX_MS, PING_MIN_MS, REOPEN_WAIT_TICKS, RESULT_SECONDS,
   ROUND_MAX_STEPS, RUNNERS, TICKS_PER_SECOND, WRITE_STAGGER_TICKS,
@@ -80,11 +80,12 @@ export class Play {
   // 이 판이 끝난 박자와 그때 셈한 다음 판 머리
   endedAt = 0;
   next: RoundHeader | null = null;
-  private readonly seat: number;
+  private readonly seat: number | null;
   // 열에 있는 사람 가운데 나간 사람과 탈락으로 치는 걸음
   private readonly lost: RoundRecord["gone"] = [];
 
-  constructor(header: RoundHeader, row: Player[], roomSeed: number, opensAt: number, seat: number) {
+  // seat는 이 판에 선 내 자리 번호다. 지켜보는 판이면 열에 내 자리가 있어도 null이다.
+  constructor(header: RoundHeader, row: Player[], roomSeed: number, opensAt: number, seat: number | null) {
     this.number = header.number;
     this.firm = new FirmRound(header, row.map((p) => p.seat), roomSeed);
     this.row = row;
@@ -99,8 +100,9 @@ export class Play {
     this.ahead = this.firm.round.copy();
   }
 
+  // 지켜보는 판이면 null
   get me() {
-    return this.firm.round.runners.find((r) => r.seat === this.seat)!;
+    return this.seat === null ? null : this.firm.round.runners.find((r) => r.seat === this.seat)!;
   }
 
   // 나갔거나 자리를 비웠다.
@@ -144,16 +146,21 @@ export class Play {
   }
 }
 
+// 내가 선 판
+export type MyPlay = Play & { readonly me: Runner };
+
 const emptyHeader = (number: number, opensAt: number): RoundHeader => ({ number, opensAt, streak: 0, winner: 0, lines: [] });
 const same = (a: RoundHeader, b: RoundHeader) => String(writeHeader(a)) === String(writeHeader(b));
 
 export class RoundPath {
   // 서 있거나 방금 끝낸 판. 서지 못했으면 null
-  play: Play | null = null;
+  play: MyPlay | null = null;
   // 기록을 받아 지켜보는 판. 서 있는 판과 함께 있지 않다.
   watching: Play | null = null;
   // 끝난 판의 결과. 다음 판이 열리면 null
   result: Result | null = null;
+  // 끊겼다 돌아온 사람이다. 아니면 새로 들어온 사람이다.
+  cameBack = false;
   private readonly room: RoomLike;
   private readonly time: () => number;
   private clock = new ScreenClock();
@@ -196,7 +203,10 @@ export class RoundPath {
     this.passed = passed;
     this.now = room.syncTick;
     // 나감 없이 죽은 앞 페이지의 값이다.
-    if (room.states[room.me]) this.release("앞 페이지의 값이 남아 있다");
+    if (room.states[room.me]) {
+      this.cameBack = true;
+      this.release("앞 페이지의 값이 남아 있다");
+    }
     this.enter();
     room.on("join", ({ seat }) => this.joinedAt.set(seat, this.now));
     room.on("back", (seat) => this.joinedAt.set(seat, this.now));
@@ -209,6 +219,7 @@ export class RoundPath {
     }
     room.on("event", (value, sender) => this.hear(value, sender));
     room.on("resync", () => {
+      this.cameBack = true;
       this.release("다시 붙었다");
       this.enter();
     });
@@ -230,6 +241,11 @@ export class RoundPath {
     });
   }
 
+  // 화면에 보일 판. 서 있는 판이나 지켜보는 판이고, 없으면 null이다.
+  get seen() {
+    return this.play ?? this.watching;
+  }
+
   // 결과가 보이는 동안 다음 판까지 남은 초
   get secondsToOpen() {
     return this.result && Math.ceil(this.ticksToOpen(this.tickedAt) / TICKS_PER_SECOND);
@@ -240,9 +256,9 @@ export class RoundPath {
     return this.result ? this.ticksTo(this.result.opensAt, now) : 0;
   }
 
-  // 서 있는 판의 출발까지 남은 초. 출발할 때까지 1이다.
+  // 보이는 판의 출발까지 남은 초. 출발할 때까지 1이다.
   secondsToStart(now: number) {
-    return Math.max(Math.ceil(this.ticksTo(this.play!.opensAt + COUNTDOWN_TICKS, now) / TICKS_PER_SECOND), 1);
+    return Math.max(Math.ceil(this.ticksTo(this.seen!.opensAt + COUNTDOWN_TICKS, now) / TICKS_PER_SECOND), 1);
   }
 
   // 그 박자까지 남은 박자(실수). 박자와 박자 사이에도 준다. 방의 syncTick은 붙을 때만 바뀌어 쓰지 않는다.
@@ -273,14 +289,14 @@ export class RoundPath {
     return true;
   }
 
-  // 판에 서 있을 때, 그리는 프레임마다 부른다. 화면이 그릴 걸음(실수)을 돌려준다. away면 한동안 그리지 못했다.
+  // 보이는 판이 있을 때, 그리는 프레임마다 부른다. 화면이 그릴 걸음(실수)을 돌려준다. away면 한동안 그리지 못했다.
   look(now: number, seconds: number, away: boolean) {
-    const play = this.play!;
+    const play = this.seen!;
     const { tally } = play;
     if (away) this.clock.jump();
     const running = this.stepAt(play, now) > 0;
     this.clock.moveLead(seconds, running);
-    if (play.me.rank === null) {
+    if (play.me?.rank === null) {
       if (now >= this.pingAt) this.send(play);
       if (running) {
         tally.frames++;
@@ -294,7 +310,7 @@ export class RoundPath {
 
   // 앞선 판을 다시 만든다. passed는 굳은 판 뒤의 걸음마다 그 걸음을 간 판을 받는다.
   foresee(upToStep: number, passed: (round: Round) => void) {
-    const play = this.play!;
+    const play = this.seen!;
     const { me } = this.room;
     const { start, kept } = play.inputs;
     const inputs = { ...play.firm.waiting(this.room.states), [me]: [...kept] };
@@ -438,7 +454,7 @@ export class RoundPath {
     this.watching = null;
     // 이미 돌고 있는 판에는 서지 않는다(멀티플레이 설계 2.6의 "열").
     if (this.roomSeed === null || this.holders().length > 0 || !row.some(({ seat }) => seat === me)) return;
-    this.play = new Play(header, row, this.roomSeed, this.now, me);
+    this.play = new Play(header, row, this.roomSeed, this.now, me) as MyPlay;
     this.send(this.play);
   }
 
@@ -491,6 +507,7 @@ export class RoundPath {
   }
 
   private pushWatching(watching: Play, states: States) {
+    watching.stale = true;
     const { firm } = watching;
     const { steps } = firm;
     firm.tick(states, watching.gone);
@@ -551,7 +568,7 @@ export class RoundPath {
     const from = this.time();
     const { kept } = this;
     const row = record.row.map(({ seat }) => ({ seat, login: null, away: false }));
-    const watching = new Play(emptyHeader(number, record.openedAt), row, roomSeed, record.openedAt, this.room.me);
+    const watching = new Play(emptyHeader(number, record.openedAt), row, roomSeed, record.openedAt, null);
     this.forget();
     this.watching = watching;
     this.passed(watching);

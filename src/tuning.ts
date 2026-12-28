@@ -65,6 +65,8 @@ export const SHAKE_CELLS = 0.3;
 export const SHAKE_SECONDS = 0.25;
 // 탈락한 자리에 이만큼 멈췄다가 살아 있는 쪽으로 옮긴다.
 export const SPECTATE_AFTER_SECONDS = 2;
+// 도는 판에 온 사람에게 구경하는 까닭을 이만큼 보인다.
+export const SPECTATE_REASON_SECONDS = 5;
 // 옮길 때 판을 이만큼에 걸쳐 가리고, 같은 만큼에 걸쳐 연다. 한 단계마다 COVER_STEP_SECONDS다.
 export const COVER_STEPS = 3;
 export const COVER_STEP_SECONDS = 0.05;
