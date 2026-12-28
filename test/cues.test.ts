@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { secondsToBeat } from "../src/cues.ts";
 import { ahead, JUMP_COOLDOWN_STEPS, type Dir } from "../src/round.ts";
 import { fallen } from "../src/trails.ts";
-import { GRID_CELLS, RUNNERS } from "../src/tuning.ts";
+import { CELLS_PER_SECOND, GRID_CELLS, RUNNERS } from "../src/tuning.ts";
 import { movesOf, openField, playOut, Screen } from "./screen.ts";
 
 console.log = console.warn = () => {};
@@ -184,4 +185,9 @@ test("가렸다 돌아온 뒤 밀린 박자가 여러 프레임에 나뉘어 닿
   screen.comeBack(20);
   assert.ok(screen.play.firm.round.runners.filter(fallen).length > before + 1);
   assert.deepEqual(screen.heard, []);
+});
+
+test("음악의 첫 박은 출발 세 걸음 앞에 두고, 그 뒤면 다음의 3으로 나누어떨어지는 걸음에 둔다", () => {
+  const beatOf = (step: number) => Math.round(step + secondsToBeat(step) * CELLS_PER_SECOND);
+  assert.deepEqual([-12.4, -6, -3, -2.9, 0, 0.1, 100.5].map(beatOf), [-3, -3, -3, 0, 0, 3, 102]);
 });

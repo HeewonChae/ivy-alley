@@ -1,6 +1,6 @@
 import { Board } from "./board.ts";
 import { listen } from "./controls.ts";
-import { Cues, Quiet } from "./cues.ts";
+import { Cues, Quiet, secondsToBeat } from "./cues.ts";
 import { Downloads } from "./downloads.ts";
 import { controlsText, Hud, type Phase } from "./hud.ts";
 import { bestWith, News } from "./news.ts";
@@ -25,6 +25,8 @@ declare global {
 
 const byId = (id: string) => document.getElementById(id)!;
 const jumpButton = byId("jump");
+// 음악의 첫 박을 이만큼 앞서 예약한다. 프레임이 이보다 늦으면 다음 박에 둔다.
+const MUSIC_AHEAD_SECONDS = 0.1;
 // 이 방문의 내 최고 점수
 let best = 0;
 
@@ -125,6 +127,7 @@ function start(room: RoomLike) {
     if (play && play !== shown) {
       at = 0;
       jumpButton.hidden = false;
+      speaker.lowerMusic(false);
       board.open(play.firm.round, play.me);
       spectator = new Spectator(play.me.id);
       news = new News(play);
@@ -135,7 +138,10 @@ function start(room: RoomLike) {
       const now = performance.now() / 1000;
       board.settle(play.firm.round, play.gone);
       news.settle(now);
-      if (fallen(play.me)) endRun();
+      if (fallen(play.me)) {
+        endRun();
+        speaker.lowerMusic(true);
+      }
       if (play.next) logPlay(play, path.roundTripMs, board.trails.corrections);
     }
     shown = play;
@@ -151,6 +157,7 @@ function start(room: RoomLike) {
   room.on("resync", () => show(path));
   room.on("close", (reason) => {
     over.abort();
+    speaker.stopMusic();
     byId("hud").hidden = byId("ground").hidden = true;
     hud.drawResult(null, false, best, 0);
     hud.drawSound(speaker.on, false);
@@ -179,10 +186,13 @@ function start(room: RoomLike) {
     const { play } = path;
     if (!play) {
       board.fit();
+      speaker.startMusic(now);
       return path.result;
     }
     const away = seconds > AWAY_SECONDS;
     at = path.look(now, seconds, away);
+    const wait = secondsToBeat(path.stepAt(play, now));
+    if (wait < MUSIC_AHEAD_SECONDS) speaker.startMusic(now + wait * 1000);
     const { round, steps } = play.firm;
     const step = Math.max(Math.floor(at), steps);
     if (play.stale || step !== play.aheadSteps || away) board.foresee(round, at, away, (passed) => path.foresee(step, passed));
@@ -234,6 +244,7 @@ const board = new Board(byId("board") as HTMLCanvasElement, hud, sprites);
 const files = new Downloads();
 const opening = new Opening(board, hud, art, sprites, files);
 await loadAll();
+speaker.loadMusic();
 await opening.wait("게임 참여");
 await enter();
 
@@ -251,7 +262,7 @@ async function loadAll() {
   }
 }
 
-// 여는 화면에 보일 것부터 받는다. 소리는 기다리지 않는다.
+// 여는 화면에 보일 것부터 받는다. 효과음은 기다리지 않는다.
 async function load() {
   const describe = (to: Sprites, name: string) => files.take(`sprites/${name}.json`, async (file) => to.describe(JSON.parse(await file.text()) as Atlas));
   const sheet = (to: Sprites, file: string) => files.take(`sprites/${file}`, async (blob) => to.unpack(file, await createImageBitmap(blob)));

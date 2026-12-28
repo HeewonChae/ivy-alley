@@ -2,7 +2,7 @@
 
 A browser game for up to ten players. You never stop running, and an ivy-covered wall rises on every cell you leave behind. Crash into a wall and you are out. The last one still running wins the round.
 
-It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no private room, solo mode or music yet. All text in the game is Korean.
+It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no private room or solo mode yet. All text in the game is Korean.
 
 ## Rules
 
@@ -53,6 +53,7 @@ Forkomos publishes the `game/` folder as it is and does not build it. Commit `ga
 
 | What | License |
 |---|---|
-| Code, game art, sound, the cover and the preview video in `media/`, and everything not listed below | [MIT](LICENSE) |
+| Code, game art, sound effects, the cover and the preview video in `media/`, and everything not listed below | [MIT](LICENSE) |
+| The background music, `game/sounds/music.m4a`. It is AI-generated: made with the music model [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5), then edited in code | [MIT](LICENSE) |
 | The font in `game/fonts/`: Pretendard SemiBold 1.3.9 by Kil Hyung-jin, from [orioncactus/pretendard](https://github.com/orioncactus/pretendard/releases/tag/v1.3.9) | [SIL Open Font License 1.1](game/fonts/Pretendard-LICENSE.txt) |
 | `docs/` | All rights reserved. You may read it, but not copy, change or reuse it. See [docs/README.md](docs/README.md) |

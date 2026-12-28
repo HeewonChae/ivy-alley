@@ -2,6 +2,7 @@
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
+| Enter a room, on the opening screen | `Enter` or click the button | Tap the button |
 | Choose which way to run, before the start | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
 | Turn | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
 | Jump over walls | `Space` or click the jump button | Tap the jump button |
@@ -10,7 +11,7 @@
 
 ## Tools
 
-Claude Code (Opus 5.6 and Fable 5.2, high effort), TypeScript
+Claude Code (Opus 5.6 and Fable 5.2, high effort), TypeScript, ACE-Step 1.5 (background music)
 
 ## Prompt
 
@@ -35,7 +36,7 @@ The build must:
 
 **Turns that arrive on time.** If a turn counts only when it comes back from the room, it is late. In our simulation, with motion drawn smoothly between ticks, half of the turns or more were a cell late at a 50 ms round trip, and almost all of them at 150 ms. So `Inputs.ask` in `src/inputs.ts` sends each turn with the step it is meant for, and `ScreenClock` in `src/clock.ts` draws ahead of the last tick by the measured round trip plus a margin. In the same simulation 97% or more were on time up to 300 ms.
 
-**Two copies of the round.** `FirmRound` in `src/firm.ts` only moves when a tick arrives. Crashes, points and ranks come from it, so they never flip back. `aheadOf` in `src/ahead.ts` copies it and runs it a few steps further, for drawing only. When another player's turn changes that guess, `Trails.correct` slides them to the right place over one step.
+**Two copies of the round.** `FirmRound` in `src/firm.ts` only moves when a tick arrives. Crashes, points and ranks come from it, so they never flip back. `aheadOf` in `src/ahead.ts` copies it and runs it a few steps further, only for what you see and hear at once: runners, walls, turns, jumps and landings. When another player's turn changes that guess, `Trails.correct` slides them to the right place over one step.
 
 **What we dropped.** We compared two other ways in the same simulation. Rolling back to apply late turns brought runners who were already out back to life. Drawing only your own runner ahead showed the walls of others too late to avoid.
 
@@ -48,4 +49,4 @@ The build must:
 **What a fork could try.**
 - Change `src/tuning.ts` first: `GRID_CELLS`, `VIEW_CELLS`, `AI_ORDER`. `TICKS_PER_SECOND` must match `data-rooms-tick` in `game/index.html`.
 - Let people who join late watch the round. They only see a waiting message now. A browser that has the round could send them the seed and all turns so far.
-- Add private rooms, a solo mode and music.
+- Add private rooms and a solo mode.
