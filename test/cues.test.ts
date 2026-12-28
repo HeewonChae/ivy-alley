@@ -187,7 +187,7 @@ test("가렸다 돌아온 뒤 밀린 박자가 여러 프레임에 나뉘어 닿
   assert.deepEqual(screen.heard, []);
 });
 
-test("음악의 첫 박은 출발 세 걸음 앞에 두고, 그 뒤면 다음의 3으로 나누어떨어지는 걸음에 둔다", () => {
+test("음악의 첫 박은 달리기 시작하는 걸음 1의 세 걸음 앞에 두고, 그 뒤면 3으로 나누어 1이 남는 다음 걸음에 둔다", () => {
   const beatOf = (step: number) => Math.round(step + secondsToBeat(step) * CELLS_PER_SECOND);
-  assert.deepEqual([-12.4, -6, -3, -2.9, 0, 0.1, 100.5].map(beatOf), [-3, -3, -3, 0, 0, 3, 102]);
+  assert.deepEqual([-12.4, -5, -2, -1.9, 1, 1.1, 100.5].map(beatOf), [-2, -2, -2, 1, 1, 4, 103]);
 });

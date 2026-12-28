@@ -11,7 +11,7 @@
 
 ## Tools
 
-Claude Code (Opus 5.6 and Fable 5.2, high effort), TypeScript, ACE-Step 1.5 (background music)
+Claude Code (Opus 5.6 and Fable 5.2, high effort), TypeScript, ACE-Step 1.5 (AI-generated background music)
 
 ## Prompt
 
