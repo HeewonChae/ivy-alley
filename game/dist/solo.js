@@ -14,7 +14,6 @@ export class SoloRoom {
     tick = 0;
     // 박자 0의 때
     zeroAt;
-    timer = 0;
     left = false;
     // 다음 박자에 돌려줄 공유 값과, 키마다 마지막으로 쓴 상태 값
     coming = [];
@@ -38,16 +37,15 @@ export class SoloRoom {
     on(name, heard) {
         (this.heard[name] ??= []).push(heard);
     }
-    // 그만둔다. 방이 닫힐 때와 같이 알린다.
+    // 그만둔다. 방이 닫힐 때와 같이 알리고, 그 뒤로는 아무것도 알리지 않는다.
     leave() {
         if (this.left)
             return;
         this.left = true;
-        clearTimeout(this.timer);
         this.emit("close", "left");
     }
     wait() {
-        this.timer = setTimeout(() => this.catchUp(), this.zeroAt + (this.tick + 1) * TICK_MS - this.time());
+        setTimeout(() => this.catchUp(), this.zeroAt + (this.tick + 1) * TICK_MS - this.time());
     }
     // 지난 시간만큼 박자를 낸다. 타이머가 늦었으면 밀린 것을 한꺼번에 낸다.
     catchUp() {
@@ -56,7 +54,7 @@ export class SoloRoom {
         if (due - this.tick > SOLO_BEHIND_TICKS)
             this.skip(now);
         else
-            while (!this.left && this.tick < due)
+            while (this.tick < due)
                 this.step();
         if (!this.left)
             this.wait();
@@ -78,6 +76,8 @@ export class SoloRoom {
         this.emit("resync");
     }
     emit(name, ...values) {
+        if (this.left && name !== "close")
+            return;
         for (const heard of this.heard[name] ?? [])
             heard(...values);
     }

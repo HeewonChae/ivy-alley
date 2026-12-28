@@ -19,7 +19,6 @@ export class SoloRoom implements RoomLike {
   private tick = 0;
   // 박자 0의 때
   private zeroAt: number;
-  private timer = 0;
   private left = false;
   // 다음 박자에 돌려줄 공유 값과, 키마다 마지막으로 쓴 상태 값
   private readonly coming: [key: number, value: Uint8Array][] = [];
@@ -49,16 +48,15 @@ export class SoloRoom implements RoomLike {
     (this.heard[name] ??= []).push(heard);
   }
 
-  // 그만둔다. 방이 닫힐 때와 같이 알린다.
+  // 그만둔다. 방이 닫힐 때와 같이 알리고, 그 뒤로는 아무것도 알리지 않는다.
   leave() {
     if (this.left) return;
     this.left = true;
-    clearTimeout(this.timer);
     this.emit("close", "left");
   }
 
   private wait() {
-    this.timer = setTimeout(() => this.catchUp(), this.zeroAt + (this.tick + 1) * TICK_MS - this.time());
+    setTimeout(() => this.catchUp(), this.zeroAt + (this.tick + 1) * TICK_MS - this.time());
   }
 
   // 지난 시간만큼 박자를 낸다. 타이머가 늦었으면 밀린 것을 한꺼번에 낸다.
@@ -66,7 +64,7 @@ export class SoloRoom implements RoomLike {
     const now = this.time();
     const due = Math.floor((now - this.zeroAt) / TICK_MS);
     if (due - this.tick > SOLO_BEHIND_TICKS) this.skip(now);
-    else while (!this.left && this.tick < due) this.step();
+    else while (this.tick < due) this.step();
     if (!this.left) this.wait();
   }
 
@@ -89,6 +87,7 @@ export class SoloRoom implements RoomLike {
   }
 
   private emit(name: string, ...values: unknown[]) {
+    if (this.left && name !== "close") return;
     for (const heard of this.heard[name] ?? []) heard(...values);
   }
 }

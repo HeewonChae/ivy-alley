@@ -38,7 +38,8 @@ class Alone {
   readonly path: RoundPath;
   // 닿은 박자
   readonly ticks: number[] = [];
-  resyncs = 0;
+  // 방이 알린 것의 이름
+  readonly told: string[] = [];
   readonly results: Result[] = [];
   // 판이 열린 박자에 하는 일
   arrange: (play: Play) => void = () => {};
@@ -55,10 +56,8 @@ class Alone {
       if (result && result !== this.results.at(-1)) this.results.push(result);
       assert.equal(this.path.away, false);
     });
-    this.room.on("resync", () => {
-      this.resyncs++;
-      assert.equal(this.path.away, false);
-    });
+    this.room.on("resync", () => assert.equal(this.path.away, false));
+    for (const name of ["shared", "tick", "resync", "close"]) this.room.on(name, () => this.told.push(name));
   }
 
   // 타이머가 제때 온다.
@@ -68,7 +67,7 @@ class Alone {
       mock.timers.tick(1);
     }
   }
-  // 브라우저가 게임을 멈췄다. 시계만 가고 타이머는 오지 않는다.
+  // 시계만 가고 타이머는 오지 않는다.
   stall(ms: number) {
     this.now += ms;
   }
@@ -230,7 +229,7 @@ test("타이머가 10초 오지 않다 오면 밀린 박자가 한꺼번에 나�
   const play = alone.path.play!;
   const before = alone.ticks.length;
   alone.stall(10_000);
-  // 처음 온 타이머 하나가 밀린 것을 모두 내고 다음 것을 한 번 건다. 박자마다 걸면 가린 탭에서는 타이머가 1초에 한 번이라 점점 밀린다.
+  // 처음 온 타이머 하나가 밀린 것을 모두 내고 다음 것을 한 번 건다. 박자마다 걸면 타이머가 드물게 올 때 점점 밀린다.
   const waits = mock.method(globalThis, "setTimeout");
   while (alone.ticks.length === before) alone.run(1);
   const armed = waits.mock.callCount();
@@ -245,14 +244,15 @@ test("타이머가 10초 오지 않다 오면 밀린 박자가 한꺼번에 나�
   assert.deepEqual([play.firm.steps, play.firm.round.checksum()], [seen.path.play!.firm.steps, seen.path.play!.firm.round.checksum()]);
 });
 
-test("가린 탭처럼 타이머가 1초마다 오면 60초가 지나도 하던 판이 버려지지 않고, 멈추지 않은 판과 합이 같다", () => {
+test("타이머가 1초마다 오면 60초가 지나도 하던 판이 버려지지 않고, 멈추지 않은 판과 합이 같다", () => {
   const alone = running(20261227);
   const before = alone.ticks.length;
   for (let i = 0; i < 60; i++) {
     alone.stall(1000);
     mock.timers.tick(100);
   }
-  assert.deepEqual([alone.resyncs, alone.ticks.length - before], [0, 600]);
+  assert.equal(alone.ticks.length - before, 600);
+  assert.ok(!alone.told.includes("resync"));
   const seen = running(20261227);
   seen.run(60_000);
   const stateOf = ({ path }: Alone) => [path.play!.number, path.play!.firm.steps, path.play!.firm.round.checksum()];
@@ -317,52 +317,54 @@ test("씨앗이나 첫 판 머리가 돌아오기 전에 20초를 멈춰도 새 
   }
 });
 
-// 그만두고, 그 뒤에 또 닫혔다고 하거나 타이머를 걸면 적는다.
-function leave({ room }: Alone) {
-  const later: string[] = [];
+// 그만두고, 그때부터 알린 것과 건 타이머를 told에 적는다.
+function leave({ room, told }: Alone) {
+  told.length = 0;
+  mock.method(globalThis, "setTimeout", () => told.push("timer"));
   room.leave();
-  room.on("close", () => later.push("close"));
-  mock.method(globalThis, "setTimeout", () => later.push("timer"));
-  return later;
 }
 
 test("그만두면 방이 닫힌 것으로 알리고, 시간이 얼마나 지나도 박자가 더 나지 않는다", () => {
   const alone = running();
   const reasons: string[] = [];
   alone.room.on("close", (reason: string) => reasons.push(reason));
-  const before = alone.ticks.length;
-  let later: string[] = [];
-  assert.deepEqual(warned(() => (later = leave(alone))), ["방이 닫혔다: left"]);
+  assert.deepEqual(warned(() => leave(alone)), ["방이 닫혔다: left"]);
   assert.deepEqual([reasons, alone.path.play, alone.path.result], [["left"], null, null]);
   alone.stall(20_000);
   alone.run(3000);
-  assert.deepEqual([alone.ticks.length, alone.resyncs, later], [before, 0, []]);
+  assert.deepEqual(alone.told, ["close"]);
 });
 
-for (const [when, name, stalled, ticks] of [
-  ["박자를 듣다", "tick", 0, 6],
-  ["밀린 박자를 한꺼번에 내다 첫 박자에서", "tick", 10_000, 6],
-  ["다시 붙은 것을 듣다", "resync", 20_000, 5],
+for (const [when, name, stalled] of [
+  ["박자를 듣다", "tick", 0],
+  ["밀린 박자를 한꺼번에 내다 첫 박자에서", "tick", 10_000],
+  ["공유 값 둘 가운데 첫째를 듣다", "shared", 0],
+  ["다시 붙은 것을 듣다", "resync", 20_000],
 ] as const) {
-  test(`${when} 그만둬도 박자도 타이머도 더 없다`, () => {
+  test(`${when} 그만두면 닫힌 것만 알리고 타이머를 걸지 않는다`, () => {
     const alone = new Alone();
     alone.run(500);
-    let later: string[] | null = null;
-    alone.room.on(name, () => (later ??= leave(alone)));
+    alone.room.setShared(2, Uint8Array.of(1));
+    alone.room.setShared(3, Uint8Array.of(1));
+    let left = false;
+    alone.room.on(name, () => {
+      if (!left) leave(alone);
+      else alone.told.push("또 들음");
+      left = true;
+    });
     alone.stall(stalled);
     warned(() => alone.run(3000));
-    assert.deepEqual([alone.ticks.length, later], [ticks, []]);
+    assert.deepEqual([left, alone.told], [true, ["close"]]);
   });
 }
 
-test("두 번 그만둬도 닫힌 것은 한 번만 알린다", () => {
+test("닫힌 것을 듣다 또 그만둬도, 그 뒤에 또 그만둬도 닫힌 것은 한 번만 알린다", () => {
   const alone = new Alone();
-  let closed = 0;
-  alone.room.on("close", () => closed++);
+  alone.room.on("close", () => alone.room.leave());
   alone.run(500);
   warned(() => {
     alone.room.leave();
     alone.room.leave();
   });
-  assert.equal(closed, 1);
+  assert.equal(alone.told.filter((name) => name === "close").length, 1);
 });
