@@ -251,7 +251,8 @@ export class RoundPath {
     play.stale = false;
   }
 
-  private stepAt({ opensAt }: Play, now: number) {
+  // 화면의 걸음. 출발 앞에서는 0보다 작다.
+  stepAt({ opensAt }: Play, now: number) {
     return ((this.clock.tickAt(now) - opensAt - COUNTDOWN_TICKS) * CELLS_PER_SECOND) / TICKS_PER_SECOND;
   }
 

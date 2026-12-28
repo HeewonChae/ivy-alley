@@ -4,10 +4,20 @@ import type { Play } from "./path.ts";
 import { JUMP_COOLDOWN_STEPS } from "./round.ts";
 import type { Sound } from "./speaker.ts";
 import type { Trails } from "./trails.ts";
-import { AWAY_SECONDS } from "./tuning.ts";
+import { AWAY_SECONDS, CELLS_PER_SECOND } from "./tuning.ts";
 
 // 남의 뜀은 지난 뒤에 알 수도 있어 이만큼 되돌아본다.
 const LATE_JUMP_STEPS = 3;
+// 음악의 한 박
+const BEAT_STEPS = 3;
+// 달리기 시작하고 출발 소리가 나는 걸음
+const START_STEP = 1;
+
+// 화면의 걸음에서 음악의 첫 박을 둘 걸음까지 남은 초. 왕복은 출발에 가까울수록 잘 재어져 있어, 출발의 한 박 앞보다 일찍 두지 않는다.
+export function secondsToBeat(step: number) {
+  const beats = Math.max(Math.ceil((step - START_STEP) / BEAT_STEPS), -1);
+  return (START_STEP + beats * BEAT_STEPS - step) / CELLS_PER_SECOND;
+}
 
 // 한동안 그리지 못했다 돌아온 뒤 잠깐 소리를 내지 않는다. 판이 바뀌어도 이어지게 방에 하나 둔다. 때는 초다.
 export class Quiet {
