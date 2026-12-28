@@ -10,22 +10,23 @@
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
 body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: #1f3f36; color: #fff6dc; font: 600 clamp(15px, 4.5vmin, 24px)/1.3 Pretendard, system-ui, sans-serif;
+  background: #1f3f36;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 #board { position: fixed; inset: 0; width: 100%; height: 100%; }
 /* 자리와 크기는 src/hud.ts가 정한다. */
-#hud canvas, #hud button, #sound, #card, #again, #result, #time, #away { position: fixed; }
+#hud canvas, #hud button, #sound, #card, #logo, #home, #start, #result, #time, #away { position: fixed; }
 /* 결과의 판보다 앞이고 가림막보다 뒤다. */
 #sound, #veil { z-index: 1; }
-/* 판이 없는 동안의 민바닥과, 연결이 끊긴 동안의 가림막 */
-#ground, #veil { position: fixed; inset: 0; }
-#ground { background: inherit; }
+/* 판이 없는 동안의 민바닥, 연결이 끊긴 동안의 가림막, 여는 화면에서 빈 골목을 가리는 것 */
+#ground, #veil, #scrim { position: fixed; inset: 0; }
+#ground, #scrim { background: #1f3f36; }
 #veil { background: rgba(31, 63, 54, 0.72); }
-#hud button, #sound, #again { padding: 0; border: 0; outline: none; background: none; touch-action: none; }
-#hud button canvas, #sound canvas, #again canvas { position: absolute; }
-#prev:focus-visible, #next:focus-visible, #again:focus-visible, #sound:focus-visible canvas { outline: calc(2 * var(--u)) solid #25423a; outline-offset: calc(2 * var(--u)); }
-#message { position: fixed; inset: 10px 10px auto; width: fit-content; margin: 0 auto; padding: 0.3em 0.6em; background: rgba(43, 29, 24, 0.72); font-size: 1.3em; }
+#hud button, #sound, #start { padding: 0; border: 0; outline: none; background: none; touch-action: none; }
+#hud button canvas, #sound canvas, #start canvas { position: absolute; }
+/* 누르는 동안 안의 그림이 바뀌어도 누름이 버튼에 남게 한다. */
+#start canvas { pointer-events: none; }
+#prev:focus-visible, #next:focus-visible, #start:focus-visible, #sound:focus-visible canvas { outline: calc(2 * var(--u)) solid #25423a; outline-offset: calc(2 * var(--u)); }
 </style>
 </head>
 <body>
@@ -43,10 +44,15 @@ body {
 <button id="next" type="button" aria-label="다음 사람 보기" hidden><canvas></canvas></button>
 <button id="jump" type="button" tabindex="-1" aria-label="담 넘기"><canvas id="jump-face"></canvas></button>
 </div>
-<div id="ground"><canvas id="card" hidden></canvas><button id="again" type="button" aria-label="다시 들어가기" hidden><canvas></canvas></button></div>
+<div id="ground" hidden><canvas id="card" hidden></canvas></div>
+<div id="opening">
+<div id="scrim"></div>
+<canvas id="logo" role="img" aria-label="담쟁이 골목"></canvas>
+<canvas id="home" hidden></canvas>
+<button id="start" type="button" hidden disabled><canvas></canvas></button>
+</div>
 <canvas id="result" hidden></canvas>
 <canvas id="time" hidden></canvas>
-<div id="message">불러오고 있어요</div>
 <div id="veil" hidden><canvas id="away"></canvas></div>
 <script src="sdk/v1.js" data-rooms="10" data-rooms-tick="10"></script>
 <script type="module" src="dist/main.js"></script>

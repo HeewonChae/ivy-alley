@@ -1,7 +1,7 @@
-// 판 위에 겹치는 화면(DESIGN.md의 "Play", "Spectate", "Result", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
-import { jumpFilled, measure, placeResult } from "./layout.js";
+// 판 위에 겹치는 화면(DESIGN.md의 "Home", "Play", "Spectate", "Result", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
+import { jumpFilled, measure, placeHome, placeResult } from "./layout.js";
 import { layer } from "./sprites.js";
-import { ACTION, ACTION_DARK, BAR_TRACK, INK, LINE, MINE, NIGHT, ON_ACTION, ON_SPENT, RESULT_SECONDS, RUNNERS, STEP_MS, TICKS_PER_SECOND, VALUE, } from "./tuning.js";
+import { ACTION, ACTION_DARK, ACTION_DOWN, BAR_TRACK, INK, LINE, MINE, NIGHT, ON_ACTION, ON_SPENT, PAPER, RESULT_SECONDS, RUNNERS, SPENT, STEP_MS, TICKS_PER_SECOND, VALUE, WARN, } from "./tuning.js";
 // 아래의 길이는 모두 u다.
 const TEXT = 12;
 const BIG = 24;
@@ -35,8 +35,10 @@ const SITE_CORNER = 52;
 const SWITCH = { side: 44, face: 52, portrait: 32, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
 // 소리 버튼의 그림은 side×side고, 그 가운데에 두고 누르는 넓이는 target×target이다. icon은 그림의 위 끝에서 아이콘까지다.
 const TOOL = { side: 28, target: 44, icon: 5 };
-// 안내 판의 주요 버튼. 높이와 낮은 단에서의 높이, 글과의 사이, 글의 가운데를 셈할 때 빼는 아래의 그늘이다.
-const PRIMARY = { height: 52, short: 44, gap: 6, shade: 3 };
+// 여는 화면의 버튼. 글과의 사이, 글의 가운데를 셈할 때 빼는 아래의 그늘, 쓸 수 없을 때 글을 내리는 만큼이다.
+const START = { gap: 8, shade: 3, spentDrop: 1 };
+// 그림을 받지 못했을 때 그림 대신 칠하는 색
+const FLAT = { panel: PAPER, "button-primary": ACTION, "button-primary-pressed": ACTION_DOWN, "button-disabled": SPENT };
 // flame은 불꽃의 오른쪽 끝이다.
 const MARK = { height: 16, base: 14, digit: 10, flame: 11 };
 // 결과의 줄. 등수의 오른쪽 끝(rank), 얼굴, 이름은 판의 왼쪽 끝에서 재고, 점수의 칸은 숫자 여섯과 한 자를 비운 폭이다. mine은 내 줄의 바탕이 판의 끝에서 떨어진 만큼과 왼쪽 막대의 폭이다.
@@ -45,7 +47,6 @@ const LIST = { rank: 32, face: 38, name: 60, score: 7 * DIGIT * TEXT, mine: 3 };
 const APART = { icon: 4, streak: 2, face: 6, part: 10, bar: 8 };
 const BAR = { height: 6, least: 8 };
 const TIME_HEIGHT = 14;
-const FONT_SECONDS = 8;
 const spectating = (phase) => phase === "out" || phase === "watch";
 const byId = (id) => document.getElementById(id);
 const canvasOf = (id) => byId(id);
@@ -53,16 +54,6 @@ export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const keys = matchMedia("(hover: hover) and (pointer: fine)");
 const ruler = layer();
 export const controlsText = () => (keys.matches ? "방향키로 꺾고, 스페이스로 담을 넘어요" : "밀어서 꺾고, 버튼으로 담을 넘어요");
-// 받지 못하면 기기의 글꼴로 간다. 늦게 와서 두 글꼴이 섞이지 않게, 다 받은 뒤에만 쓴다.
-export async function loadFont() {
-    try {
-        const answer = await fetch("fonts/Pretendard-SemiBold.woff2", { signal: AbortSignal.timeout(FONT_SECONDS * 1000) });
-        document.fonts.add(await new FontFace("Pretendard", await answer.arrayBuffer(), { weight: "600" }).load());
-    }
-    catch (error) {
-        console.warn(`글꼴을 받지 못했다: ${error}`);
-    }
-}
 const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
 // 글 한 줄. 캔버스에는 숫자의 폭을 같게 하는 설정이 없어 숫자는 한 자씩 놓는다. edge는 글자의 바깥으로 1u 두르는 테두리의 색이다.
 function line(words, u, size = TEXT, edge = "") {
@@ -131,7 +122,7 @@ export class Hud {
     marks = new Map();
     jump = byId("jump");
     sound = byId("sound");
-    again = byId("again");
+    start = byId("start");
     switches = [
         { button: byId("prev"), toward: -1, icon: "icon-prev", key: "←" },
         { button: byId("next"), toward: 1, icon: "icon-next", key: "→" },
@@ -152,9 +143,10 @@ export class Hud {
     // 결과의 판의 자리. 판이 보일 때와 판 없이 볼 때
     places = { board: placeResult(1, 1, 1, true), bare: placeResult(1, 1, 1, false) };
     resultDrawn = null;
+    home = placeHome(1, 1, 1, this.inset);
     constructor(art) {
         this.art = art;
-        for (const button of [this.jump, this.sound, this.again, ...this.switches.map(({ button }) => button)]) {
+        for (const button of [this.jump, this.sound, this.start, ...this.switches.map(({ button }) => button)]) {
             button.addEventListener("pointerdown", (e) => this.presses.set(e.pointerId, button));
         }
         for (const name of ["pointerup", "pointercancel"])
@@ -182,6 +174,7 @@ export class Hud {
         this.inset = { left: inset("Left"), top: inset("Top"), right: inset("Right"), bottom: inset("Bottom") };
         this.tier = measure(width, height, devicePixelRatio);
         this.places = { board: placeResult(width, height, devicePixelRatio, true), bare: placeResult(width, height, devicePixelRatio, false) };
+        this.home = placeHome(width, height, devicePixelRatio, this.inset);
         const { EDGE, MAP, JUMP_PAD } = this.tier;
         const u = this.u = this.tier.u;
         this.band = this.inset.top + BAND * u;
@@ -217,27 +210,68 @@ export class Hud {
         this.drawGuide(play, phase === "run" && waiting, myHeight);
         this.drawJump(Math.floor(JUMP_SIZE * jumpFilled(play.ahead.runners[play.me.id], at - play.aheadSteps)));
     }
-    // 판이 없을 때 가운데에 놓는 판. 첫 줄이 큰 글이다. null이면 감춘다. again이면 글 아래에 "다시 들어가기"를 둔다.
-    drawCard(lines, again = false) {
+    drawLogo() {
+        const canvas = canvasOf("logo");
+        if (this.same(canvas, ""))
+            return;
+        const { image } = this.art.named("logo");
+        this.size(canvas, this.home.logo.x, this.home.logo.y, image.width, image.height);
+        canvas.getContext("2d").drawImage(image, 0, 0);
+    }
+    // 여는 화면의 판과 버튼. label이 null이면 감춘다. filled는 버튼이 왼쪽부터 찬 만큼(0~1)이고, 다 차야 누를 수 있다. waits면 글 뒤에 "…"이 돈다.
+    drawStart(label, filled, waits, reason, now) {
+        const { start, u, home: { x, w, pad, button, top } } = this;
+        const card = canvasOf("home");
+        card.hidden = start.hidden = label === null;
+        start.disabled = filled < 1;
+        const long = w - 2 * pad;
+        const green = Math.floor(long * filled);
+        const pressed = this.pressing(start) && !start.disabled;
+        const dots = waits ? this.dotsAt(now) : 0;
+        if (label === null || this.same(card, `${label} ${dots} ${green} ${pressed} ${reason?.title} ${reason?.why}`))
+            return;
+        start.setAttribute("aria-label", label);
+        const rows = reason ? [...this.broken(reason.why ?? "", long * u), line([[reason.next, INK]], u)] : [];
+        const above = pad + (reason ? BIG_ROW + GAP + rows.length * ROW + START.gap : 0);
+        const h = above + button + pad;
+        const y = top(h);
+        const g = this.panel(card, "panel", x, y, w, h);
+        if (reason) {
+            const title = line([[reason.title, INK]], u, BIG);
+            title.write(g, (w * u - title.width) / 2, (pad + BIG_ROW / 2) * u);
+            rows.forEach(({ width, write }, i) => write(g, (w * u - width) / 2, (pad + BIG_ROW + GAP + (i + 0.5) * ROW) * u));
+        }
+        const face = start.firstElementChild;
+        this.put(start, x + pad * u, y + above * u, long * u, button * u);
+        this.size(face, 0, 0, long * u, button * u);
+        const b = face.getContext("2d");
+        const paint = (name, color, drop, from, to) => {
+            const text = waits ? this.dotted(label, color, dots) : line([[label, color]], u, BIG);
+            b.save();
+            b.beginPath();
+            b.rect(from * u, 0, (to - from) * u, button * u);
+            b.clip();
+            this.frame(b, name, long, button);
+            text.write(b, (long * u - text.width) / 2, ((button - START.shade) / 2 + drop) * u);
+            b.restore();
+        };
+        paint("button-disabled", ON_SPENT, START.spentDrop, green, long);
+        paint(pressed ? "button-primary-pressed" : "button-primary", ON_ACTION, pressed ? PRESS_DROP : 0, 0, green);
+    }
+    // room(기기의 픽셀)보다 긴 글은 문장마다 줄을 바꾼다.
+    broken(text, room) {
+        if (text === "")
+            return [];
+        const row = (part) => line([[part, WARN]], this.u);
+        return row(text).width <= room ? [row(text)] : text.replace(". ", ".\n").split("\n").map(row);
+    }
+    // 판이 없을 때 가운데에 놓는 판. 첫 줄이 큰 글이다. null이면 감춘다.
+    drawCard(lines) {
         const card = canvasOf("card");
         card.hidden = lines === null;
-        this.again.hidden = !again;
-        const pressed = this.pressing(this.again);
-        if (!lines || this.same(card, `${again} ${pressed} ${lines.join("\n")}`))
+        if (!lines || this.same(card, lines.join("\n")))
             return;
-        const { u } = this;
-        const high = this.tier.short ? PRIMARY.short : PRIMARY.height;
-        const { x, y, wide } = this.centerPanel(card, lines.map((text, i) => line([[text, INK]], u, i === 0 ? BIG : TEXT)), again ? PRIMARY.gap + high : 0);
-        if (!again)
-            return;
-        const w = wide - 2 * PAD_SIDE;
-        const face = this.again.firstElementChild;
-        this.put(this.again, x + PAD_SIDE * u, y + PRIMARY.gap * u, w * u, high * u);
-        this.size(face, 0, 0, w * u, high * u);
-        const g = face.getContext("2d");
-        this.frame(g, pressed ? "button-primary-pressed" : "button-primary", w, high);
-        const { width, write } = line([["다시 들어가기", ON_ACTION]], u, BIG);
-        write(g, (w * u - width) / 2, ((high - PRIMARY.shade) / 2 + (pressed ? PRESS_DROP : 0)) * u);
+        this.centerPanel(card, lines.map((text, i) => line([[text, INK]], this.u, i === 0 ? BIG : TEXT)));
     }
     // 결과의 판. best는 내 최고 점수, left는 다음 판까지 남은 박자(실수)다. 판 없이 보는 결과에는 내 결과의 줄이 없다.
     drawResult(result, onBoard, best, left) {
@@ -357,15 +391,23 @@ export class Hud {
         const { image } = this.art.named(on ? "icon-sound" : "icon-sound-off");
         g.drawImage(image, ((TOOL.side - ICON) / 2) * u, (TOOL.icon + (pressed ? PRESS_DROP : 0)) * u);
     }
-    // 연결이 끊긴 동안의 안내. "…"은 STEP_MS의 여섯 단마다 점 하나씩 는다. now는 밀리초다.
+    // 연결이 끊긴 동안의 안내. now는 밀리초다.
     drawAway(away, now) {
         byId("veil").hidden = !away;
         const card = canvasOf("away");
-        const dots = calm.matches ? 3 : (Math.floor(now / (DOT_STEPS * STEP_MS)) % 3) + 1;
+        const dots = this.dotsAt(now);
         if (!away || this.same(card, `${dots}`))
             return;
+        this.centerPanel(card, [this.dotted("다시 연결하고 있어요", INK, dots), line([["연결되면 다음 판부터 함께 달려요", INK]], this.u)]);
+    }
+    // "…"은 STEP_MS의 여섯 단마다 점 하나씩 는다.
+    dotsAt(now) {
+        return calm.matches ? 3 : (Math.floor(now / (DOT_STEPS * STEP_MS)) % 3) + 1;
+    }
+    // 큰 글 뒤에 "…"의 점을 dots개까지만 보인다. 폭은 셋일 때와 같다.
+    dotted(text, color, dots) {
         const { u } = this;
-        const all = line([["…", INK]], u, BIG);
+        const all = line([["…", color]], u, BIG);
         const shown = {
             ...all,
             write: (g, left, middle) => {
@@ -377,8 +419,7 @@ export class Hud {
                 g.restore();
             },
         };
-        const title = { ...joined([line([["다시 연결하고 있어요", INK]], u, BIG), shown], 0), height: BIG_ROW };
-        this.centerPanel(card, [title, line([["연결되면 다음 판부터 함께 달려요", INK]], u)]);
+        return { ...joined([line([[text, color]], u, BIG), shown], 0), height: BIG_ROW };
     }
     // 머리 위의 연승. 판의 캔버스에 1:1로 놓는다.
     mark(streak) {
@@ -583,12 +624,12 @@ export class Hud {
         paint("jump-spent", spent.write, 0, JUMP_SIZE - filled);
         paint(pressed ? "jump-pressed" : "jump", write, JUMP_SIZE - filled, filled);
     }
-    // 줄을 위에서부터 놓아 창의 가운데에 두는 판. below(u)는 줄 아래에 비우는 높이다. 비운 자리의 위 끝(기기의 픽셀)과 판의 폭(u)을 돌려준다.
-    centerPanel(canvas, rows, below = 0) {
+    // 줄을 위에서부터 놓아 창의 가운데에 두는 판
+    centerPanel(canvas, rows) {
         const { tier: { short }, u } = this;
         const pad = short ? { top: 7, bottom: 7 } : { top: 9, bottom: 8 };
         const wide = Math.ceil(Math.max(...rows.map((row) => row.width)) / u) + 2 * PAD_SIDE;
-        const high = rows.reduce((sum, row) => sum + row.height, pad.top + pad.bottom + below);
+        const high = rows.reduce((sum, row) => sum + row.height, pad.top + pad.bottom);
         const x = Math.round((this.width - wide * u) / 2);
         const y = Math.round((this.height - high * u) / 2);
         const g = this.panel(canvas, "panel", x, y, wide, high);
@@ -597,7 +638,6 @@ export class Hud {
             write(g, (wide * u - width) / 2, (top + height / 2) * u);
             top += height;
         }
-        return { x, y: y + top * u, wide };
     }
     pressing(button) {
         return [...this.presses.values()].includes(button);
@@ -621,6 +661,8 @@ export class Hud {
         return g;
     }
     frame(g, name, w, h) {
+        if (!this.art.has(name))
+            return plate(g, w, h, this.u, FLAT[name]);
         const { image } = this.art.named(name);
         const tiled = name.startsWith("panel");
         const c = CORNER * this.u;

@@ -1,6 +1,6 @@
 // 골목과 지도를 그린다. 바닥과 그림자를 깐 뒤 맵의 위 줄부터 아래 줄로 그려, 아래 줄에 선 것이 위 줄을 가린다.
 import { Effects, shaken, stillUp, type Dust, type Out } from "./effects.ts";
-import { ahead, type Round, type Runner } from "./round.ts";
+import { ahead, Round, type Runner } from "./round.ts";
 import { calm, type Hud, type Phase } from "./hud.ts";
 import { boardScale } from "./layout.ts";
 import { decorDrawn, thingsDrawn } from "./scenery.ts";
@@ -22,6 +22,8 @@ const SEEN_ABOVE_CELLS = 4;
 const SEEN_BELOW_CELLS = 0.5;
 const HOUSES = ["house-ivy", "house-florist", "house-florist", "house-ivy"];
 const HOUSE_SHADOW = 17;
+// 빈 골목의 지형지물을 고르는 씨앗
+const EMPTY_SEED = 73;
 
 // 땅에서는 이만큼 내려 그려, 바로 아래 칸의 담이 다리를 가려 그 뒤로 달리는 것으로 보이게 한다.
 const DROP = 5;
@@ -73,7 +75,8 @@ export class Board {
   private readonly screen: CanvasRenderingContext2D;
   private readonly hud: Hud;
   private readonly sprites: Sprites;
-  private readonly outside: Sprite;
+  // 지형 그림을 받은 뒤에 만든다.
+  private outside!: Sprite;
   // 칸을 꽉 채우고 선 것의 그림자
   private readonly blockShade: Sprite;
   private readonly airShade: Sprite;
@@ -119,7 +122,6 @@ export class Board {
     this.screen = canvas.getContext("2d")!;
     this.hud = hud;
     this.sprites = sprites;
-    this.outside = sprites.tiled("outside", OUTSIDE_CELLS);
     const eaves = { x: Math.ceil(WALL_EAVES * SUN.x), y: Math.ceil(WALL_EAVES * SUN.y) };
     this.blockShade = sprites.make(CELL + eaves.x, CELL + eaves.y, CELL / 2, CELL, (g, dots) => {
       g.fillStyle = SHADOW;
@@ -193,26 +195,9 @@ export class Board {
   }
 
   open(round: Round, me: Runner) {
-    this.cells = [];
-    this.unsettled = [];
-    this.shadeFrom = null;
+    this.furnish(round.things);
     this.trails = new Trails(round, me.id);
     this.effects = new Effects(this.trails);
-    for (let i = 0; i < GRID_CELLS; i++) {
-      this.block({ x: -1, y: i }, "edge-left");
-      this.block({ x: GRID_CELLS, y: i }, "edge-right");
-      this.block({ x: i, y: GRID_CELLS }, "edge-bottom");
-    }
-    this.block({ x: -1, y: -1 }, "edge-top-left");
-    this.block({ x: GRID_CELLS, y: -1 }, "edge-top-right");
-    this.block({ x: -1, y: GRID_CELLS }, "edge-bottom-left");
-    this.block({ x: GRID_CELLS, y: GRID_CELLS }, "edge-bottom-right");
-    for (const thing of thingsDrawn(round.things)) {
-      this.block(thing, thing.name);
-      this.thingShades.set(this.sprites.named(thing.name), this.sprites.shadow(thing.name));
-      if (thing.kind === "rock") this.rocks.add(this.sprites.named(thing.name));
-    }
-    this.decor = decorDrawn(round.things).map(({ x, y, name }) => ({ sprite: this.sprites.named(name), x, y }));
     // 감췄던 버튼이 다시 보이는 때다. 창의 크기가 그대로면 fit이 다시 재지 않는다.
     this.widen();
     this.watched = me.id;
@@ -222,6 +207,38 @@ export class Board {
     this.won = null;
     this.lead = { ...this.wantedLead(me), below: 0 };
     this.leadSpeed = { x: 0, y: 0, below: 0 };
+  }
+
+  // 사람 없는 골목의 위쪽 끝. 방에 없는 동안 여는 화면의 뒤에 보인다. 창에 맞춘 뒤에 부른다.
+  drawEmpty() {
+    this.furnish(new Round(EMPTY_SEED, []).things);
+    this.eye = { x: GRID_CELLS / 2, y: this.kept(0, this.screen.canvas.height, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS) };
+    const seen = this.lay([], 0);
+    for (let y = seen.top; y <= seen.bottom; y++) this.drawRow(y, seen);
+    this.screen.resetTransform();
+  }
+
+  // 맵의 벽, 지형지물, 꾸밈만 있는 골목을 만든다.
+  private furnish(things: Round["things"]) {
+    this.outside ??= this.sprites.tiled("outside", OUTSIDE_CELLS);
+    this.cells = [];
+    this.unsettled = [];
+    this.shadeFrom = null;
+    for (let i = 0; i < GRID_CELLS; i++) {
+      this.block({ x: -1, y: i }, "edge-left");
+      this.block({ x: GRID_CELLS, y: i }, "edge-right");
+      this.block({ x: i, y: GRID_CELLS }, "edge-bottom");
+    }
+    this.block({ x: -1, y: -1 }, "edge-top-left");
+    this.block({ x: GRID_CELLS, y: -1 }, "edge-top-right");
+    this.block({ x: -1, y: GRID_CELLS }, "edge-bottom-left");
+    this.block({ x: GRID_CELLS, y: GRID_CELLS }, "edge-bottom-right");
+    for (const thing of thingsDrawn(things)) {
+      this.block(thing, thing.name);
+      this.thingShades.set(this.sprites.named(thing.name), this.sprites.shadow(thing.name));
+      if (thing.kind === "rock") this.rocks.add(this.sprites.named(thing.name));
+    }
+    this.decor = decorDrawn(things).map(({ x, y, name }) => ({ sprite: this.sprites.named(name), x, y }));
   }
 
   // 굳은 판이 한 걸음 갈 때마다 부른다. gone은 나간 사람의 자리 번호다.
@@ -310,33 +327,19 @@ export class Board {
     if (!calm.matches) this.shake(firm.runners[me]!, now);
     const s = this.screen;
     const { width, height } = s.canvas;
-    const corner = this.toScreen({ x: 0, y: 0 });
     const running = ahead.runners.filter((r) => !fallen(firm.runners[r.id]!));
     if (over) for (const { id, look } of running) if (this.trails.rests(id, at)) {
       this.wonAt ??= now;
       this.won = this.sprites.timed(look, "win", calm.matches ? Infinity : now - this.wonAt);
     }
-    s.imageSmoothingEnabled = false;
-    s.clearRect(0, 0, width, height);
-    s.setTransform(this.zoom, 0, 0, this.zoom, corner.x, corner.y);
-    this.pave(corner);
-    this.castShade(running, at, corner);
+    const seen = this.lay(running, at);
     // 같은 줄에서도 아래에 있는 쪽이 앞이다.
     const standing = running.map((r) => ({ r, ...this.rowsOf(r, at), y: this.trails.place(r.id, at).y })).sort((a, b) => a.y - b.y);
     const { from, to } = this.trails.leg(watched.id, Math.floor(at));
     // 고리는 달리는 내 발밑에만 있다.
     const ringRow = out || over ? Infinity : from.y;
-    const cell = CELL * this.zoom;
-    const left = Math.max(Math.floor(-corner.x / cell), -1);
-    const right = Math.min(Math.floor((width - corner.x) / cell), GRID_CELLS);
-    // 위로 뛰는 쪽의 머리가 화면에 걸치는 네 줄 아래까지 그린다.
-    const last = Math.min(Math.floor((height - corner.y) / cell) + 4, GRID_CELLS);
-    // 화면 위로 막 벗어난 줄의 발밑도 화면에 걸친다.
-    for (let y = Math.max(Math.floor(-corner.y / cell) - 1, -1); y <= last; y++) {
-      for (let x = left; x <= right; x++) {
-        const sprite = this.cells[indexOf({ x, y })];
-        if (sprite) this.sprites.draw(s, sprite, (x + 0.5) * CELL, (y + 1) * CELL);
-      }
+    for (let y = seen.top; y <= seen.bottom; y++) {
+      this.drawRow(y, seen);
       for (const { r, crashed, since } of this.effects.outs) if (crashed && r.y === y - 1) this.effect("crash", now - since, r, 0);
       for (const out of this.effects.outs) if (out.r.y === y) this.fallenRunner(out, at, now);
       for (const { r, shade } of standing) if (shade === y) this.shadeUnder(r, at);
@@ -362,6 +365,35 @@ export class Board {
       s.globalAlpha = 1;
     }
     this.drawMap(running, watched, at);
+  }
+
+  // 바닥과 그림자를 깔고, 그릴 칸의 범위를 돌려준다. 배율과 자리는 맵에 맞춰 둔 채다.
+  private lay(running: Runner[], at: number) {
+    const s = this.screen;
+    const { width, height } = s.canvas;
+    const corner = this.toScreen({ x: 0, y: 0 });
+    s.imageSmoothingEnabled = false;
+    s.clearRect(0, 0, width, height);
+    s.setTransform(this.zoom, 0, 0, this.zoom, corner.x, corner.y);
+    this.pave(corner);
+    this.castShade(running, at, corner);
+    const cell = CELL * this.zoom;
+    return {
+      left: Math.max(Math.floor(-corner.x / cell), -1),
+      right: Math.min(Math.floor((width - corner.x) / cell), GRID_CELLS),
+      // 화면 위로 막 벗어난 줄의 발밑도 화면에 걸친다.
+      top: Math.max(Math.floor(-corner.y / cell) - 1, -1),
+      // 위로 뛰는 쪽의 머리가 화면에 걸치는 네 줄 아래까지 그린다.
+      bottom: Math.min(Math.floor((height - corner.y) / cell) + 4, GRID_CELLS),
+    };
+  }
+
+  // 그 줄의 칸에 선 것
+  private drawRow(y: number, { left, right }: { left: number; right: number }) {
+    for (let x = left; x <= right; x++) {
+      const sprite = this.cells[indexOf({ x, y })];
+      if (sprite) this.sprites.draw(this.screen, sprite, (x + 0.5) * CELL, (y + 1) * CELL);
+    }
   }
 
   // 다 가린 프레임에 옮기고 참을 돌려준다. 먼 거리를 훑는 것도, 앞서던 만큼이 한 번에 풀리는 것도 보이지 않는다.

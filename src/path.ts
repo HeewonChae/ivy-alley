@@ -203,6 +203,11 @@ export class RoundPath {
     return this.room.players.some(({ seat, away }) => seat === this.room.me && away);
   }
 
+  // 서지 못한 판이 돌고 있다.
+  get late() {
+    return this.opened && !this.play;
+  }
+
   get roundTripMs() {
     return this.clock.roundTripMs;
   }
