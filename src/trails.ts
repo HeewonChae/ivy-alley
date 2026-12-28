@@ -101,6 +101,12 @@ export class Trails {
     return from.air && !to.air;
   }
 
+  // 걸음 step의 시작에 땅을 딛고 떠난다. 뛰는 걸음은 그렇고, 떠 있는 동안과 내려앉는 걸음과 멈춘 뒤에는 아니다.
+  treads(id: number, step: number) {
+    const { from, to } = this.leg(id, step);
+    return from !== to && !from.air && !this.lands(id, step);
+  }
+
   // 걸음 step까지 꺾은 수. 막힌 칸으로 꺾은 것도 세고, 출발할 쪽을 고른 것은 세지 않는다.
   turns(r: Runner, step: number) {
     const path = this.paths[r.id]!;

@@ -1,9 +1,11 @@
 // 효과음과 배경음악을 튼다. 브라우저가 소리를 열어 주기 전의 효과음은 버린다.
 import { receive } from "./downloads.ts";
-import { MUSIC_DOWN_SECONDS, MUSIC_LOW_DB, MUSIC_UP_SECONDS, TURN_RATE_APART, TURN_RATE_SPREAD, TURN_VOLUME_SPREAD_DB } from "./tuning.ts";
+import { MUSIC_DOWN_SECONDS, MUSIC_LOW_DB, MUSIC_UP_SECONDS, RATE_APART, RATE_SPREAD, VOLUME_SPREAD_DB } from "./tuning.ts";
 
-const SOUNDS = ["count", "start", "turn", "jump", "land", "out", "hit", "fall", "win"] as const;
+const SOUNDS = ["count", "start", "turn", "jump", "land", "out", "hit", "fall", "win", "wall-1", "wall-2"] as const;
 export type Sound = (typeof SOUNDS)[number];
+// 자주 나서 틀 때마다 조금씩 바꾸는 소리와 그 무리
+const VARIED: Partial<Record<Sound, "turn" | "wall">> = { turn: "turn", "wall-1": "wall", "wall-2": "wall" };
 const MUSIC = "music";
 // 파일에서 되풀이할 구간(초). 앞 끝이 첫 박이다.
 const MUSIC_LOOP = { from: 0.25, to: 64.25 };
@@ -30,8 +32,8 @@ export class Speaker {
   // 울리고 있는 효과음
   private readonly playing = new Set<AudioBufferSourceNode>();
   private low = false;
-  // 바로 앞에 튼 꺾기의 빠르기
-  private turnRate = 0;
+  // 무리마다 바로 앞에 튼 빠르기
+  private readonly rates = { turn: 0, wall: 0 };
 
   constructor() {
     if (!("AudioContext" in window)) return;
@@ -66,7 +68,8 @@ export class Speaker {
     const buffer = this.loaded.get(sound);
     if (!buffer || this.volume?.context.state !== "running") return;
     const source = new AudioBufferSourceNode(this.volume.context, { buffer });
-    if (sound === "turn") this.vary(source).connect(this.volume);
+    const kind = VARIED[sound];
+    if (kind) this.vary(source, kind).connect(this.volume);
     else source.connect(this.volume);
     this.playing.add(source);
     source.onended = () => this.playing.delete(source);
@@ -101,12 +104,12 @@ export class Speaker {
     return this.low ? 10 ** (MUSIC_LOW_DB / 20) : 1;
   }
 
-  private vary(source: AudioBufferSourceNode) {
-    const before = this.turnRate;
-    do this.turnRate = 1 + within(TURN_RATE_SPREAD);
-    while (Math.abs(this.turnRate - before) < TURN_RATE_APART);
-    source.playbackRate.value = this.turnRate;
-    return source.connect(new GainNode(source.context, { gain: 10 ** (within(TURN_VOLUME_SPREAD_DB) / 20) }));
+  private vary(source: AudioBufferSourceNode, kind: "turn" | "wall") {
+    const before = this.rates[kind];
+    do this.rates[kind] = 1 + within(RATE_SPREAD);
+    while (Math.abs(this.rates[kind] - before) < RATE_APART);
+    source.playbackRate.value = this.rates[kind];
+    return source.connect(new GainNode(source.context, { gain: 10 ** (within(VOLUME_SPREAD_DB) / 20) }));
   }
 
   // 전화나 다른 앱에 끊긴 뒤에도 다음 누름에 다시 연다.

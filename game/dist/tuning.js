@@ -95,10 +95,10 @@ export const VEILS = [0.9, 0.81, 0.72];
 export const MINE = "#d9ebba";
 export const BAR_TRACK = "#d3cfbe";
 export const MAP_GROUND = "rgba(40, 89, 59, 0.72)";
-// 꺾기 소리는 틀 때마다 빠르기와 크기(dB)를 이 안에서 아무렇게나 고른다. 바로 앞과 이보다 가까운 빠르기는 다시 뽑는다.
-export const TURN_RATE_SPREAD = 0.04;
-export const TURN_VOLUME_SPREAD_DB = 1.5;
-export const TURN_RATE_APART = 0.013;
+// 꺾기 소리와 발걸음은 틀 때마다 빠르기와 크기(dB)를 이 안에서 아무렇게나 고른다. 바로 앞과 이보다 가까운 빠르기는 다시 뽑는다.
+export const RATE_SPREAD = 0.04;
+export const VOLUME_SPREAD_DB = 1.5;
+export const RATE_APART = 0.013;
 // 내가 탈락하면 배경음악을 이만큼(dB) 줄이고, 다음 판이 출발을 세기 시작하면 돌린다. 초는 그때마다의 시간 상수다.
 export const MUSIC_LOW_DB = -8;
 export const MUSIC_DOWN_SECONDS = 0.12;
