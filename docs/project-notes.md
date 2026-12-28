@@ -76,6 +76,7 @@
 | 그림 묶음 1(71장), 묶음 2의 담 여덟 색(88장), 여덟 캐릭터의 달리기(96장), 열 캐릭터의 담 넘기, 탈락, 1등(100장), 지형지물과 꾸밈과 화살표(14장). 한 칸 48점 | `game/sprites/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sprites/export/` | `4a6b8cf4e85612d13a16effa67ce4556078a5d33` | 리소스팀이 모두 코드로 그렸고 외부 소재가 없다. MIT다(`README.md`의 "License") |
 | UI 그림(묶음 5의 30장)과 캐릭터 열의 얼굴(10장) | `game/sprites/ui.png`, `game/sprites/ui.json` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-ui/export/` | `4a6b8cf4e85612d13a16effa67ce4556078a5d33` | 위와 같다 |
 | 표지(묶음 5의 1장) | `media/cover.png` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-ui/export/cover.png` | `f6766c7d5c4c421a45e523f5852dafe2b479b84e` | 위와 같다 |
+| 미리보기 영상(14초, 소리 없음) | `media/preview.mp4`. 가져온 레포에서는 Git LFS 파일이지만 여기에는 LFS 없이 둔다: Forkomos의 배포 화면이 LFS 파일을 보이지 않는다 | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-ad/export/preview.mp4` | `8cfc79902659275b6bfc301ac6f764faddb6211e` | 리소스팀이 우리 그림으로 연출했고 외부 소재와 글꼴이 없다. MIT다(`README.md`의 "License") |
 | 효과음(묶음 4의 9개) | `game/sounds/` | `HeewonChae/global-resource` | `assets/ivy-alley-project/ivy-alley-sounds/export/` | `39986c070bb778162f6a002c49081e2aac4ddd20` | 리소스팀이 모두 코드로 합성했고 외부 소재와 생성 모델을 쓰지 않았다. MIT다(`README.md`의 "License") |
 
 ## 이 게임에만 있는 규칙
