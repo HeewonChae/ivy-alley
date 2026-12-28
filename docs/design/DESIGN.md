@@ -4,7 +4,7 @@ How every screen of the game "담쟁이 골목" (`ivy-alley`) looks and where th
 
 All on-screen text is Korean. Strings quoted here are the longest ones the layout was checked with.
 
-**Tone.** Guidance ends in "~해요", says why, and says what to do next. Names, numbers and the labels of buttons stay short ("3등", "담 넘기"). The lobby is not built and still quotes the older wording; it takes this tone when it is built.
+**Tone.** Guidance ends in "~해요", says why, and says what to do next. Names, numbers and the labels of buttons stay short ("3등", "담 넘기").
 
 ## Overview
 
@@ -35,7 +35,7 @@ Five screens, as in the game design doc. Rows are the states the mock can open (
 
 | Screen | States | Orientation |
 |---|---|---|
-| Home (`home`) | idle, loading art, joining a room, came by invite link, reason + solo, no room feature, typing a code | landscape and portrait |
+| Home (`home`) | idle, loading art, joining a room, reason + solo, no room feature, typing a code. Someone who came by an invite link sees the idle state; the invite state of the mock is an older plan | landscape and portrait |
 | Private room lobby (`lobby`) | host, guest, link copied, reconnecting | landscape and portrait |
 | Play (`play`) | countdown, running, notices + gain, jump pressed, jump just used, jump half filled, jump filled again, solo, solo where rooms do not exist, solo pressed once, reconnecting | landscape and portrait |
 | Spectate (`watch`) | just eliminated, following a human, following an AI (every human is out), three notices, joined mid-round, came back after a drop, waiting for the board, solo, reconnecting | landscape and portrait |
@@ -58,7 +58,7 @@ These are the game design doc's rules ("판이 보이는 범위와 배율"). Thi
 
 ### Supported window range
 
-The layout is defined for a layout space **300 u wide and 220 u tall or larger** (u is defined in Scale). Below that the game still runs but nothing here is promised. The two numbers were measured on the mock: under 300 u wide the lobby's link box no longer fits, and the result needs 219 u (217 u and the 1 u outer line above and below). They hold the smallest frames a 360 px wide phone gets, 328×246 upright and about 409×230 sideways with the address bar showing. No frame is as small as 307×230 any more; it stays among the checked sizes as the sample close to the limit. A phone 320 px wide is not a target; it is not blocked either.
+The layout is defined for a layout space **300 u wide and 220 u tall or larger** (u is defined in Scale). Below that the game still runs but nothing here is promised. The two numbers were measured on the mock: under 300 u wide the lobby's link box no longer fits beside the code, and the result needs 219 u (217 u and the 1 u outer line above and below). They hold the smallest frames a 360 px wide phone gets, 328×246 upright and about 409×230 sideways with the address bar showing. No frame is as small as 307×230 any more; it stays among the checked sizes as the sample close to the limit. A phone 320 px wide is not a target; it is not blocked either.
 
 Checked sizes (CSS px, DPR):
 
@@ -192,12 +192,12 @@ Tiers are chosen from the layout space, never from the device type.
 | Portrait | `Hu > Wu` | Menus stack; two notices instead of three |
 | Stack | `Wu < 480` | While the solo tool is armed the sound tool hides (not where the two stand one above the other, see Result) |
 | No labels | `Wu < 560` | The solo tool shows the icon only (armed, it shows its text instead) |
-| Tight home | `Hu < 270`, or `Wu < 480` and `Hu < 400` | Home uses the tight variant |
+| Tight home | `Hu < 270`, or under 480 u wide inside the safe area and `Hu < 400` | Home uses the tight variant |
 | Result arrangement | regular, tight or line, by the height the result can use | See Result |
 
 `EDGE` is the margin from every window edge, added to the safe-area inset of that edge. The tool corner always uses 8 u so its touch targets stay inside the window. A panel's 1 u outer line lies outside its size (see Components), so it sits at `EDGE − 1`.
 
-**The site's corner.** The bottom right 52 × 52 CSS px of the window, safe area not added, belong to Forkomos: it lays its full-screen button over the game there (44 px on touch devices, 40 px on a PC, 8 px from both edges). The size is in CSS px because the button does not follow the scale of the game. Nothing to press goes there, and no text, with one exception: in the frames 328×246, 343×257 and 358×269, and at 307×230, the bottom right corner of the result reaches 12 px into it, and with it the last digit of the scores and the end of the time bar by 1 px or less.
+**The site's corner.** The bottom right 52 × 52 CSS px of the window, safe area not added, belong to Forkomos: it lays its full-screen button over the game there (44 px on touch devices, 40 px on a PC, 8 px from both edges). The size is in CSS px because the button does not follow the scale of the game. Nothing to press goes there, and no text. On home the last row of the card ends before it when the card reaches that far down (with a reason, in low windows), and the short lobby moves up until its start button clears it. One exception: in the frames 328×246, 343×257 and 358×269, and at 307×230, the bottom right corner of the result reaches 12 px into it, and with it the last digit of the scores and the end of the time bar by 1 px or less.
 
 ### Clear zone (play)
 
@@ -312,15 +312,13 @@ The winner's character. The camera shows the winner, human or AI, in the strip t
 | Thing | Regular | Tight |
 |---|---|---|
 | Board behind | Empty alley under a `SCRIM` | Same |
-| Logo | Art, 192 × 72 u, left. On top when the window is portrait or under 480 u wide inside the safe area (the two side by side need 476 u) | The art too, placed by the same rule. Once the private room and code are on this screen, the title in 24 u text instead |
-| Controls line | Under the logo, one line (the keyboard wording is 181 u) | Right of the title, up to 140 u wide, wrapped; hidden while a status line shows |
-| Card | 244 u wide, 24 u right of the logo, or 12 u under it | `min(100%, 420)` u wide, 6 u under the logo. Beside the logo, no wider than the room left |
+| Logo | Art, 192 × 72 u, left. On top when the window is portrait or under 480 u wide inside the safe area (the two side by side need 476 u) | The title in 24 u text instead, always on top |
+| Controls line | 12 u under the logo, one line (the keyboard wording is 181 u) | 8 u right of the title, two lines broken after the comma; hidden while a reason shows |
+| Card | 244 u wide, 24 u right of the logo, or 12 u under the controls line. 6 u between its rows | `min(100%, 420)` u wide, 6 u under the title. 4 u between its rows |
 | Status (progress or reason) | Progress is on the button itself. The reason stands above the button | Same |
 | Join (the start button) | 52 u tall, 24 u text, full card width. "혼자 하기" sits right of it when shown | 46 u tall |
 | Private room / code | "비밀방 만들기" full width, then the code field (24 u text) + "들어가기" | One row: "비밀방 만들기", "코드로 들어가기" (opens the code field) |
-| Typing a code | Only the code row stays, pinned to the top of the window in every tier: top at `EDGE` under the safe-area inset, `min(100%, 316)` u wide, centred. The height an on-screen keyboard takes differs by device, so the row never sits lower | Same |
-
-Built: the alley, the logo, the start button, the reason and solo. Not built: the controls line, private room and code.
+| Typing a code | Only the code row stays, from the moment the field (or, from the keyboard, "들어가기") has focus until it loses it, pinned to the top of the window in every tier: top at `EDGE` under the safe-area inset, `min(100%, 316)` u wide, centred. The height an on-screen keyboard takes differs by device, so the row never sits lower | Same |
 
 | State | Start button | Above it in the card |
 |---|---|---|
@@ -328,10 +326,12 @@ Built: the alley, the logo, the start button, the reason and solo. Not built: th
 | All received | "게임 참여" | — |
 | Joining | "들어가고 있어요…", disabled | — |
 | Art did not arrive | "다시 받기" | "그림을 받지 못했어요" in 24 u, "인터넷 연결을 확인하고 다시 받아 주세요" |
-| Could not join, or the room closed | "다시 들어가기" | What happened in 24 u, why in `WARN` (one sentence to a line when it does not fit on one), "버튼을 누르면 새 방에 들어가요" |
+| Could not join, or the room closed | "다시 들어가기" | What happened in 24 u, why in `WARN` (one sentence to a line when it does not fit on one), "버튼을 누르면 새 방에 들어가요". When it was a private room that closed, "친구와 하려면 비밀방을 다시 만들어 주세요" instead |
 
 - They appear in this order: logo, alley, button. "불러오고 있어요" shows only when the logo has stood for `PROGRESS_AFTER_SECONDS` and art is still missing; otherwise the button first appears as "게임 참여".
-- The logo stays in one place in every state. Beside it the card is centred in the height. Under it the card keeps its top and grows downwards, and the pair stands high enough for the longest reason.
+- The private-room and code controls can be pressed only while the start button enters a room: not while the art is coming, while joining, or when the art did not arrive.
+- A code that did not get in, from the field or from an invite link, stays in the field.
+- The logo stays in one place in every state. Beside it the card is centred in the height, and so are the logo and the controls line together. Under it the card keeps its top and grows downwards, and the pair stands high enough for the longest reason.
 - The alley is the game's own art laid out from one fixed seed, with the map's top edge at the top of the window. There is no sound tool here.
 - Until the UI art has arrived, frames are flat colours; without the logo its place stays empty.
 - Without rooms the private-room and code controls are absent.
@@ -340,11 +340,16 @@ Built: the alley, the logo, the start button, the reason and solo. Not built: th
 
 | Thing | Regular | Short |
 |---|---|---|
-| Card | `min(100%, 300)` u wide: label + head count (alive icon, "10/10명"), code in 24 u, link + copy button, start (52 u, primary) or "방장이 시작하기를 기다리는 중…" | `min(100%, 420)` u wide. Label and head count across the top, 8 u or more apart. Under them the code on the left, as wide as its text, and link + copy on the right in the rest. Start or waiting across the bottom. |
+| Card | `min(100%, 300)` u wide: label + head count (alive icon, "10/10명"), code in 24 u, link + copy button, start (52 u, primary) or "방장이 시작하기를 기다리고 있어요…". 6 u between its rows | `min(100%, 420)` u wide. Label and head count across the top, 8 u or more apart. Under them the code on the left, as wide as its text, and link + copy on the right in the rest. Start or waiting across the bottom. 4 u between its rows |
 | Controls line | Under the card, one line | Above the card, from the left edge of the window, one line |
-| Place | Card and controls line together are centred in the window | Same |
+| Behind | The alley of home under the `SCRIM` | Same |
+| Place | 8 u between the card and the controls line, the two together centred in the window | Same, but never so low that the start button reaches the site's corner |
 | Tools | None: no sound tool, and no button for leaving (see Overview) | Same |
-| Copy feedback | The copy button turns into "복사됨" + check for `COPIED_SECONDS` = 2 s. It keeps the width it has with "링크 복사" (87 u), so the link box does not move | Same |
+| Copy feedback | The copy button turns into "복사됨" + check for `COPIED_SECONDS` = 2 s. It keeps the width it has with "링크 복사" (87 u), so the link box does not move. When the browser refuses to copy, nothing changes | Same |
+
+- The link is shown without its "https://"; the copy has it.
+- Home's "들어가고 있어요…" stays until the room says what it is, so nothing else flashes in between, and the lobby stays until the first round is on screen.
+- Head count: everyone who holds a seat, someone whose connection dropped included.
 
 ## Color
 
@@ -434,7 +439,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u and beside a raised result panel (see Result) | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: the game redraws the frame's outer line in `WARN` and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play, spectate and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
 | List row | See Result | Normal, mine | Panel | Code + portraits and icons |
 | Time bar | 6 u tall, `ACTION` on `BAR_TRACK`, shrinks in whole u | — | Panel | Code |
-| Reconnecting | `SCRIM` + panel: "다시 연결하고 있어요…" in 24 u, "연결되면 다음 판부터 함께 달려요" | — | Everything | Panel art |
+| Reconnecting | `SCRIM` + panel: "다시 연결하고 있어요…" in 24 u, "연결되면 다음 판부터 함께 달려요" (before the first round of a room, over home or the lobby: "연결되면 방으로 돌아가요") | — | Everything | Panel art |
 | Focus ring | 2 u `INK` line, 2 u outside the control | Keyboard focus only | Any | Code |
 | My ring, start arrow | From the board art (bundles 1 and 2), board scale | — | Board | Art (not bundle 5) |
 | Logo | 192 × 72 u: Korean title "담쟁이 골목" with ivy and a tiled wall. Transparent ground; has to read on `SCRIM` | — | `SCRIM` | Art: 1 |
@@ -462,11 +467,11 @@ The player's own streak appears only above their head (and in the result panel);
 | Touch target | 44 × 44 u or more (44 CSS px or more at every supported size). Primary actions are 52 u tall (44–46 u in the short and tight variants). The jump target is 72–80 u |
 | Spacing | Targets never overlap. Tools are 16 u apart so their 44 u targets touch without overlapping; buttons in a card are 4–6 u apart |
 | Thumb reach | Jump is at the bottom right in both orientations, above the site's corner. Tools are at the top, away from the thumbs |
-| Swipes | A swipe that starts anywhere on the board turns, panels included. One that starts on the jump button turns too: a press there that moves `SWIPE_PX` within `JUMP_PRESS_SECONDS` is a turn, otherwise a jump (game design doc, "조작"). A touch that starts on a tool or on any other button belongs to that button and never turns. The switch buttons of spectate act as the finger goes down, so they also work while another finger rests on the screen; sliding on after that does nothing more. The start button of home acts on the browser's `click`, and nothing calls `preventDefault` on its touch: it can be the first press in the game, an iPhone draws only 30 frames a second until the game is pressed, and a `click` on a button is the one input seen to lift that |
+| Swipes | A swipe that starts anywhere on the board turns, panels included. One that starts on the jump button turns too: a press there that moves `SWIPE_PX` within `JUMP_PRESS_SECONDS` is a turn, otherwise a jump (game design doc, "조작"). A touch that starts on a tool or on any other button belongs to that button and never turns. The switch buttons of spectate act as the finger goes down, so they also work while another finger rests on the screen; sliding on after that does nothing more. The buttons of home and the lobby act on the browser's `click`, and nothing calls `preventDefault` on its touch: it can be the first press in the game, an iPhone draws only 30 frames a second until the game is pressed, and a `click` on a button is the one input seen to lift that |
 | Solo → home | Press the solo tool, then press it again while it is armed (`EXIT_ARM_SECONDS`). One press never goes home |
-| Code field | 24 u text, which is 24 CSS px or more, so mobile browsers do not zoom on focus; upper case, 6 characters, the keyboard's enter key submits. While it has focus, letter keys and Enter go to the code only |
+| Code field | 24 u text, which is 24 CSS px or more, so mobile browsers do not zoom on focus; upper case, 6 characters, the keyboard's enter key submits; empty, it does nothing. While it has focus, every key goes to the code only. Pressing outside it leaves it. It is not in a `<form>`: Forkomos opens the game in a sandbox where a form cannot submit |
 | Keyboard in play (countdown and running) | Arrow keys or WASD turn. Space always jumps, also while a tool has focus. M turns sound on and off. Tab reaches the tools; a focused tool is pressed with Enter only. A tool pressed with the mouse or a finger does not keep focus |
-| Keyboard on the other screens | Tab moves through the buttons in reading order; Enter and Space both press the focused one. With nothing focused, Enter presses the start button on home and "시작" for the host in the lobby. Spectate: Left and Right (A, D) change who I follow (the one before and the one after, in the order of the game design doc), also while a switch button has focus; one press changes one, however long it is held. M turns sound on and off |
+| Keyboard on the other screens | Tab moves through the buttons in reading order; Enter and Space both press the focused one. With nothing focused, Enter presses the start button on home and "시작" for the host in the lobby; holding it down counts once. Spectate: Left and Right (A, D) change who I follow (the one before and the one after, in the order of the game design doc), also while a switch button has focus; one press changes one, however long it is held. M turns sound on and off |
 | Keyboard, solo → home | Enter with nothing focused counts as one press of the solo tool, so going home takes two presses of Enter |
 | Mouse | Every button works with a click; hover changes nothing |
 | Hint text | The controls line names swipe + button on touch devices and arrow keys + Space where a fine pointer and hover exist |
@@ -493,7 +498,7 @@ Pixel art moves in steps, never on smooth curves. One step is `STEP_MS` = 50 ms.
 | Result appears | Once the crash effect of the last elimination has played (0.4 s; at once when there is none). What the elimination changes does not wait: alive count, notice, gain, sounds, and, when it is me, my ring, jump button and score strip (my rank and score). What the result changes comes in the same frame as the panel: the winner's jump button, ring, pose and first-place points, the camera, the overlays that leave. Meanwhile the spectate guide does not appear and no notice runs out. Someone who was not in the round waits the same way, a tick or two more, until the result reaches them. The panel appears at once; the time bar shrinks in whole u | What is left of `RESULT_SECONDS` |
 | Home: the alley appears | It comes out of `NIGHT` in 3 steps, down to the `SCRIM` | 3 steps |
 | Home: the start button fills | The green moves right in whole u as the art arrives, with no motion of its own | As long as it takes |
-| Home: joining | The "…" cycles | 1 dot per 6 steps |
+| Home: joining. Lobby: waiting for the host | The "…" cycles | 1 dot per 6 steps |
 | Reconnecting | Scrim and panel appear at once; the "…" cycles | 1 dot per 6 steps |
 
 With "reduce motion" on: no slides, no bounce, no shake, the alley of home appears at once (its button still fills), the switch buttons of spectate stay still, and the winner stands still in the last picture, both arms up, and someone eliminated in the air sits on the ground at once; things appear and disappear in place. The spectate cover stays (it exists to prevent a fast pan), and so do the crash, take-off and landing effects: they play in place, and the crash is what makes an elimination readable.

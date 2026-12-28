@@ -77,17 +77,22 @@ export const SMALL = { EDGE: 6, MAP: 60, JUMP_PAD: 4 };
 export const NOTICE_SECONDS = 3;
 // 혼자 하는 중을 한 번 누른 뒤 이 안에 또 누르면 처음 화면으로 간다.
 export const EXIT_ARM_SECONDS = 3;
+// 초대 링크를 복사한 뒤 이만큼 "복사됨"을 보인다.
+export const COPIED_SECONDS = 2;
 // 로고가 뜨고 이만큼 지나도 덜 받았을 때만 받는 중임을 보인다.
 export const PROGRESS_AFTER_SECONDS = 0.5;
 export const STEP_MS = 50;
 export const INK = "#25423a";
 export const PAPER = "#f7f4ea";
+export const PAPER_SHADE = "#dcd8c8";
+export const FIELD = "#ffffff";
 export const LINE = "#1f3f36";
 export const ACTION = "#3a7a40";
 export const ACTION_DARK = "#1f3f36";
 export const ACTION_DOWN = "#28593b";
 export const ON_ACTION = "#fffdf4";
 export const VALUE = "#2f7038";
+export const GOOD = "#2f7038";
 export const WARN = "#a02a3c";
 export const SPENT = "#cfcbbc";
 export const ON_SPENT = "#465249";

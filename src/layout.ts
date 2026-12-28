@@ -59,40 +59,103 @@ export function placeSolo(width: number, height: number, dpr: number, armed: boo
   return { below, alone, label: armed ? "한 번 더" : wide < 560 || beside < 150 ? "" : "혼자 하는 중" };
 }
 
-// 여는 화면(DESIGN.md의 "Home"). 길이는 u고, gap은 로고와 아래의 판 사이다.
+// 사이트의 전체 화면 버튼이 창의 오른쪽 아래에서 차지하는 만큼(기기의 픽셀)
+export const siteCorner = (dpr: number) => Math.ceil(52 * dpr);
+
+type Inset = { left: number; top: number; right: number; bottom: number };
+
+// 안전 영역과 창 끝의 여백을 뺀 자리(u). inset은 창의 안전 영역이다(기기의 픽셀).
+function inside(width: number, height: number, dpr: number, inset: Inset) {
+  const { u, EDGE, short } = measure(width, height, dpr);
+  const left = inset.left / u + EDGE;
+  const top = inset.top / u + EDGE;
+  return { u, EDGE, short, left, top, wide: width / u - left - inset.right / u - EDGE, high: height / u - top - inset.bottom / u - EDGE };
+}
+
+const TEXT_ROW = 18;
+// 판 안의 버튼과 칸의 높이
+export const CONTROL = 44;
+
+// 여는 화면(DESIGN.md의 "Home"). 길이는 u고, gap은 로고와 아래의 판 사이, space는 판 안의 줄 사이다.
 const HOME = {
-  regular: { pad: 11, button: 52, gap: 12, most: 244 },
-  tight: { pad: 7, button: 46, gap: 6, most: 420 },
+  regular: { pad: 11, button: 52, gap: 12, space: 6, most: 244 },
+  tight: { pad: 7, button: 46, gap: 6, space: 4, most: 420 },
 };
 const LOGO = { width: 192, height: 72 };
 const LOGO_BESIDE_GAP = 24;
 const LOGO_BESIDE_LEAST = 480;
+// 로고와 그 아래의 조작 한 줄 사이
+const CONTROLS_GAP = 12;
+const TIGHT_BELOW = 400;
+// 로고 대신 글로 쓴 제목의 줄. 옆의 조작은 두 줄이다.
+const TITLE = { least: 24, most: 2 * TEXT_ROW };
+// 코드를 쓰는 동안의 판의 폭
+const TYPING_MOST = 316;
 // 까닭을 담은 가장 높은 판의 글: 제목, 사이, 두 줄의 까닭, 다음에 할 일, 사이. 넓은 판에서는 까닭이 한 줄이다.
 const REASON = { short: 72, long: 90, wide: 252 };
 const LOGO_DOWN = 0.45;
 
-// inset은 창의 안전 영역이다(기기의 픽셀). 자리는 기기의 픽셀, 나머지는 u다. 로고는 판의 높이가 바뀌어도 그대로다.
-export function placeHome(width: number, height: number, dpr: number, inset: { left: number; top: number; right: number; bottom: number }) {
-  const { u, EDGE, short } = measure(width, height, dpr);
-  const left = inset.left / u + EDGE;
-  const top = inset.top / u + EDGE;
-  const wide = width / u - left - inset.right / u - EDGE;
-  const high = height / u - top - inset.bottom / u - EDGE;
-  const { pad, button, gap, most } = HOME[short || (width / u < 480 && height / u < 400) ? "tight" : "regular"];
-  const beside = height <= width && wide + 2 * EDGE >= LOGO_BESIDE_LEAST;
+// 자리는 기기의 픽셀, 나머지는 u다. 로고는 판의 높이가 바뀌어도 그대로다. rooms는 비밀방과 코드가 있는가다.
+// centre는 로고와 조작의 가운데(가로), brand는 로고의 위 끝(tight면 제목의 가운데), controls는 조작 한 줄의 가운데다.
+export function placeHome(width: number, height: number, dpr: number, inset: Inset, rooms: boolean) {
+  const { u, EDGE, short, left, top, wide, high } = inside(width, height, dpr, inset);
+  const narrow = wide + 2 * EDGE < LOGO_BESIDE_LEAST;
+  const tight = short || (narrow && height / u < TIGHT_BELOW);
+  const { pad, button, gap, space, most } = HOME[tight ? "tight" : "regular"];
+  const beside = !tight && !narrow && height <= width;
   const w = Math.min(most, Math.floor(beside ? wide - LOGO.width - LOGO_BESIDE_GAP : wide));
   const px = (length: number) => Math.round(length * u);
+  const across = (part: number) => px(left + (wide - part) / 2);
+  const typing = { x: across(Math.min(TYPING_MOST, Math.floor(wide))), y: px(top), w: Math.min(TYPING_MOST, Math.floor(wide)) };
+  const common = { tight, w, pad, button, space, typing };
+  const logoHigh = LOGO.height + CONTROLS_GAP + TEXT_ROW;
   if (beside) {
     const x = left + (wide - LOGO.width - LOGO_BESIDE_GAP - w) / 2;
     const middle = (h: number) => px(top + (high - h) / 2);
-    return { logo: { x: px(x), y: middle(LOGO.height) }, x: px(x + LOGO.width + LOGO_BESIDE_GAP), w, pad, button, top: middle };
+    const brand = middle(logoHigh);
+    return { ...common, centre: px(x + LOGO.width / 2), brand, controls: brand + px(logoHigh - TEXT_ROW / 2), x: px(x + LOGO.width + LOGO_BESIDE_GAP), top: middle };
   }
-  const above = LOGO.height + gap;
-  const least = 2 * pad + button;
+  const least = 2 * pad + button + (rooms ? (tight ? 1 : 2) * (space + CONTROL) : 0);
   const tallest = least + (w < REASON.wide ? REASON.long : REASON.short);
+  const title = Math.max(Math.min(high - gap - tallest, TITLE.most), TITLE.least);
+  const above = (tight ? title : logoHigh) + gap;
   const y = top + Math.max(Math.min((high - above - least) * LOGO_DOWN, high - above - tallest), 0);
-  const across = (part: number) => px(left + (wide - part) / 2);
-  return { logo: { x: across(LOGO.width), y: px(y) }, x: across(w), w, pad, button, top: (_h: number) => px(y + above) };
+  const brand = px(tight ? y + title / 2 : y);
+  return { ...common, centre: px(left + wide / 2), brand, controls: tight ? brand : brand + px(logoHigh - TEXT_ROW / 2), x: across(w), top: (_h: number) => px(y + above) };
+}
+
+// 비밀방의 대기(DESIGN.md의 "Private room lobby"). 길이는 u고, side는 판의 옆 끝에서 안의 것까지다.
+const LOBBY = {
+  regular: { pad: 11, side: 11, space: 6, start: 52, most: 300 },
+  short: { pad: 7, side: 9, space: 4, start: 44, most: 420 },
+};
+const CODE_HEIGHT = 36;
+const LOBBY_GAP = 8;
+
+// x, y와 controls(조작 한 줄의 가운데의 높이), left(그 줄의 왼쪽 끝. 가운데에 두면 null)는 기기의 픽셀이고, 나머지는 판의 위 끝에서 잰 u다.
+export function placeLobby(width: number, height: number, dpr: number, inset: Inset) {
+  const { u, short, left, top, wide, high } = inside(width, height, dpr, inset);
+  const { pad, side, space, start, most } = LOBBY[short ? "short" : "regular"];
+  const w = Math.min(most, Math.floor(wide));
+  const second = pad + TEXT_ROW + space;
+  const link = short ? second : second + CODE_HEIGHT + space;
+  const foot = link + CONTROL + space;
+  const h = foot + start + pad;
+  // 낮은 창에서는 아래의 버튼이 사이트의 버튼에 닿지 않게 올린다.
+  const lowest = (height - siteCorner(dpr)) / u - (TEXT_ROW + LOBBY_GAP + foot + start);
+  const centred = top + (high - h - LOBBY_GAP - TEXT_ROW) / 2;
+  const y = short ? Math.max(Math.min(centred, lowest), top) : centred;
+  const px = (length: number) => Math.round(length * u);
+  return {
+    short, w, h, side, start, foot, link,
+    head: pad + TEXT_ROW / 2,
+    code: { y: short ? second + (CONTROL - CODE_HEIGHT) / 2 : second, h: CODE_HEIGHT },
+    x: px(left + (wide - w) / 2),
+    y: px(y + (short ? TEXT_ROW + LOBBY_GAP : 0)),
+    centre: px(left + wide / 2),
+    left: short ? px(left) : null,
+    controls: px(y + (short ? 0 : h + LOBBY_GAP) + TEXT_ROW / 2),
+  };
 }
 
 // 담 넘기가 다시 찬 만큼(0~1). 넘은 걸음에 비어 있고, 다시 넘을 수 있는 걸음에 다 찬다. since는 마지막 걸음에서 더 간 만큼이다.

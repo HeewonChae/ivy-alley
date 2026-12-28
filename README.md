@@ -2,7 +2,7 @@
 
 A browser game for up to ten players. You never stop running, and an ivy-covered wall rises on every cell you leave behind. Crash into a wall and you are out. The last one still running wins the round.
 
-It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no private room yet. All text in the game is Korean.
+It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. All text in the game is Korean.
 
 ## Rules
 
@@ -17,7 +17,10 @@ It is made for the multiplayer rooms of Forkomos, a site for browser games. It i
 
 | Action | Keyboard and mouse | Touch |
 |---|---|---|
-| Enter a room, on the opening screen | Enter, or click the button | Tap the button |
+| Enter an open room, on the opening screen | Enter, or click "게임 참여" (join) | Tap "게임 참여" (join) |
+| Make a private room | Click "비밀방 만들기" (make a private room) | Tap "비밀방 만들기" (make a private room) |
+| Enter a friend's private room | Open the invite link and press Enter or click "게임 참여", or type the six-character code and press Enter | Open the invite link and tap "게임 참여", or type the six-character code and tap "들어가기" (enter) |
+| In a private room, start the first round (host only) | Enter, or click "시작" (start) | Tap "시작" (start) |
 | Turn (before the start: choose which way to run) | Arrow keys or WASD, or drag | Swipe anywhere |
 | Jump | Space, or click the jump button | Tap the jump button |
 | While watching, follow another runner | Left / right arrow or A / D, or drag, or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
@@ -36,7 +39,7 @@ You need Node.js 22.18 or later. Run `npm install` once.
 | Check that the committed `game/dist/` matches `src/` | `npm run check:build` |
 | Serve the game at `http://localhost:4741` | `python3 -m http.server 4741 --directory game` |
 
-**Outside Forkomos you play solo.** The game enters a room through two Forkomos scripts, `sdk/v1.js` and `sdk/v1-rooms.js`. They are not covered by this repository's license and are not included, so in a copy you serve yourself the start button opens a solo round against nine AI runners, and there is no way back to the opening screen.
+**Outside Forkomos you play solo.** The game enters a room through two Forkomos scripts, `sdk/v1.js` and `sdk/v1-rooms.js`. They are not covered by this repository's license and are not included, so in a copy you serve yourself the start button opens a solo round against nine AI runners, private rooms are not offered, and there is no way back to the opening screen.
 
 Forkomos publishes the `game/` folder as it is and does not build it. Commit `game/dist/` together with every change to `src/`.
 
