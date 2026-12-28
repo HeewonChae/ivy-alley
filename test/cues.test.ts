@@ -200,7 +200,9 @@ for (const [name, come] of [
     screen.visit((room) => room.revisit(0));
   }],
 ] as const) {
-  test(`도는 판을 받은 화면에는 지난 소리와 효과가 없고, 그 뒤의 탈락 소리는 제때 난다. 꺾기, 내 탈락, 내 담의 소리는 없다: ${name}`, () => {
+  test(`도는 판을 받은 화면에는 지난 소리와 효과가 없고, 그 뒤의 탈락 소리는 제때 난다. 꺾기, 내 탈락, 내 담의 소리는 없다: ${name}`, (t: any) => {
+    // 왕복을 재는 때를 난수로 골라, 두면 돌릴 때마다 판이 달라진다.
+    t.mock.method(Math, "random", () => 0.5);
     let rests = 0, fell = 0, turned = 0, running = 0;
     for (let seed = 1; seed <= 5; seed++) {
       const screen = new Screen(seed);

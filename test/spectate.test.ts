@@ -147,21 +147,21 @@ test("받은 판에서는 점수가 가장 높은 쪽부터, 끊겼다 돌아온
   // 자리 4의 차례는 1이고, 2부터는 자리 번호가 없는 AI다. 탈락한 쪽의 점수는 치지 않는다.
   score(round, { 3: 90, 5: 50, 7: 50 });
   out(round, 3);
-  assert.equal(firstOf(round, 4), 1);
-  // 그 판의 열에 없거나, 이미 탈락했거나 남이 나간 자리에 앉았다.
-  assert.equal(firstOf(round, 0), 5);
+  assert.equal(firstOf(round, 4, []), 1);
+  // 그 판의 열에 없거나 이미 탈락했다.
+  assert.equal(firstOf(round, 0, []), 5);
   out(round, 1);
-  assert.equal(firstOf(round, 4), 5);
+  assert.equal(firstOf(round, 4, []), 5);
 });
 
 test("이미 끝난 판을 받으면 결과의 맨 위에 놓이는 쪽을 비춘다", () => {
   const won = arrange({});
   won.step([], EVERYONE.filter((id) => id !== 6));
-  assert.equal(firstOf(won, ME), 6);
+  assert.equal(firstOf(won, ME, []), 6);
   const none = arrange({});
   score(none, { 5: 50 });
   none.step([], EVERYONE);
-  assert.equal(firstOf(none, ME), 5);
+  assert.equal(firstOf(none, ME, []), 5);
 });
 
 test("끝난 판에서는 좌우로 바꿔도 결과가 뜰 때까지 보던 자리에 머문다", () => {

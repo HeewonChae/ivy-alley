@@ -144,7 +144,7 @@ function start(room: RoomLike) {
         speaker.lowerMusic(false);
         board.open(play.firm.round, play.me);
       }
-      spectator = new Spectator(play ? play.me.id : firstOf(seen.firm.round, room.me));
+      spectator = new Spectator(play ? play.me.id : firstOf(seen.firm.round, room.me, seen.gone));
       news = new News(seen);
       cues = new Cues(board.trails, news, (sound) => {
         if (quiet.over(performance.now() / 1000)) speaker.play(sound);

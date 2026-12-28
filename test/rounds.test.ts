@@ -4,6 +4,7 @@ import { FirmRound, goneBy, type States } from "../src/firm.ts";
 import { bestWith } from "../src/news.ts";
 import { RoundPath, type Play, type Player, type Result } from "../src/path.ts";
 import { ahead, randomFrom, type Dir } from "../src/round.ts";
+import { firstOf } from "../src/spectate.ts";
 import { Trails } from "../src/trails.ts";
 import { AI_NAMES, ASK_AGAIN_TICKS, GRID_CELLS, LEAD_MARGIN_MS, RUNNERS } from "../src/tuning.ts";
 import {
@@ -1131,6 +1132,38 @@ test("열에 들지 못했거나 출발 전에 온 창도 받고, 받은 뒤에 
   drive(stage, 40);
   assert.ok(follows(guest, runner, 2) >= 9);
 });
+
+for (const [name, come] of [
+  ["남이 나간 자리 0에 앉음", (stage) => (stage.leave(stage.screens[0]!), stage.enter("guest"))],
+  ["남이 나간 자리 1에 앉음", (stage) => (stage.leave(stage.screens[1]!), stage.enter("guest"))],
+  ["온 뒤에 자리 0이 나감", (stage) => {
+    const guest = stage.enter("guest");
+    stage.leave(stage.screens[0]!);
+    return guest;
+  }],
+  ["방이 아는 끊김 뒤에 이음", (stage) => {
+    const cut = stage.screens[1]!;
+    stage.drop(cut);
+    stage.tick();
+    warned(() => stage.room.rejoin(cut.window));
+    return cut;
+  }],
+] as [string, (stage: Stage) => Screen][]) {
+  test(`출발 전에 받아도 이미 나간 사람을 처음 따라갈 쪽으로 고르지 않는다: ${name}`, () => {
+    for (let before = 0; before <= 12; before++) {
+      const stage = new Stage(3);
+      stage.toRound(1);
+      stage.tick(before);
+      const guest = come(stage);
+      stage.until(() => guest.path.watching !== null);
+      const { firm, gone } = guest.path.watching!;
+      assert.deepEqual([firm.steps, gone.length], [0, 1]);
+      const first = firm.round.runners[firstOf(firm.round, guest.window.me, gone)]!;
+      stage.until(() => firm.steps === 1);
+      assert.equal(first.rank, null, `${before}박자`);
+    }
+  });
+}
 
 test("다섯이 함께 와도 기록 하나를 같이 받고, 보내는 중에 온 청하기에는 다 보낸 뒤 한 번만 새로 자른다. 한도가 작아도 같다", () => {
   const together = running(3, 60);

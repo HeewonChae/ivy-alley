@@ -50,9 +50,9 @@ function topOf({ runners }: Round) {
   return leaderOf(runners.filter((r) => r.rank === best));
 }
 
-// 받은 판에서 처음 따라갈 쪽(판의 차례). seat는 내 자리 번호다. 남이 나간 자리에 앉았으면 그 자리의 캐릭터는 이미 탈락해 있다.
-export function firstOf(round: Round, seat: number) {
+// 받은 판에서 처음 따라갈 쪽(판의 차례). seat는 내 자리 번호, gone은 나간 사람의 자리 번호다. 나간 사람은 출발 전이면 아직 탈락해 있지 않다.
+export function firstOf(round: Round, seat: number, gone: number[]) {
   if (round.ended) return topOf(round).id;
-  const running = round.runners.filter((r) => !fallen(r));
+  const running = round.runners.filter((r) => !fallen(r) && (r.seat === null || !gone.includes(r.seat)));
   return (running.find((r) => r.seat === seat) ?? leaderOf(running)).id;
 }
