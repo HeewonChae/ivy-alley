@@ -223,7 +223,6 @@ export class FakeRoom {
   }
 
   private comeBack(seat: number) {
-    this.heardAt = this.now;
     this.lose(seat);
     if (this.held.players.some((p) => p.seat === seat && p.away)) this.tell({ name: "back", seat, host: this.held.host ?? seat });
   }

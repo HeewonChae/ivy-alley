@@ -45,9 +45,9 @@ class Stage {
   arrange: (play: Play) => void = () => {};
   // 박자가 밀린 창과 아직 받지 못한 묶음
   private readonly held = new Map<Screen, Bundle[]>();
-  private readonly isPrivate: boolean;
+  private readonly isPrivate: boolean | undefined;
 
-  constructor(seats: number, options?: ConstructorParameters<typeof FakeRoom>[1], isPrivate = false) {
+  constructor(seats: number, options?: ConstructorParameters<typeof FakeRoom>[1], isPrivate?: boolean) {
     this.isPrivate = isPrivate;
     this.room = new FakeRoom(seats, options);
     this.screens = this.room.windows.map((window) => this.show(window));
@@ -1071,6 +1071,17 @@ test("끊긴 동안의 시작과 닿지 못한 시작은 다시 붙으면 없던
   }
 });
 
+test("비밀방을 만든 사람이 방의 값을 쓰기 전에 끊겼다 다시 붙어도 비밀방이다", () => {
+  const stage = new Stage(1, { shared: {} }, true);
+  const [{ window }] = stage.screens as [Screen];
+  stage.drop(stage.screens[0]!);
+  stage.tick(5);
+  assert.deepEqual(seedsIn(stage), []);
+  warned(() => stage.room.rejoin(window));
+  stage.tick(30);
+  assert.deepEqual([lobbies(stage), headersIn(stage)], [["host"], []]);
+});
+
 test("방장이 바뀌는 때에 둘이 시작해 판 머리가 둘이어도 모두 같은 판에 선다", () => {
   // apart: 둘째 판 머리가 첫째보다 몇 박자 늦게 닿는가
   for (const apart of [0, 1, 2, 10]) {
@@ -1212,9 +1223,9 @@ test("공개 방인지는 온 길이 아니라 방의 값이 정한다", () => {
 });
 
 // 아무나 마구 들고 나고 끊기고 죽고 박자가 밀리는 600박자. startsAfter부터 방장이 아닌 사람과 끊긴 사람도 시작을 누른다.
-function rush(seed: number, isPrivate: boolean) {
+function rush(seed: number) {
   const next = randomFrom(seed);
-  const stage = new Stage(1 + next(4), { shared: {}, delay: 1 + next(4), firstTick: next(65536) }, isPrivate);
+  const stage = new Stage(1 + next(4), { shared: {}, delay: 1 + next(4), firstTick: next(65536) }, true);
   const plays: Play[] = [];
   // 박자를 몰아 받는 창도 35걸음에 끝낸다.
   stage.arrange = (play) => {
@@ -1254,7 +1265,7 @@ function rush(seed: number, isPrivate: boolean) {
     for (const [screen, until] of held) if (until <= n && held.delete(screen)) stage.wake(screen);
     if (n >= startsAfter) for (const { path } of stage.screens) if (next(20) === 0) path.start();
     stage.tick();
-    if (isPrivate && n < startsAfter) assert.ok(stage.screens.every(({ window }) => !window.shared[HEADER_KEY]), `씨앗 ${seed}`);
+    if (n < startsAfter) assert.ok(stage.screens.every(({ window }) => !window.shared[HEADER_KEY]), `씨앗 ${seed}`);
     const here = stage.screens.filter((screen) => screen.window.shared[HEADER_KEY] && !offline.has(screen) && !held.has(screen));
     stuck = here.length > 0 && here.every(({ path }) => !path.play && !path.result) ? stuck + 1 : 0;
     longest = Math.max(longest, stuck);
@@ -1266,7 +1277,7 @@ test("마구 들고 나고 끊기고 죽는 비밀방에서 아무나 시작을 
   let stood = 0;
   warned(() => {
     for (let seed = 1; seed <= 8; seed++) {
-      const { seen, plays, longest } = rush(seed, true);
+      const { seen, plays, longest } = rush(seed);
       const first = plays.filter(({ number }) => number === 1);
       stood += first.length;
       agreed(first.map(({ opensAt, row }) => [opensAt & 65535, row.map(({ login }) => login)]));
