@@ -324,15 +324,18 @@ function leave({ room, told }: Alone) {
   room.leave();
 }
 
-test("그만두면 방이 닫힌 것으로 알리고, 시간이 얼마나 지나도 박자가 더 나지 않는다", () => {
-  const alone = running();
-  const reasons: string[] = [];
-  alone.room.on("close", (reason: string) => reasons.push(reason));
-  assert.deepEqual(warned(() => leave(alone)), ["방이 닫혔다: left"]);
-  assert.deepEqual([reasons, alone.path.play, alone.path.result], [["left"], null, null]);
-  alone.run(3000);
-  assert.deepEqual(alone.told, ["close"]);
-});
+for (const [late, stalled] of [["제때", 0], ["20초 늦게", 20_000]] as const) {
+  test(`그만두면 방이 닫힌 것으로 알리고, 걸려 있던 타이머가 ${late} 와도 아무것도 더 알리지 않는다`, () => {
+    const alone = running();
+    const reasons: string[] = [];
+    alone.room.on("close", (reason: string) => reasons.push(reason));
+    assert.deepEqual(warned(() => leave(alone)), ["방이 닫혔다: left"]);
+    assert.deepEqual([reasons, alone.path.play, alone.path.result], [["left"], null, null]);
+    alone.stall(stalled);
+    alone.run(3000);
+    assert.deepEqual(alone.told, ["close"]);
+  });
+}
 
 for (const [when, name, stalled] of [
   ["박자를 듣다", "tick", 0],
