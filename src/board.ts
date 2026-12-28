@@ -1,4 +1,5 @@
 // 골목과 지도를 그린다. 바닥과 그림자를 깐 뒤 맵의 위 줄부터 아래 줄로 그려, 아래 줄에 선 것이 위 줄을 가린다.
+import { Effects, shaken, stillUp, type Dust, type Out } from "./effects.ts";
 import { ahead, type Round, type Runner } from "./round.ts";
 import { calm, type Hud, type Phase } from "./hud.ts";
 import { boardScale } from "./layout.ts";
@@ -6,7 +7,7 @@ import { decorDrawn, thingsDrawn } from "./scenery.ts";
 import { CELL, layer, lookOf, SHADOW, type Sprite, type Sprites, SUN } from "./sprites.ts";
 import { fallen, Trails, type Place, type Spot, type Step } from "./trails.ts";
 import {
-  COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, MAP_GROUND, NIGHT, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS,
+  CELLS_PER_SECOND, COVER_STEP_SECONDS, COVER_STEPS, GRID_CELLS, MAP_GROUND, NIGHT, VIEW_LEAD_CELLS, VIEW_LEAD_SECONDS, WALL_RISES_AFTER_CELLS,
 } from "./tuning.ts";
 
 // 골목 밖에 그리는 숲의 두께(칸). 돌길 한 장의 크기와 같아, 맵과 숲을 한 격자로 깐다.
@@ -34,6 +35,8 @@ const FOOT = 3;
 const OUT_LIFT = 6;
 // 나무와 바위가 위 칸을 덮는 높이
 const THING_OVERLAP = 12;
+// 바로 아래 칸에 선 것의 뒤에서 피어오르게 먼지를 올리는 만큼
+const DUST_LIFT = 10;
 // 고리의 가운데에서 뒤쪽 끝까지
 const RING_BACK = 9;
 // 떠 있는 쪽의 바로 밑에 지는 그림자
@@ -85,10 +88,11 @@ export class Board {
   private cells: (Sprite | undefined)[] = [];
   // 나무와 바위의 그림자. 여기에 없는 것은 blockShade가 진다.
   private readonly thingShades = new Map<Sprite, Sprite>();
-  // 탈락한 쪽과 굳은 판이 탈락으로 친 때(초)
-  private out: { r: Runner; since: number }[] = [];
+  // 먼지를 가리지 못하는 낮은 것
+  private readonly rocks = new Set<Sprite>();
   // 판이 열리면 있다.
   trails!: Trails;
+  private effects!: Effects;
   // 앞선 판이 세워 바뀔 수 있는 담
   private unsettled: Spot[] = [];
   // 배치하는 단위 하나가 차지하는 화면의 픽셀
@@ -190,10 +194,10 @@ export class Board {
 
   open(round: Round, me: Runner) {
     this.cells = [];
-    this.out = [];
     this.unsettled = [];
     this.shadeFrom = null;
     this.trails = new Trails(round, me.id);
+    this.effects = new Effects(this.trails);
     for (let i = 0; i < GRID_CELLS; i++) {
       this.block({ x: -1, y: i }, "edge-left");
       this.block({ x: GRID_CELLS, y: i }, "edge-right");
@@ -206,6 +210,7 @@ export class Board {
     for (const thing of thingsDrawn(round.things)) {
       this.block(thing, thing.name);
       this.thingShades.set(this.sprites.named(thing.name), this.sprites.shadow(thing.name));
+      if (thing.kind === "rock") this.rocks.add(this.sprites.named(thing.name));
     }
     this.decor = decorDrawn(round.things).map(({ x, y, name }) => ({ sprite: this.sprites.named(name), x, y }));
     // 감췄던 버튼이 다시 보이는 때다. 창의 크기가 그대로면 fit이 다시 재지 않는다.
@@ -219,10 +224,11 @@ export class Board {
     this.leadSpeed = { x: 0, y: 0, below: 0 };
   }
 
-  // 굳은 판이 한 걸음 갈 때마다 부른다. now는 초다.
-  settle(round: Round, now: number) {
+  // 굳은 판이 한 걸음 갈 때마다 부른다. gone은 나간 사람의 자리 번호다.
+  settle(round: Round, gone: number[]) {
     this.lowerUnsettled();
     this.trails.settle(round);
+    this.effects.settle(round, gone);
     const { steps, paths } = this.trails;
     for (const r of round.runners) {
       const path = paths[r.id]!;
@@ -230,7 +236,6 @@ export class Board {
       else if (path.length === steps) {
         // 이번 걸음에 탈락했다.
         for (let i = 0; i < path.length; i++) this.wall(path, i, path.length, "faded");
-        this.out.push({ r, since: now });
       }
     }
   }
@@ -249,6 +254,19 @@ export class Board {
         if (this.wall(path, i, standing, lookOf(r.look).wall)) this.unsettled.push(path[i]!);
       }
     }
+  }
+
+  // 그리는 프레임마다 부른다. at은 화면의 걸음, now는 초고, fresh가 거짓이면 가렸다 돌아온 화면이다.
+  look(at: number, now: number, fresh: boolean) {
+    this.effects.look(at, now, fresh, (cell) => {
+      const sprite = this.cells[indexOf(cell)];
+      return sprite !== undefined && !this.rocks.has(sprite);
+    });
+  }
+
+  // 부딪힘의 효과가 아직 보인다.
+  crashing(now: number) {
+    return this.effects.outs.some((out) => out.crashed && this.sprites.effect("crash", now - out.since));
   }
 
   private lowerUnsettled() {
@@ -289,6 +307,7 @@ export class Board {
       this.moveLead({ ...(out ? NO_LEAD : this.wantedLead(watched)), below }, seconds);
     }
     this.follow(spot);
+    if (!calm.matches) this.shake(firm.runners[me]!, now);
     const s = this.screen;
     const { width, height } = s.canvas;
     const corner = this.toScreen({ x: 0, y: 0 });
@@ -312,12 +331,14 @@ export class Board {
     const right = Math.min(Math.floor((width - corner.x) / cell), GRID_CELLS);
     // 위로 뛰는 쪽의 머리가 화면에 걸치는 네 줄 아래까지 그린다.
     const last = Math.min(Math.floor((height - corner.y) / cell) + 4, GRID_CELLS);
-    for (let y = Math.max(Math.floor(-corner.y / cell), -1); y <= last; y++) {
+    // 화면 위로 막 벗어난 줄의 발밑도 화면에 걸친다.
+    for (let y = Math.max(Math.floor(-corner.y / cell) - 1, -1); y <= last; y++) {
       for (let x = left; x <= right; x++) {
         const sprite = this.cells[indexOf({ x, y })];
         if (sprite) this.sprites.draw(s, sprite, (x + 0.5) * CELL, (y + 1) * CELL);
       }
-      for (const { r, since } of this.out) if (r.y === y) this.fallenRunner(r, at, now - since);
+      for (const { r, crashed, since } of this.effects.outs) if (crashed && r.y === y - 1) this.effect("crash", now - since, r, 0);
+      for (const out of this.effects.outs) if (out.r.y === y) this.fallenRunner(out, at, now);
       for (const { r, shade } of standing) if (shade === y) this.shadeUnder(r, at);
       if (y === ringRow) {
         this.ring(spot);
@@ -326,6 +347,9 @@ export class Board {
       for (const { r, body } of standing) {
         if (body === y) this.runner(r, at);
         else if (body === y - 1) this.leaveWall(r, at, y);
+      }
+      for (const dust of this.effects.dusts) {
+        if (dust.there && dust.y === y) this.effect(dust.move, (at - dust.since) / CELLS_PER_SECOND, dust, dust.raised ? DUST_LIFT : 0);
       }
     }
     s.resetTransform();
@@ -455,6 +479,13 @@ export class Board {
     this.eye.y = this.kept(watched.y + this.lead.y, height, SEEN_ABOVE_CELLS, SEEN_BELOW_CELLS + this.lead.below);
   }
 
+  private shake(me: Runner, now: number) {
+    const out = this.effects.outs.find(({ r, crashed }) => r === me && crashed);
+    if (!out) return;
+    const { x, y } = ahead({ x: 0, y: 0 }, me.dir, shaken(now - out.since));
+    this.eye = { x: this.eye.x + x, y: this.eye.y + y };
+  }
+
   // 결과에서 비출 쪽과 그 머리 위의 연승을 판이 비운 자리의 가운데에 둔다. 따라가던 쪽이면 지금 보이는 데서 옮겨 가고, now면 바로 둔다.
   private stage(r: Runner, spot: Spot, now: boolean, seconds: number) {
     const { width, height } = this.screen.canvas;
@@ -578,10 +609,17 @@ export class Board {
     this.sprites.draw(g, this.airShade, 0, footBelow(up));
   }
 
-  private fallenRunner(r: Runner, at: number, seconds: number) {
-    // 프레임의 때가 박자를 받은 때보다 조금 앞설 수 있다.
-    const name = this.sprites.timed(r.look, "out", calm.matches ? Infinity : Math.max(seconds, 0));
-    this.around(this.middle(r.id, at), (s) => this.sprites.draw(s, this.sprites.named(name), 0, CELL / 2 - OUT_LIFT));
+  private fallenRunner(out: Out, at: number, now: number) {
+    const { r, since } = out;
+    const seconds = calm.matches ? Infinity : now - since;
+    const name = this.sprites.timed(r.look, "out", seconds);
+    const lift = OUT_LIFT + (LIFT - OUT_LIFT) * stillUp(out, seconds);
+    this.around(this.middle(r.id, at), (s) => this.sprites.draw(s, this.sprites.named(name), 0, CELL / 2 - lift));
+  }
+
+  private effect(name: "crash" | Dust["move"], seconds: number, { x, y }: Spot, lift: number) {
+    const sprite = this.sprites.effect(name, seconds);
+    if (sprite) this.sprites.draw(this.screen, sprite, (x + 0.5) * CELL, (y + 0.5) * CELL - lift);
   }
 
   // 위로 달릴 때는 머리 위의 연승이 덮지 않게 그 바로 위에 둔다.

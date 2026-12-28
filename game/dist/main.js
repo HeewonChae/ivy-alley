@@ -63,6 +63,14 @@ function start(room) {
         }
         return false;
     }, signal);
+    // 내가 탈락하거나 결과가 보이면 부른다.
+    const endRun = () => {
+        if (jumpButton.hidden)
+            return;
+        jumpButton.hidden = true;
+        // 부딪히지 않으려고 밀던 손가락이 구경할 상대를 바꾸지 않게 한다.
+        letGo();
+    };
     // 버튼에서 시작한 손가락과 버튼을 누르는 키는 버튼의 것이다. 뛰는 동안의 스페이스만 담 넘기다(DESIGN.md의 "Input").
     const listenTo = (button, press) => {
         button.addEventListener("pointerdown", (e) => {
@@ -78,7 +86,7 @@ function start(room) {
         }, { signal });
         button.addEventListener("mousedown", (e) => e.preventDefault(), { signal });
         button.addEventListener("keydown", (e) => {
-            const running = path.play && !path.result && !fallen(path.play.me);
+            const running = path.play && !jumpButton.hidden;
             if (e.code === "Space" && !button.hidden && !running)
                 e.stopPropagation();
             else if (e.repeat)
@@ -109,13 +117,10 @@ function start(room) {
         }
         else if (play && play.firm.steps > board.trails.steps) {
             const now = performance.now() / 1000;
-            board.settle(play.firm.round, now);
+            board.settle(play.firm.round, play.gone);
             news.settle(now);
-            if ((fallen(play.me) || result) && !jumpButton.hidden) {
-                jumpButton.hidden = true;
-                // 부딪히지 않으려고 밀던 손가락이 구경할 상대를 바꾸지 않게 한다.
-                letGo();
-            }
+            if (fallen(play.me))
+                endRun();
             if (play.next)
                 logPlay(play, path.roundTripMs, board.trails.corrections);
         }
@@ -145,18 +150,19 @@ function start(room) {
         before = now;
         if (seconds > AWAY_SECONDS)
             quiet.begin();
-        drawPlay(now, seconds);
-        const { play, result, away } = path;
+        const result = drawPlay(now, seconds);
+        const { play, away } = path;
         hud.drawCard(play || result || away ? null : ["다음 판을 기다리고 있어요", "지금 판이 끝나면 함께 출발해요", controlsText()]);
         hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
         hud.drawSound(speaker.on, true);
         hud.drawAway(away, now);
     }
+    // 보일 결과를 돌려준다. 마지막 탈락의 효과가 다 보일 때까지는 없다.
     function drawPlay(now, seconds) {
-        const { play, result } = path;
+        const { play } = path;
         if (!play) {
             board.fit();
-            return;
+            return path.result;
         }
         const away = seconds > AWAY_SECONDS;
         at = path.look(now, seconds, away);
@@ -164,13 +170,21 @@ function start(room) {
         const step = Math.max(Math.floor(at), steps);
         if (play.stale || step !== play.aheadSteps || away)
             board.foresee(round, at, away, (passed) => path.foresee(step, passed));
-        spectator.look(round, seconds);
+        board.look(at, now / 1000, quiet.over(now / 1000));
+        const crashing = round.ended && board.crashing(now / 1000);
+        const result = crashing ? null : path.result;
+        if (result)
+            endRun();
+        if (!crashing) {
+            spectator.look(round, seconds);
+            news.expire(now / 1000);
+        }
         const countdown = path.secondsToStart(now);
         cues.look(play, at, countdown, spectator.target);
-        news.expire(now / 1000);
         const phase = result ? "over" : !fallen(play.me) ? "run" : news.fresh ? "out" : "watch";
         board.draw({ ahead: play.ahead, firm: round, me: play.me.id, target: spectator.target, phase, at, now: now / 1000 }, seconds);
         hud.draw(play, news, phase, round.runners[spectator.target].look, at, countdown, board.heightOf(play.me.id, at));
+        return result;
     }
     show(path);
     requestAnimationFrame(frame);

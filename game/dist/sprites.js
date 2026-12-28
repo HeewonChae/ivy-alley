@@ -91,6 +91,12 @@ export class Sprites {
         const frame = Math.floor(seconds * fps);
         return frames[loop && frame < Infinity ? frame % frames.length : Math.min(frame, frames.length - 1)];
     }
+    // 한 번만 도는 효과의 seconds초에 맞는 장. 다 돌았으면 없다.
+    effect(name, seconds) {
+        const { frames, fps } = this.animations[`effect-${name}`];
+        const frame = frames[Math.floor(seconds * fps)];
+        return frame && this.byName[frame];
+    }
     // 그 그림이 바닥에 지는 그림자. 같은 자리에 그리면 발치에서 이어진다.
     shadow(name, flipped = false) {
         const key = `${name} ${flipped}`;

@@ -1,6 +1,6 @@
 import { ahead } from "./round.js";
 import { fallen } from "./trails.js";
-import { NOTICE_SECONDS, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS } from "./tuning.js";
+import { NOTICE_SECONDS, POINTS_FOR_FIRST, POINTS_PER_CRASH, SPECTATE_AFTER_SECONDS } from "./tuning.js";
 // 탈락한 뒤에는 자리와 방향이 바뀌지 않아, 부딪힌 칸은 늘 바로 앞이다.
 export function causeOf({ runners, things }, r, left) {
     if (left)
@@ -37,8 +37,10 @@ export class News {
     constructor(play) {
         this.play = play;
     }
+    // 1등 점수는 결과에서만 보인다.
     get score() {
-        return this.play.me.score;
+        const { score, rank } = this.play.me;
+        return rank === 1 ? score - POINTS_FOR_FIRST : score;
     }
     get alive() {
         return this.play.firm.round.runners.filter((r) => !fallen(r)).length;

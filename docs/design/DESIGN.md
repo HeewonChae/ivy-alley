@@ -474,11 +474,12 @@ Pixel art moves in steps, never on smooth curves. One step is `STEP_MS` = 50 ms.
 | Countdown controls line changes side | Never while it is visible; the side is chosen when the countdown starts | — |
 | Spectate target changes, by me or because the one I follow went out, or the result shows someone I did not follow | Board covered with `NIGHT`, then shown again (game design doc) | 3 steps each way |
 | Spectate's lower limit moves (the guide appears), the lead ends because I went out, or the result shows the one I already followed (from the centre to its strip) | The board moves to its new place the way the camera's lead does, in whole device px, never in one jump | About `VIEW_LEAD_SECONDS` |
+| I crash and go out | The board alone shakes once, along the way I was running: twice there and back from `SHAKE_CELLS` = 0.3, dying away, in whole device px. The overlays stay still. It also passes the map's edge limits | `SHAKE_SECONDS` = 0.25 s |
 | Spectate guide appears | Once, the first time it shows after I am eliminated: the pictures of the two switch buttons go 5 u outwards and back, three times. The places to press stay. Changing who I follow does not start it again | 0.5 s each time, in 4 steps |
-| Result appears | The panel appears at once; the time bar shrinks in whole u | `RESULT_SECONDS` |
+| Result appears | Once the crash effect of the last elimination has played (0.4 s; at once when there is none). What the elimination changes does not wait: alive count, notice, gain, sounds, and, when it is me, my ring, jump button and score strip (my rank and score). What the result changes comes in the same frame as the panel: the winner's jump button, ring, pose and first-place points, the camera, the overlays that leave. Meanwhile the spectate guide does not appear and no notice runs out. The panel appears at once; the time bar shrinks in whole u | What is left of `RESULT_SECONDS` |
 | Reconnecting | Scrim and panel appear at once; the "…" cycles | 1 dot per 6 steps |
 
-With "reduce motion" on: no slides, no bounce, the switch buttons of spectate stay still, and the winner stands still in the last picture, both arms up; things appear and disappear in place. The spectate cover stays (it exists to prevent a fast pan).
+With "reduce motion" on: no slides, no bounce, no shake, the switch buttons of spectate stay still, and the winner stands still in the last picture, both arms up, and someone eliminated in the air sits on the ground at once; things appear and disappear in place. The spectate cover stays (it exists to prevent a fast pan), and so do the crash, take-off and landing effects: they play in place, and the crash is what makes an elimination readable.
 
 ## Do and don't
 
