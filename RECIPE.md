@@ -8,7 +8,7 @@
 | Jump over walls | `Space` or click the jump button | Tap the jump button |
 | While watching, follow another runner | `←` `→`, `A` `D`, drag sideways or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
 | Turn sound on or off | `M` or click the sound button | Tap the sound button |
-| In a solo round, go back to the opening screen | `Enter` twice or click "혼자 하는 중" (playing solo) twice | Tap "혼자 하는 중" (playing solo) twice |
+| In a solo round, go back to the opening screen | `Enter` twice, or click "혼자 하는 중" (playing solo) twice, within three seconds | Tap "혼자 하는 중" (playing solo) twice within three seconds |
 
 ## Tools
 
