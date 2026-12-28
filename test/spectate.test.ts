@@ -147,9 +147,8 @@ test("받은 판에서는 점수가 가장 높은 쪽부터, 끊겼다 돌아온
   // 자리 4의 차례는 1이고, 2부터는 자리 번호가 없는 AI다. 탈락한 쪽의 점수는 치지 않는다.
   score(round, { 3: 90, 5: 50, 7: 50 });
   out(round, 3);
-  assert.equal(firstOf(round, null), 5);
   assert.equal(firstOf(round, 4), 1);
-  // 그 판의 열에 없거나 이미 탈락했다.
+  // 그 판의 열에 없거나, 이미 탈락했거나 남이 나간 자리에 앉았다.
   assert.equal(firstOf(round, 0), 5);
   out(round, 1);
   assert.equal(firstOf(round, 4), 5);

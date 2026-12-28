@@ -45,10 +45,10 @@ function topOf({ runners }) {
     const best = Math.min(...runners.map((r) => r.rank));
     return leaderOf(runners.filter((r) => r.rank === best));
 }
-// 받은 판에서 처음 따라갈 쪽(판의 차례). seat는 끊겼다 돌아온 사람의 자리 번호고, 새로 들어온 사람이면 null이다.
+// 받은 판에서 처음 따라갈 쪽(판의 차례). seat는 내 자리 번호다. 남이 나간 자리에 앉았으면 그 자리의 캐릭터는 이미 탈락해 있다.
 export function firstOf(round, seat) {
     if (round.ended)
         return topOf(round).id;
     const running = round.runners.filter((r) => !fallen(r));
-    return (running.find((r) => r.seat !== null && r.seat === seat) ?? leaderOf(running)).id;
+    return (running.find((r) => r.seat === seat) ?? leaderOf(running)).id;
 }
