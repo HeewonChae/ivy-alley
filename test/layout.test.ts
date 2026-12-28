@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jumpFilled, measure, placeHome, placeResult } from "../src/layout.ts";
+import { jumpFilled, measure, placeHome, placeResult, placeSolo } from "../src/layout.ts";
 import { JUMP_COOLDOWN_STEPS } from "../src/round.ts";
 import { REGULAR, SMALL } from "../src/tuning.ts";
 
@@ -75,6 +75,22 @@ for (const [width, height, dpr, kind, row, w, h, side] of RESULTS) {
     assert.deepEqual([bare.kind, bare.row, place.h - bare.h], [kind, row, { regular: 19, tight: 17, line: 0 }[kind]]);
     // 1등은 낮아진 판이 비운 자리의 가운데에 선다.
     if (side === "아래") assert.equal(bare.winner.y, (bare.y + bare.h * u + H) / 2);
+  });
+}
+
+// DESIGN.md의 "Tools", "Armed solo tool"과 "Result"의 "Tools". 갈리는 폭(u)마다 양쪽을 본다. DPR이 1이고 높이가 300이라 1u가 1픽셀이다.
+// 앞은 폭과 결과의 판의 위 끝이고, 뒤는 평소의 글, 한 번 누른 동안 혼자 서는가, 소리 버튼의 아래에 서는가다.
+const SOLOS: [wide: number, panelTop: number | null, label: boolean, alone: boolean, below: boolean][] = [
+  [479, null, false, true, false], [480, null, false, false, false], [559, null, false, false, false], [560, null, true, false, false],
+  [475, 39, false, false, true], [476, 39, false, true, false], [517, 39, false, true, false], [518, 39, false, false, false],
+  [599, 39, false, false, false], [600, 39, true, false, false],
+  [475, 40, false, true, false], [480, 40, false, false, false], [560, 40, true, false, false],
+];
+for (const [wide, panelTop, label, alone, below] of SOLOS) {
+  test(`혼자 하는 중: 폭 ${wide}u${panelTop === null ? "" : `, 결과의 위 끝 ${panelTop}u`}`, () => {
+    assert.equal(measure(wide, 300, 1).u, 1);
+    assert.deepEqual(placeSolo(wide, 300, 1, false, panelTop), { below, alone: false, label: label ? "혼자 하는 중" : "" });
+    assert.deepEqual(placeSolo(wide, 300, 1, true, panelTop), { below, alone, label: "한 번 더" });
   });
 }
 

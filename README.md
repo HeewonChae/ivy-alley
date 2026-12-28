@@ -2,7 +2,7 @@
 
 A browser game for up to ten players. You never stop running, and an ivy-covered wall rises on every cell you leave behind. Crash into a wall and you are out. The last one still running wins the round.
 
-It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no private room or solo mode yet. All text in the game is Korean.
+It is made for the multiplayer rooms of Forkomos, a site for browser games. It is a work in progress. There is no private room yet. All text in the game is Korean.
 
 ## Rules
 
@@ -22,6 +22,7 @@ It is made for the multiplayer rooms of Forkomos, a site for browser games. It i
 | Jump | Space, or click the jump button | Tap the jump button |
 | While watching, follow another runner | Left / right arrow or A / D, or drag, or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
 | Turn sound on or off | M, or click the sound button | Tap the sound button |
+| In a solo round, go back to the opening screen | Within three seconds, press Enter twice or click "혼자 하는 중" (playing solo) twice | Tap "혼자 하는 중" (playing solo) twice within three seconds |
 
 ## Run and check
 
@@ -35,7 +36,7 @@ You need Node.js 22.18 or later. Run `npm install` once.
 | Check that the committed `game/dist/` matches `src/` | `npm run check:build` |
 | Serve the game at `http://localhost:4741` | `python3 -m http.server 4741 --directory game` |
 
-**No round starts outside Forkomos.** The game enters a room through two Forkomos scripts, `sdk/v1.js` and `sdk/v1-rooms.js`. They are not covered by this repository's license and are not included, so in a copy you serve yourself the start button only leads to a message that it cannot enter a room.
+**Outside Forkomos you play solo.** The game enters a room through two Forkomos scripts, `sdk/v1.js` and `sdk/v1-rooms.js`. They are not covered by this repository's license and are not included, so in a copy you serve yourself the start button opens a solo round against nine AI runners, and there is no way back to the opening screen.
 
 Forkomos publishes the `game/` folder as it is and does not build it. Commit `game/dist/` together with every change to `src/`.
 

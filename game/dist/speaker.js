@@ -21,6 +21,8 @@ export class Speaker {
     // 음악만의 크기. volume 앞에 있다.
     musicVolume = null;
     music = null;
+    // 울리고 있는 효과음
+    playing = new Set();
     low = false;
     // 바로 앞에 튼 꺾기의 빠르기
     turnRate = 0;
@@ -62,6 +64,8 @@ export class Speaker {
             this.vary(source).connect(this.volume);
         else
             source.connect(this.volume);
+        this.playing.add(source);
+        source.onended = () => this.playing.delete(source);
         source.start();
     }
     // 첫 박이 at(performance.now()의 때)에 오게 튼다. 이미 틀었거나 아직 틀 수 없으면 그대로다.
@@ -74,7 +78,10 @@ export class Speaker {
         this.music.connect(this.musicVolume);
         this.music.start(context.currentTime + Math.max(at - performance.now(), 0) / 1000, MUSIC_LOOP.from);
     }
-    stopMusic() {
+    // 음악과 울리던 효과음을 멈춘다.
+    stop() {
+        for (const source of this.playing)
+            source.stop();
         this.music?.stop();
         this.music = null;
         this.lowerMusic(false);

@@ -8,6 +8,7 @@
 | Jump over walls | `Space` or click the jump button | Tap the jump button |
 | While watching, follow another runner | `←` `→`, `A` `D`, drag sideways or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
 | Turn sound on or off | `M` or click the sound button | Tap the sound button |
+| In a solo round, go back to the opening screen | `Enter` twice, or click "혼자 하는 중" (playing solo) twice, within three seconds | Tap "혼자 하는 중" (playing solo) twice within three seconds |
 
 ## Tools
 
@@ -50,4 +51,4 @@ The build must:
 
 **What a fork could try.**
 - Change `src/tuning.ts` first: `GRID_CELLS`, `VIEW_CELLS`, `AI_ORDER`. `TICKS_PER_SECOND` must match `data-rooms-tick` in `game/index.html`.
-- Add private rooms and a solo mode.
+- Add private rooms.
