@@ -26,6 +26,8 @@ export const CHECK_EVERY_STEPS = 30;
 // 판을 가진 사람이 이만큼 내리 없으면 다음 판을 연다. 끊겨 있는 사람이 있으면 REOPEN_WAIT_TICKS를 더 기다린다.
 export const HOLDER_GRACE_TICKS = 10;
 export const REOPEN_WAIT_TICKS = 30;
+// 도는 판의 기록을 청한 사람에게서 이만큼 아무것도 오지 않으면 다음 사람에게 청한다(멀티플레이 설계 2.7).
+export const ASK_AGAIN_TICKS = 20;
 // 가장 긴 판(멀티플레이 설계 2.2)
 export const ROUND_MAX_STEPS = 2637;
 // 화면의 시계와 앞섬(멀티플레이 설계 2.3). 화면은 왕복에 여유를 더한 만큼 받은 박자보다 앞서 그린다.

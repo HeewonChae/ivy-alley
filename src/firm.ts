@@ -1,7 +1,7 @@
-// 굳은 판. 받은 박자까지만 민 판이라 모든 화면에서 같다. 규칙은 멀티플레이 설계 2.2, 2.4에 있다.
-import { randomFrom, Round, shuffled, type Move } from "./round.ts";
+// 굳은 판. 받은 박자까지만 민 판이라 모든 화면에서 같다. 규칙은 멀티플레이 설계 2.2, 2.4, 2.7에 있다.
+import { randomFrom, Round, shuffled, type Dir, type Move } from "./round.ts";
 import { AI_NAMES, CELLS_PER_SECOND, COUNTDOWN_SECONDS, RUNNERS, TICKS_PER_SECOND } from "./tuning.ts";
-import { readState, roundByteOf, STATE_KEY, type Input, type RoundHeader } from "./values.ts";
+import { readState, roundByteOf, STATE_KEY, type Input, type RoundHeader, type RoundRecord } from "./values.ts";
 
 export const COUNTDOWN_TICKS = COUNTDOWN_SECONDS * TICKS_PER_SECOND;
 
@@ -38,23 +38,27 @@ export function movesAt(round: Round, step: number, next: (seat: number) => Inpu
   return moves;
 }
 
+// 기록에서 그 걸음까지 나간 사람의 자리 번호
+export const goneBy = ({ gone }: RoundRecord, step: number) => gone.filter((each) => each.step <= step).map(({ seat }) => seat);
+
 export class FirmRound {
   readonly round: Round;
   // 민 걸음의 수
   steps = 0;
   private ticks = 0;
   private readonly roundByte: number;
-  // 자리마다 먹은 입력의 수
-  private readonly eaten: Record<number, number> = {};
+  // 자리마다 출발한 쪽과 먹은 입력. 입력의 걸음은 먹은 걸음이다.
+  readonly taken: Record<number, { start: Dir; eaten: Input[] }> = {};
 
   constructor(header: RoundHeader, seats: number[], roomSeed: number) {
     this.round = new Round(seedOf(roomSeed, header.number), seats);
     this.roundByte = roundByteOf(header.number);
     looksOf(roomSeed, seats).forEach((look, id) => (this.round.runners[id]!.look = look));
+    for (const { seat, dir } of this.round.runners) if (seat !== null) this.taken[seat] = { start: dir, eaten: [] };
   }
 
   eatenBy(seat: number) {
-    return this.eaten[seat] ?? 0;
+    return this.taken[seat]!.eaten.length;
   }
 
   // 한 박자. gone은 판이 열린 뒤 지금까지 나간 사람의 자리 번호다.
@@ -62,11 +66,36 @@ export class FirmRound {
     if (this.round.ended) return;
     this.ticks++;
     if (this.steps === 0) this.turnAtStart(states);
-    const due = Math.floor(((this.ticks - COUNTDOWN_TICKS) * CELLS_PER_SECOND) / TICKS_PER_SECOND);
-    if (due <= this.steps) return;
-    this.steps++;
+    if (this.due <= this.steps) return;
     const waiting = this.waiting(states);
-    const moves = movesAt(this.round, this.steps, (seat) => waiting[seat]![0], (seat) => (this.eaten[seat] = this.eatenBy(seat) + 1));
+    this.step((seat) => waiting[seat]![0], gone);
+  }
+
+  // 새로 만든 굳은 판을 기록의 자른 박자까지 민다. passed는 걸음마다 부른다.
+  replay(record: RoundRecord, passed: () => void) {
+    const { runners } = this.round;
+    const written: Record<number, Input[]> = {};
+    for (const { seat, start, eaten } of record.row) {
+      written[seat] = eaten;
+      runners.find((r) => r.seat === seat)!.dir = start;
+    }
+    const { heir } = record;
+    if (heir) Object.assign(runners.find((r) => r.seat === heir.seat)!, { carried: heir.carried, streak: heir.streak });
+    this.ticks = record.cutAt - record.openedAt;
+    while (this.steps < this.due && !this.round.ended) {
+      this.step((seat) => written[seat]![this.eatenBy(seat)], goneBy(record, this.steps + 1));
+      passed();
+    }
+  }
+
+  // 지금 박자까지 갔어야 할 걸음
+  private get due() {
+    return Math.floor(((this.ticks - COUNTDOWN_TICKS) * CELLS_PER_SECOND) / TICKS_PER_SECOND);
+  }
+
+  private step(next: (seat: number) => Input | undefined, gone: number[]) {
+    this.steps++;
+    const moves = movesAt(this.round, this.steps, next, (seat) => this.taken[seat]!.eaten.push({ step: this.steps, move: next(seat)!.move }));
     this.round.step(moves, gone);
   }
 
@@ -82,7 +111,7 @@ export class FirmRound {
   }
 
   private turnAtStart(states: States) {
-    for (const r of this.round.runners) if (r.seat !== null) r.dir = this.stateOf(states, r.seat)?.start ?? r.dir;
+    for (const r of this.round.runners) if (r.seat !== null) this.taken[r.seat]!.start = r.dir = this.stateOf(states, r.seat)?.start ?? r.dir;
   }
 
   private stateOf(states: States, seat: number) {

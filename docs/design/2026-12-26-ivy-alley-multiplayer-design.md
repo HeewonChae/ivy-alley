@@ -297,7 +297,7 @@ stateDiagram-v2
 
 ### 2.7 도는 판을 받아 지켜보는 길
 
-아직 만들지 않았다(#73). 만들기 전까지 도는 판에 온 사람은 끝까지 "안내"에 있다.
+판을 받아 따라가는 것까지 만들었다. 화면은 받은 판을 아직 읽지 않는다(#73, 8절의 일감 9). 그때까지 도는 판에 온 사람에게는 끝까지 "안내"가 보인다.
 
 ```mermaid
 sequenceDiagram
@@ -396,7 +396,7 @@ class FirmRound {
 function aheadOf(firm: FirmRound, upToStep: number, pending: Pending, passed: (round: Round) => void): Round;
 
 class RoundPath {
-  // passed는 받은 판을 만든 때(걸음 0)와, 그 판이 끝날 때까지 걸음마다 한 번씩 차례로 부른다.
+  // passed는 받은 판을 만든 때(걸음 0)와, 그 판이 끝나거나 버려질 때까지 걸음마다 한 번씩 차례로 부른다.
   // 모아 둔 박자로 민 걸음도, 따라잡은 뒤의 걸음도 든다. 화면이 이것만으로 길과 담을 잇는다.
   constructor(room: RoomLike, time?: () => number, passed?: (watching: Play) => void);
 }
