@@ -53,6 +53,21 @@ test("모양이 틀린 판 머리는 없는 값이다", () => {
   for (const value of wrong) assert.equal(readHeader(value, 0), null);
 });
 
+test("AI 없는 판의 판 머리는 쓰고 읽으면 같고, 줄이 0이거나 사람만 둘에서 열일 때만 받는다", () => {
+  const people = (count: number): Line[] => Array.from({ length: count }, (_, i) => ({ who: 9 - i, rank: i + 1, score: 7, name: i }));
+  const of = (lines: Line[]): RoundHeader => ({ ...header, lines, friendsOnly: true });
+  for (const count of [0, 2, 3, 10]) {
+    const bytes = writeHeader(of(people(count)));
+    assert.deepEqual(readHeader(bytes, 65530), of(people(count)));
+    // 줄 수의 맨 윗비트만 다르다.
+    assert.deepEqual([bytes[10], bytes.length], [128 + count, 11 + 8 * count]);
+  }
+  const ai = { who: 10, rank: 3, score: 0, name: 0 };
+  for (const lines of [people(1), [...people(10), ai], [...people(2), ai], [...people(2), people(1)[0]!], [ai, ...people(9)]]) assert.equal(readHeader(writeHeader(of(lines)), 0), null);
+  // AI를 넣은 판의 줄 수로는 받지 않는다.
+  assert.equal(readHeader(writeHeader({ ...of(people(3)), friendsOnly: false }), 0), null);
+});
+
 test("방의 값은 쓰고 읽으면 같고, 모양이 틀리면 없는 값이다", () => {
   assert.equal(readRoom(writeRoom(0xfedcba98)), 0xfedcba98);
   assert.equal(writeRoom(1).length, 5);
@@ -111,6 +126,13 @@ test("표대로 손으로 적은 기록을 읽으면 그 판이고, 쓰고 읽�
   assert.deepEqual(writeRecord(record), written);
   const plain: RoundRecord = { ...record, heir: null, gone: [] };
   assert.deepEqual(readRecord(writeRecord(plain), NOW), plain);
+});
+
+test("AI 없는 판의 기록은 열의 맨 윗비트만 다르다", () => {
+  const friends = { ...record, friendsOnly: true };
+  const bytes = writeRecord(friends);
+  assert.deepEqual(readRecord(bytes, NOW), friends);
+  assert.deepEqual(bytes, written.map((byte, i) => (i === 4 ? byte | 128 : byte)));
 });
 
 test("모양이 틀린 기록은 없는 값이다", () => {

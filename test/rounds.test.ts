@@ -2065,3 +2065,347 @@ test("마구 들고 나고 끊기고 죽는 방에서도 지켜보는 창의 합
   assert.ok(compared > 1000, `${compared}`);
   assert.ok(lines.every((line) => !line.includes("다르다")));
 });
+
+const PRIVATE = { shared: { [ROOM_KEY]: writeRoom(SEED, true) } };
+// 방장이 AI 없이 시작해 첫 판이 열린 비밀방
+function friends(seats: number, options?: ConstructorParameters<typeof FakeRoom>[1]) {
+  const stage = lobby(seats, { ...PRIVATE, ...options });
+  stage.screens[0]!.path.start(true);
+  stage.toRound(1);
+  return stage;
+}
+const seatsOf = ({ firm }: Play) => firm.round.runners.map(({ seat }) => seat);
+
+test("AI 없는 판은 둘이든 열이든 사람만 서고, 모든 창의 합과 판 머리와 결과가 같다", () => {
+  for (let seats = 2; seats <= RUNNERS; seats++) {
+    const stage = friends(seats);
+    const all = Array.from({ length: seats }, (_, seat) => seat);
+    for (const { path } of stage.screens) assert.deepEqual(seatsOf(path.play!), all);
+    // 생김새는 AI를 넣은 방에서와 같이 자리의 것이다.
+    const mixed = lobby(seats, PRIVATE);
+    mixed.screens[0]!.path.start();
+    mixed.toRound(1);
+    const looks = (screen: Screen) => screen.path.play!.firm.round.runners.slice(0, seats).map(({ look }) => look);
+    assert.deepEqual(looks(stage.screens[0]!), looks(mixed.screens[0]!));
+    const random = randomFrom(seats);
+    stage.until(() => {
+      for (const screen of stage.screens) steer(screen, random);
+      return stage.screens.every(({ ended }) => ended[1]);
+    });
+    const { ended } = agreed(stage.screens.map(({ opened, rows, sums, ended }) => ({ opened, rows, sums, ended })));
+    assert.ok(stage.screens[0]!.sums[1]!.length > 10);
+    stage.tick(3);
+    assert.equal(ended[1], String(stage.screens[0]!.window.shared[HEADER_KEY]));
+    const { lines } = readHeader(stage.screens[0]!.window.shared[HEADER_KEY], stage.room.tick)!;
+    assert.deepEqual(lines.map(({ who }) => who).sort((a, b) => a - b), all);
+    for (const { path } of stage.screens) assert.deepEqual(path.result!.lines.map(({ name }) => name).sort(), all.map((seat) => `player-${seat}`).sort());
+  }
+});
+
+test("AI 없이는 붙어 있는 사람이 둘이 되어야 방장이 열고, AI를 넣으면 혼자여도 연다", () => {
+  const stage = lobby(1, PRIVATE);
+  const [host] = stage.screens as [Screen];
+  const refused = () => {
+    for (const { path } of stage.screens) path.start(true);
+    stage.tick(20);
+    assert.deepEqual(headersIn(stage), []);
+  };
+  refused();
+  const friend = stage.enter("friend");
+  stage.tick(5);
+  stage.drop(friend);
+  stage.tick();
+  assert.deepEqual([host.window.players.length, host.path.accompanied], [2, false]);
+  refused();
+  warned(() => stage.room.rejoin(friend.window));
+  stage.tick(5);
+  friend.path.start(true);
+  stage.tick(20);
+  assert.deepEqual(headersIn(stage), []);
+  host.path.start(true);
+  stage.toRound(1);
+  assert.deepEqual(agreed(stage.screens.map(({ path }) => seatsOf(path.play!))), [0, 1]);
+
+  const alone = lobby(1, PRIVATE);
+  alone.screens[0]!.path.start();
+  alone.toRound(1);
+  assert.equal(seatsOf(alone.screens[0]!.path.play!).length, RUNNERS);
+});
+
+test("AI 없이 시작한 것은 다음 판, 도는 판에 온 사람, 끊겼다 돌아온 사람, 방장이 나간 뒤에도 그대로다", () => {
+  const stage = friends(3);
+  const [host, second, third] = stage.screens as [Screen, Screen, Screen];
+  stage.arrange = (play) => crownSeat(play.row[0]!.seat)(play);
+  stage.tick(3);
+  const late = stage.enter("late");
+  stage.drop(third);
+  stage.tick(3);
+  warned(() => stage.room.rejoin(third.window));
+  stage.until(() => [late, third].every(({ path }) => path.watching));
+  for (const guest of [late, third]) {
+    assert.deepEqual(seatsOf(guest.path.watching!), [0, 1, 2]);
+    follows(guest, host);
+  }
+  stage.leave(host);
+  for (const number of [2, 3]) {
+    stage.toRound(number);
+    assert.deepEqual(agreed([second, third, late].map(({ path }) => seatsOf(path.play!))), [1, 2, 3]);
+  }
+  const [first, ...others] = agreed(stage.screens.map(({ path }) => carriedIn(path.play!)));
+  assert.ok(first![1]! >= 1 && others.flat().every((each) => each === 0));
+  // 판을 연 사람이 모두 바뀌어도 같다.
+  for (const screen of [second, third]) stage.leave(screen);
+  const heir = stage.enter("heir");
+  stage.tick(5);
+  assert.deepEqual(stage.screens.map(({ path }) => path.lobby), [null, null]);
+  stage.toRound(4);
+  assert.deepEqual(agreed([late, heir].map(({ path }) => seatsOf(path.play!))), [0, 3]);
+});
+
+test("혼자 남으면 결과를 보인 바로 뒤에 대기로 돌아가고, 온 친구도 대기를 보다 방장이 시작하면 새로 고른 대로 함께 뛴다", () => {
+  for (const friendsOnly of [true, false]) {
+    const stage = friends(2);
+    const [host, gone] = stage.screens as [Screen, Screen];
+    stage.tick(30);
+    stage.leave(gone);
+    stage.toEnd();
+    assert.equal(host.path.result!.lines[0]!.name, "player-0");
+    const ends = stage.room.now;
+    while (host.path.result) {
+      assert.deepEqual([host.path.lobby, host.path.late], [null, false]);
+      stage.tick();
+    }
+    // 결과와 대기 사이에 다른 것이 없다.
+    assert.deepEqual([stage.room.now - ends, host.path.lobby, host.path.seen], [RESULT_TICKS, "host", null]);
+    host.path.start(true);
+    stage.tick(200);
+    const friend = stage.enter("friend");
+    const before = headersIn(stage).length;
+    for (let i = 0; i < 15; i++) {
+      assert.equal(friend.path.late, false);
+      stage.tick();
+    }
+    assert.deepEqual([lobbies(stage), headersIn(stage).length], [["host", "guest"], before]);
+    host.path.start(friendsOnly);
+    stage.until(() => stage.screens.every(({ path }) => path.play));
+    // 앞의 판이 1이고, 열리지 못한 판이 2다.
+    assert.deepEqual(agreed(stage.screens.map(({ path }) => [path.play!.number, seatsOf(path.play!).length])), [3, friendsOnly ? 2 : RUNNERS]);
+    assert.ok(carriedIn(host.path.play!).flat().every((each) => each === 0));
+  }
+});
+
+test("시작을 누른 바로 그때 친구가 나가면 대기로 돌아오고, 그 판 번호는 건너뛴다", () => {
+  const stage = lobby(2, PRIVATE);
+  const [host, friend] = stage.screens as [Screen, Screen];
+  host.path.start(true);
+  stage.leave(friend);
+  stage.tick(3);
+  assert.deepEqual([headersIn(stage).length, host.path.lobby, host.path.play], [1, "host", null]);
+  stage.enter("next");
+  stage.tick(15);
+  host.path.start(true);
+  stage.toRound(2);
+});
+
+test("AI 없는 비밀방은 판을 가진 사람이 없으면 스스로 다음 판을 열지 않고 모두 대기로 간다", () => {
+  for (const told of [true, false]) {
+    const stage = friends(2);
+    stage.tick(30);
+    const late = stage.enter("late");
+    stage.tick(10);
+    assert.ok(late.path.watching);
+    const [first, second] = stage.screens as [Screen, Screen];
+    const headers = headersIn(stage).length;
+    warned(() => {
+      for (const screen of [first, second]) stage.drop(screen, told);
+      stage.tick(3);
+      stage.room.rejoin(first.window);
+      stage.tick(20);
+      // 끊긴 것을 방이 모르는 동안에는 판을 가진 사람으로 보인다.
+      assert.equal(first.path.lobby !== null, told);
+      stage.room.rejoin(second.window);
+      // 돌아온 사람의 옛 값에 대기가 풀리지 않는다.
+      for (let i = 0; i < 20; i++) {
+        stage.tick();
+        if (told) assert.notEqual(first.path.lobby, null);
+      }
+    });
+    stage.tick(100);
+    assert.deepEqual([[...lobbies(stage)].sort(), headersIn(stage).length], [["guest", "guest", "host"], headers]);
+    // 지켜보던 판도 거두고, 대기하는 동안에는 박자를 모으지 않는다.
+    for (const { path } of stage.screens) assert.deepEqual([path.seen, path["kept"].length], [null, 0]);
+    stage.screens.find(({ path }) => path.lobby === "host")!.path.start(true);
+    stage.toRound(2);
+    assert.deepEqual(agreed(stage.screens.map(({ path }) => seatsOf(path.play!))), [0, 1, 2]);
+  }
+});
+
+test("방장이 바뀌는 때에 둘이 다르게 골라 시작해도 모두 같은 판에 서고, 뒤에 온 사람도 열린 판대로 이어진다", () => {
+  for (const friendsOnly of [true, false]) {
+    const stage = lobby(3, PRIVATE);
+    const [old, heir] = stage.screens as [Screen, Screen];
+    const wrote = [catchHeaders(old), catchHeaders(heir)];
+    old.path.start(friendsOnly);
+    stage.tick(2);
+    stage.drop(old);
+    stage.tick(2);
+    heir.path.start(!friendsOnly);
+    stage.tick(2);
+    warned(() => stage.room.rejoin(old.window));
+    stage.tick(3);
+    forge(stage, wrote[0]![0]);
+    stage.tick(2);
+    // 열린 판에는 버려지고, 방에는 남는다.
+    forge(stage, wrote[1]![0]);
+    stage.tick(2);
+    const count = friendsOnly ? 3 : RUNNERS;
+    assert.equal(agreed(stage.screens.map(({ path }) => seatsOf(path.play!).length)), count);
+    const late = stage.enter("late");
+    stage.until(() => late.path.watching !== null);
+    assert.equal(seatsOf(late.path.watching!).length, count);
+    follows(late, heir);
+    for (const screen of stage.screens.slice(0, 3)) stage.leave(screen);
+    stage.tick(30);
+    assert.deepEqual([late.path.lobby, late.path.play && seatsOf(late.path.play).length], friendsOnly ? ["host", null] : [null, RUNNERS]);
+  }
+});
+
+test("열리지 못하고 대기로 돌아온 뒤 같은 번호의 다른 판 머리가 닿으면 따른다", () => {
+  const stage = lobby(2, PRIVATE);
+  const [old, heir] = stage.screens as [Screen, Screen];
+  const wrote = [catchHeaders(old), catchHeaders(heir)];
+  old.path.start(true);
+  stage.tick(2);
+  stage.leave(old);
+  stage.tick(2);
+  heir.path.start();
+  stage.tick(2);
+  forge(stage, wrote[0]![0]);
+  stage.tick(2);
+  assert.equal(heir.path.lobby, "host");
+  forge(stage, wrote[1]![0]);
+  stage.toRound(1);
+  assert.equal(seatsOf(heir.path.play!).length, RUNNERS);
+});
+
+test("돌아온 대기에서도 3분을 두어도 방이 닫히지 않고, 방장만 300박자마다 1바이트를 보낸다", () => {
+  const stage = friends(2);
+  stage.leave(stage.screens[1]!);
+  const [host] = stage.screens as [Screen];
+  stage.until(() => host.path.lobby !== null);
+  const guest = stage.enter("guest");
+  stage.tick(1800);
+  assert.deepEqual(stage.screens.map(({ window }) => window.phase), ["open", "open"]);
+  const keeps = keepsIn(stage);
+  assert.ok(keeps.length === 6 && keeps.every(({ sender, tick }) => sender === 0 && tick % KEEP_OPEN_TICKS === stage.room.delay));
+  host.path.start(true);
+  stage.until(() => guest.path.play !== null);
+});
+
+test("왕복이 10박자보다 길어도 AI 없는 판을 뛰는 창은 대기로 가지 않는다", () => {
+  const stage = friends(2, { delay: 14 });
+  stage.until(() => {
+    if (stage.screens.every(({ path }) => path.play && !path.play.next)) assert.deepEqual(lobbies(stage), [null, null]);
+    return stage.screens.every(({ ended }) => ended[1]);
+  });
+  agreed(stage.screens.map(({ sums, ended }) => [sums[1], ended[1]]));
+});
+
+test("판을 가진 사람이 10박자 넘어 보이면 대기를 보던 사람도 그 판을 지켜본다", () => {
+  const stage = friends(2, { delay: 14 });
+  const late = stage.enter("late");
+  stage.tick(12);
+  assert.equal(late.path.lobby, "guest");
+  // 왕복이 길면 기록이 오기 전에 다시 청해 끝내 받지 못한다.
+  stage.room.delay = 2;
+  stage.until(() => late.path.watching !== null);
+  assert.equal(late.path.lobby, null);
+  follows(late, stage.screens[0]!);
+});
+
+test("여는 박자 바로 앞에 말없이 다시 붙어 남의 열에만 든 사람은 대기로 가지 않고 그 판을 지켜본다", () => {
+  const stage = friends(2);
+  const [host, back] = stage.screens as [Screen, Screen];
+  stage.until(() => host.path.result !== null && host.path.ticksToOpen(0) <= 1);
+  stage.drop(back, false);
+  warned(() => stage.room.rejoin(back.window));
+  stage.until(() => {
+    assert.equal(back.path.lobby, null);
+    return back.path.watching?.number === 2;
+  });
+  assert.deepEqual([host.path.play!.number, seatsOf(host.path.play!), back.path.play], [2, [0, 1], null]);
+});
+
+// AI 없는 비밀방에서 아무나 들고 나고 끊기고 죽고 박자가 밀리기를 count박자. 여는 박자의 앞뒤에 더 자주 한다. 방장은 대기가 보이면 곧 시작을 누른다.
+function mingle(seed: number, count: number) {
+  const next = randomFrom(seed);
+  const stage = new Stage(2 + next(3), { shared: { [ROOM_KEY]: writeRoom(seed, true) }, delay: 1 + next(4), firstTick: next(65536) }, true);
+  const seen = [...stage.screens];
+  const offline = new Map<Screen, number>();
+  const held = new Map<Screen, number>();
+  // 붙어서 제때 받는 창 가운데 하나는 판, 하나는 대기에 있거나, 아무것도 없는 창이 있는 채로 잇따라 보낸 박자
+  const runs = { split: 0, blank: 0 };
+  const longest = { split: 0, blank: 0 };
+  // 대기로 돌아간 수
+  let waits = 0;
+  let quiet = 0;
+  for (let n = 0; n < count; n++) {
+    const header = readHeader(stage.room["held"].shared[HEADER_KEY], stage.room.tick);
+    const near = header && Math.abs(((header.opensAt - stage.room.tick + 32768) & 65535) - 32768) <= 4;
+    // 가끔 조용히 두고 모두 같은 화면에 모이는지 본다.
+    if (quiet === 0 && next(150) === 0) quiet = 60;
+    const dice = quiet > 0 ? 1000 : next(near ? 300 : 1200);
+    const told = next(2) === 0;
+    const one = stage.screens[next(stage.screens.length)]!;
+    if (dice < 25 && stage.screens.length < 5) seen.push(stage.enter(`new-${seen.length}`));
+    else if (stage.screens.length > 1 && !offline.has(one) && !held.has(one)) {
+      if (dice < 60) stage.leave(one);
+      else if (dice < 85) {
+        stage.drop(one, told);
+        offline.set(one, n + 1 + next(next(2) === 0 ? 4 : 40));
+      } else if (dice < 95) {
+        stage.die(one, told);
+        seen.push(stage.revisit(one.window.me));
+      } else if (dice < 105) {
+        stage.hold(one);
+        held.set(one, n + 1 + next(15));
+      }
+    }
+    for (const [screen, until] of offline) if (until <= n && offline.delete(screen)) stage.room.rejoin(screen.window);
+    for (const [screen, until] of held) if (until <= n && held.delete(screen)) stage.wake(screen);
+    for (const { path } of stage.screens) if (path.lobby && next(6) === 0) path.start(true);
+    const before = stage.screens.map(({ path }) => path.lobby);
+    stage.tick();
+    waits += stage.screens.filter(({ path }, i) => path.lobby && before[i] === null).length;
+    const here = stage.screens.filter((screen) => !offline.has(screen) && !held.has(screen));
+    const blank = here.some(({ path }) => !path.lobby && !path.seen && !path.result);
+    runs.split = here.some(({ path }) => path.lobby) && here.some(({ path }) => path.seen && !path.result) ? runs.split + 1 : 0;
+    runs.blank = blank ? runs.blank + 1 : 0;
+    for (const key of ["split", "blank"] as const) longest[key] = Math.max(longest[key], runs[key]);
+    if (quiet > 0 && --quiet === 0 && offline.size + held.size === 0) agreed(here.map(({ path }) => [path.lobby !== null, path["header"]?.number]));
+  }
+  return { seen, longest, waits };
+}
+
+test("마구 들고 나고 끊기는 AI 없는 비밀방에서 판이 갈리지 않고, 멈추지 않고, 모두 같은 화면에 모인다", () => {
+  const went = { rounds: 0, waits: 0 };
+  warned(() => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const { seen, longest, waits } = mingle(seed, 900);
+      went.waits += waits;
+      assert.ok(longest.split <= 10 && longest.blank <= LONGEST_WAIT, `씨앗 ${seed}, ${JSON.stringify(longest)}`);
+      for (const number of new Set(seen.flatMap(({ sums }) => Object.keys(sums).map(Number)))) {
+        const stood = seen.filter(({ sums }) => sums[number]).sort((a, b) => b.sums[number]!.length - a.sums[number]!.length);
+        went.rounds++;
+        const [{ rows, sums }] = stood as [Screen];
+        assert.ok(rows[number]!.length >= 2);
+        for (const each of stood) {
+          assert.deepEqual(each.rows[number]!.map(({ login }) => login), rows[number]!.map(({ login }) => login), `씨앗 ${seed}의 ${number}판`);
+          assert.deepEqual(each.sums[number], sums[number]!.slice(0, each.sums[number]!.length), `씨앗 ${seed}의 ${number}판`);
+        }
+        agreed(stood.flatMap(({ ended }) => ended[number] ?? []));
+      }
+    }
+  });
+  assert.ok(went.rounds > 500 && went.waits > 500, JSON.stringify(went));
+});

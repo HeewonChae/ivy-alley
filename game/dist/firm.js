@@ -43,9 +43,11 @@ export class FirmRound {
     // 자리마다 출발한 쪽과 먹은 입력. 입력의 걸음은 먹은 걸음이다.
     taken = {};
     constructor(header, seats, roomSeed) {
-        this.round = new Round(seedOf(roomSeed, header.number), seats);
+        this.round = new Round(seedOf(roomSeed, header.number), seats, !header.friendsOnly);
         this.roundByte = roundByteOf(header.number);
-        looksOf(roomSeed, seats).forEach((look, id) => (this.round.runners[id].look = look));
+        const looks = looksOf(roomSeed, seats);
+        for (const r of this.round.runners)
+            r.look = looks[r.id];
         for (const { seat, dir } of this.round.runners)
             if (seat !== null)
                 this.taken[seat] = { start: dir, eaten: [] };

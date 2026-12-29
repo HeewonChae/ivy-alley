@@ -87,7 +87,8 @@ export class Round {
     rng;
     // 이 걸음에 누가 들어선 칸
     entered = [];
-    constructor(seed, seats) {
+    // withAi가 거짓이면 사람만 선다.
+    constructor(seed, seats, withAi = true) {
         this.rng = seed;
         for (let i = 0; i < ROW; i++) {
             for (const at of [i, i * ROW, i * ROW + ROW - 1, (ROW - 1) * ROW + i])
@@ -95,7 +96,7 @@ export class Round {
         }
         const zones = shuffled(ZONES_ACROSS * ZONES_DOWN, (n) => this.random(n));
         const people = [...seats].sort((a, b) => a - b);
-        for (let id = 0; id < RUNNERS; id++)
+        for (let id = 0; id < (withAi ? RUNNERS : people.length); id++)
             this.place(zones[id], id, people[id] ?? null, AI_ORDER[id - people.length] ?? null);
         for (let i = 0; i < FORESTS; i++)
             this.grow(TREES_PER_FOREST, TREE);

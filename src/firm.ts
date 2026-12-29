@@ -51,9 +51,10 @@ export class FirmRound {
   readonly taken: Record<number, { start: Dir; eaten: Input[] }> = {};
 
   constructor(header: RoundHeader, seats: number[], roomSeed: number) {
-    this.round = new Round(seedOf(roomSeed, header.number), seats);
+    this.round = new Round(seedOf(roomSeed, header.number), seats, !header.friendsOnly);
     this.roundByte = roundByteOf(header.number);
-    looksOf(roomSeed, seats).forEach((look, id) => (this.round.runners[id]!.look = look));
+    const looks = looksOf(roomSeed, seats);
+    for (const r of this.round.runners) r.look = looks[r.id]!;
     for (const { seat, dir } of this.round.runners) if (seat !== null) this.taken[seat] = { start: dir, eaten: [] };
   }
 
