@@ -107,6 +107,8 @@ export const MAP_GROUND = "rgba(40, 89, 59, 0.72)";
 export const RATE_SPREAD = 0.04;
 export const VOLUME_SPREAD_DB = 1.5;
 export const RATE_APART = 0.013;
+// 발걸음의 크기(dB). 0이 파일 그대로다.
+export const FOOTSTEP_DB = -6;
 // 조작
 export const SWIPE_PX = 18;
 export const TURNS_AHEAD = 2;
