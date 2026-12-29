@@ -479,8 +479,9 @@ export class Hud {
     this.centerPanel(card, lines.map((text, i) => line([[text, INK]], this.u, i === 0 ? BIG : TEXT)));
   }
 
-  // 결과의 판. ran은 내가 그 판을 뛰었는가고, 아니면 내 결과의 줄이 없다. best는 내 최고 점수, left는 다음 판까지 남은 박자(실수)다.
-  drawResult(result: Result | null, ran: boolean, best: number, left: number) {
+  // 결과의 판. ran은 내가 그 판을 뛰었는가고, 아니면 내 결과의 줄이 없다. best는 내 최고 점수, left는 결과가 끝날 때까지 남은 박자(실수)다.
+  // toLobby면 그 뒤에 다음 판이 아니라 대기로 간다.
+  drawResult(result: Result | null, ran: boolean, best: number, left: number, toLobby: boolean) {
     const card = canvasOf("result");
     const time = canvasOf("time");
     card.hidden = time.hidden = result === null;
@@ -490,12 +491,12 @@ export class Hud {
     const { u } = this;
     const { kind, x, y, w, h, row, first, second, rows, mine, last } = this.placeOf(ran, result.lines.length);
     const inLine = kind === "line";
-    const carries = result.lines.some((each) => each.mine && each.rank === 1);
+    const carries = !toLobby && result.lines.some((each) => each.mine && each.rank === 1);
     const record = line([["내 최고 ", INK], [`${best}`, VALUE], ["점", INK]], u);
     // 가장 낮은 배치에서는 내 결과가 남은 시간의 앞에 선다.
     const before = !ran || !inLine ? null : carries ? joined([line([["안고 가요", INK]], u), record], APART.part * u) : record;
     const middle = (top: number, height: number) => (top + height / 2) * u;
-    if (!this.same(card, `${ran} ${best}`)) {
+    if (!this.same(card, `${ran} ${best} ${carries}`)) {
       const g = this.panel(card, "panel", x, y, w, h);
       this.writeWinner(g, result, w, inLine, middle(first, inLine ? ICON : BIG_ROW), middle(second, ICON));
       result.lines.forEach((each, i) => this.writeLine(g, each, w, rows + i * row, row));
@@ -505,12 +506,12 @@ export class Hud {
       }
       before?.write(g, PAD_SIDE * u, middle(last, TIME_HEIGHT));
     }
-    const until = line([["다음 판까지 ", INK], [`${Math.ceil(left / TICKS_PER_SECOND)}`, VALUE]], u);
+    const until = line([[toLobby ? "대기실까지 " : "다음 판까지 ", INK], [`${Math.ceil(left / TICKS_PER_SECOND)}`, VALUE]], u);
     const from = PAD_SIDE + (before ? Math.ceil(before.width / u) + APART.part : 0);
     const wide = w - PAD_SIDE - from;
     const bar = wide - Math.ceil(until.width / u) - APART.bar;
     const filled = Math.ceil(bar * Math.min(left / (RESULT_SECONDS * TICKS_PER_SECOND), 1));
-    if (this.same(time, `${ran} ${from} ${Math.ceil(left / TICKS_PER_SECOND)} ${filled}`)) return;
+    if (this.same(time, `${ran} ${toLobby} ${from} ${Math.ceil(left / TICKS_PER_SECOND)} ${filled}`)) return;
     this.size(time, x + from * u, y + last * u, wide * u, TIME_HEIGHT * u);
     const g = time.getContext("2d")!;
     until.write(g, 0, (TIME_HEIGHT / 2) * u);

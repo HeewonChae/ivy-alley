@@ -241,6 +241,10 @@ export class RoundPath {
     get accompanied() {
         return this.room.players.some(({ seat, away }) => seat !== this.room.me && !away);
     }
+    // 결과 뒤에 다음 판이 열리지 않고 대기로 간다.
+    get returnsToLobby() {
+        return this.header?.friendsOnly === true && !this.accompanied;
+    }
     // 대기하는 비밀방의 판을 연다. 방장만 할 수 있고, 다음 박자부터 방이 받을 때까지 쓴다.
     start(friendsOnly = false) {
         if (this.lobby !== "host" || (friendsOnly && !this.accompanied))

@@ -143,7 +143,7 @@ function start(room, gate = null) {
     const clear = () => {
         speaker.stop();
         byId("hud").hidden = byId("ground").hidden = soloButton.hidden = true;
-        hud.drawResult(null, false, best, 0);
+        hud.drawResult(null, false, best, 0, false);
         hud.drawSound(speaker.on, false);
     };
     // 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다. 방의 무엇을 보일지 정해질 때까지는 여는 화면을 그대로 둔다.
@@ -226,7 +226,7 @@ function start(room, gate = null) {
         const result = drawPlay(now, seconds);
         const { play, seen, away } = path;
         hud.drawCard(seen || result || away ? null : ["다음 판을 기다리고 있어요", solo ? "곧 새 판이 열려요" : "지금 판이 끝나면 함께 출발해요", controlsText()]);
-        hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
+        hud.drawResult(result, play !== null, best, path.ticksToOpen(now), path.returnsToLobby);
         const alone = solo !== null && hud.drawSolo(canLeave, now < armedUntil, result && play !== null);
         hud.drawSound(speaker.on, !alone);
     }
