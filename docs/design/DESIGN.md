@@ -311,18 +311,18 @@ The winner's character. The camera shows the winner, human or AI, in the strip t
 
 Logo, controls line and card stand under one another, centred across the safe area, on every window. The arrangement goes by the height that can be used: the window without the safe-area insets and `EDGE` above and below.
 
-| Thing | Regular: from 330 u | Tight: 258 to 329 u | Text title: under 258 u |
+| Thing | Regular: from 330 u | Tight: 254 to 329 u | Text title: under 254 u |
 |---|---|---|---|
 | Board behind | Empty alley under a `SCRIM` | Same | Same |
 | Logo | Art, 192 × 72 u | Same | The title in 24 u text |
 | Controls line (hidden while a reason shows) | 12 u under the logo, one line (the keyboard wording is 181 u) | Same | 8 u right of the title, two lines broken after the comma |
 | Card | 252 u wide, 12 u under the controls line, 6 u between its rows | 252 u wide, 6 u under the controls line, 4 u between its rows | `min(100%, 420)` u wide, 6 u under the title, 4 u between its rows |
-| Status (progress or reason) | Progress is on the button itself. The reason stands above the button | Same | Same |
+| Status (progress or reason) | Progress is on the button itself. The reason stands 8 u above the button | The reason stands 4 u above it | As tight |
 | Join (the start button) | 52 u tall, 24 u text, full card width. "혼자 하기" sits right of it when shown | 46 u tall | 46 u tall |
 | Private room / code | "비밀방 만들기" full width, then the code field (24 u text) + "들어가기" | One row: "비밀방 만들기", "코드로 들어가기" (opens the code field) | As tight |
 | Typing a code | Only the code row stays, from the moment the field (or, from the keyboard, "들어가기") has focus until it loses it, pinned to the top of the window: top at `EDGE` under the safe-area inset, `min(100%, 316)` u wide, centred. The height an on-screen keyboard takes differs by device, so the row never sits lower | Same | Same |
 
-- 330 u and 258 u are what the logo and the card with a reason take. 252 u is the narrowest card that keeps every reason on one line, in Pretendard and in the device's font.
+- 330 u and 254 u are what the logo and the card with a reason take. 252 u is the narrowest card that keeps every reason on one line, in Pretendard and in the device's font.
 - With the art logo the card rises by the 30 u of the controls line while a reason shows.
 - The logo stays in one place in every state and in the lobby. The card keeps its top and grows downwards, and the whole stands high enough for a reason.
 

@@ -58,10 +58,10 @@ export const siteCorner = (dpr) => Math.ceil(52 * dpr);
 const TEXT_ROW = 18;
 // 판 안의 버튼과 칸의 높이
 export const CONTROL = 44;
-// 여는 화면과 비밀방 대기(DESIGN.md의 "Home", "Private room lobby"). 길이는 u다. gap은 판과 그 위의 것 사이, space는 판 안의 줄 사이, rows는 여는 화면에서 시작 버튼 아래의 줄 수고, side와 begin은 대기의 옆 여백과 "시작"의 높이다.
+// 여는 화면과 비밀방 대기(DESIGN.md의 "Home", "Private room lobby"). 길이는 u다. gap은 판과 그 위의 것 사이, space는 판 안의 줄 사이, apart는 까닭의 글과 버튼의 사이, rows는 여는 화면에서 시작 버튼 아래의 줄 수고, side와 begin은 대기의 옆 여백과 "시작"의 높이다.
 const CARD = {
-    regular: { pad: 11, button: 52, gap: 12, space: 6, rows: 2, side: 11, begin: 52 },
-    tight: { pad: 7, button: 46, gap: 6, space: 4, rows: 1, side: 9, begin: 44 },
+    regular: { pad: 11, button: 52, gap: 12, space: 6, apart: 8, rows: 2, side: 11, begin: 52 },
+    tight: { pad: 7, button: 46, gap: 6, space: 4, apart: 4, rows: 1, side: 9, begin: 44 },
 };
 const LOGO = 72;
 // 로고와 그 아래의 조작 한 줄 사이
@@ -70,8 +70,8 @@ const CONTROLS_GAP = 12;
 const TITLE = { least: 24, most: 2 * TEXT_ROW };
 // 판의 폭. words는 제목을 글로 쓰는 창이고, home은 까닭의 글이 모두 한 줄에 들어가는 폭이다.
 const WIDTH = { home: 252, lobby: 340, words: 420, typing: 316 };
-// 까닭의 글: 제목, 사이, 까닭, 다음에 할 일, 사이
-const REASON = 72;
+// 까닭의 글: 제목, 사이, 까닭, 다음에 할 일
+const REASON = 64;
 const LOGO_DOWN = 0.45;
 const CODE_HEIGHT = 36;
 // centre(모두의 가로 가운데), brand(로고의 위 끝, words면 제목의 가운데), controls(조작의 가운데), top(판의 위 끝), raised(까닭이 조작을 감춘 동안의 판의 위 끝)와 판마다의 x, y는 기기의 픽셀이고, 나머지는 u다.
@@ -83,15 +83,15 @@ export function placeOpening(width, height, dpr, inset, rooms) {
     const wide = width / u - left - inset.right / u - EDGE;
     const high = height / u - top - inset.bottom / u - EDGE;
     const cardOf = ({ pad, button, space, rows }) => 2 * pad + button + rows * (space + CONTROL);
-    const fits = (size) => high >= LOGO + size.gap + cardOf(size) + REASON;
+    const fits = (size) => high >= LOGO + size.gap + cardOf(size) + REASON + size.apart;
     const tight = !fits(CARD.regular);
     const words = tight && !fits(CARD.tight);
     const size = CARD[tight ? "tight" : "regular"];
-    const { pad, button, gap, space, side, begin } = size;
+    const { pad, button, gap, space, apart, side, begin } = size;
     const card = cardOf(rooms ? size : { ...size, rows: 0 });
-    const title = words ? Math.max(Math.min(high - gap - card - REASON, TITLE.most), TITLE.least) : LOGO;
+    const title = words ? Math.max(Math.min(high - gap - card - REASON - apart, TITLE.most), TITLE.least) : LOGO;
     const below = title + (words ? 0 : CONTROLS_GAP + TEXT_ROW);
-    const y = top + Math.max(Math.min((high - below - gap - card) * LOGO_DOWN, high - title - gap - card - REASON), 0);
+    const y = top + Math.max(Math.min((high - below - gap - card) * LOGO_DOWN, high - title - gap - card - REASON - apart), 0);
     const px = (length) => Math.round(length * u);
     const across = (most) => {
         const w = Math.min(most, Math.floor(wide));
@@ -102,7 +102,7 @@ export function placeOpening(width, height, dpr, inset, rooms) {
     const link = tight ? second : second + CODE_HEIGHT + space;
     const foot = link + CONTROL + space;
     return {
-        tight, words, pad, button, space,
+        tight, words, pad, button, space, apart,
         centre: px(left + wide / 2),
         brand: px(words ? y + title / 2 : y),
         controls: px(y + (words ? title / 2 : below - TEXT_ROW / 2)),

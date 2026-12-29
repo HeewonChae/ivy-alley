@@ -39,8 +39,8 @@ const PRESS_DROP = 3;
 const SWITCH = { side: 44, face: 52, portrait: 32, icon: 24, middle: 21, sway: 5, swayMs: 500, sways: 3 };
 // 도구의 그림은 높이가 side고, 그 가운데에 두고 누르는 넓이는 높이가 target이다. icon은 그림의 위 끝에서 아이콘까지, pad는 그림의 옆 끝에서 안의 것까지다.
 const TOOL = { side: 28, target: 44, icon: 5, pad: 6 };
-// 여는 화면과 비밀방 대기의 버튼. 까닭의 글과의 사이, 글의 가운데를 셈할 때 빼는 아래의 그늘, 옆 끝에서 글까지(side는 "혼자 하기", go는 "들어가기"와 코드 칸)다.
-const START = { gap: 8, shade: 3, side: 11, go: 10 };
+// 여는 화면과 비밀방 대기의 버튼. 글의 가운데를 셈할 때 빼는 아래의 그늘, 옆 끝에서 글까지(side는 "혼자 하기", go는 "들어가기"와 코드 칸)다.
+const START = { shade: 3, side: 11, go: 10 };
 // 제목의 글과 그 옆의 조작 사이
 const TITLE_GAP = 8;
 // 비밀방 대기에서 보이는 코드의 글자 사이와 낮은 판에서의 옆 끝, 링크의 옆 끝, "링크 복사"의 폭, 낮은 판에서 코드와 링크 사이
@@ -301,7 +301,7 @@ export class Hud {
 
   // 여는 화면의 판과 버튼. 코드를 쓰는 동안에는 코드의 줄만 남아 창의 맨 위로 간다.
   drawHome({ label, filled, waits, reason, typing }: Home, now: number) {
-    const { start, alone, make, toCode, code, go, rooms, u, opening: { tight, pad, button, space, top, raised, home: { x, w }, typing: row } } = this;
+    const { start, alone, make, toCode, code, go, rooms, u, opening: { tight, pad, button, space, apart, top, raised, home: { x, w }, typing: row } } = this;
     const card = canvasOf("home");
     card.hidden = label === null;
     start.hidden = card.hidden || typing;
@@ -326,7 +326,7 @@ export class Hud {
     }
     start.setAttribute("aria-label", label);
     const rows = reason ? [...(reason.why ? [line([[reason.why, WARN]], u)] : []), line([[reason.next, INK]], u)] : [];
-    const above = pad + (reason ? BIG_ROW + GAP + rows.length * ROW + START.gap : 0);
+    const above = pad + (reason ? BIG_ROW + GAP + rows.length * ROW + apart : 0);
     const under = above + button + space;
     const h = (rooms ? under + CONTROL + (tight ? 0 : space + CONTROL) : above + button) + pad;
     const y = reason ? raised : top;

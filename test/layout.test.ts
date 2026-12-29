@@ -109,9 +109,9 @@ for (const [width, height, dpr, notch] of HOMES) {
   const name = `${width}×${height}(${dpr})${notch.some(Boolean) ? " 노치" : ""}`;
 
   test(`여는 화면과 비밀방 대기: ${name}`, () => {
-    // 쓸 높이가 330u부터 보통의 판, 258u부터 낮은 판, 그 앞은 글 제목이다.
+    // 쓸 높이가 330u부터 보통의 판, 254u부터 낮은 판, 그 앞은 글 제목이다.
     const high = (H - top - bottom) / u - 2 * EDGE, wide = Math.floor(safe - 2 * EDGE);
-    const tight = high < 330, words = high < 258;
+    const tight = high < 330, words = high < 254;
     for (const rooms of [true, false]) {
       const place = placeOpening(W, H, dpr, inset, rooms);
       const { pad, button, space, centre, brand, controls, top: y, raised, home, typing, lobby } = place;
@@ -124,7 +124,7 @@ for (const [width, height, dpr, notch] of HOMES) {
       // 제목의 줄, 조작, 판이 겹치지 않고 바깥 줄 1u까지 안전한 영역 안에 있다. 가장 작은 창에서는 제목의 줄이 판에 닿는다.
       const card = 2 * pad + button + (rooms ? (tight ? 1 : 2) * (space + 44) : 0);
       const logo = words ? [brand - 12 * u, brand + 12 * u] as const : [brand, brand + 72 * u] as const;
-      assert.ok(logo[0] >= top && logo[1] <= raised - u && y + (card + 1) * u <= H - bottom && raised + (card + 72 + 1) * u <= H - bottom, `${[brand / u, y / u, raised / u, card]}`);
+      assert.ok(logo[0] >= top && logo[1] <= raised - u && y + (card + 1) * u <= H - bottom && raised + (card + 64 + (tight ? 4 : 8) + 1) * u <= H - bottom, `${[brand / u, y / u, raised / u, card]}`);
       if (words) assert.deepEqual([controls, y], [brand, raised]);
       else assert.deepEqual([controls - 9 * u - logo[1], y - raised, y - controls - 9 * u], [12 * u, 30 * u, (tight ? 6 : 12) * u]);
       assert.ok(controls + (words ? 18 : 9) * u <= y);
@@ -137,10 +137,10 @@ for (const [width, height, dpr, notch] of HOMES) {
   });
 }
 
-test("여는 화면의 배치는 쓸 높이 330u와 258u에서 갈린다", () => {
+test("여는 화면의 배치는 쓸 높이 330u와 254u에서 갈린다", () => {
   const at = (high: number) => {
-    const { tight, words } = placeOpening(400, high + 2 * REGULAR.EDGE, 1, { left: 0, top: 0, right: 0, bottom: 0 }, true);
+    const { tight, words } = placeOpening(400, 400, 1, { left: 0, top: 0, right: 0, bottom: 400 - 2 * REGULAR.EDGE - high }, true);
     return [tight, words];
   };
-  assert.deepEqual([330, 329, 258, 257].map(at), [[false, false], [true, false], [true, false], [true, true]]);
+  assert.deepEqual([330, 329, 254, 253].map(at), [[false, false], [true, false], [true, false], [true, true]]);
 });
