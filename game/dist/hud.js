@@ -64,6 +64,8 @@ const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4),
 // 글 한 줄. 캔버스에는 숫자의 폭을 같게 하는 설정이 없어 숫자는 한 자씩 놓는다. edge는 글자의 바깥으로 1u 두르는 테두리의 색이다.
 function line(words, u, size = TEXT, edge = "") {
     const font = `600 ${size * u}px Pretendard, system-ui, sans-serif`;
+    // WebKit은 같은 font를 다시 넣으면 넘겨, 글꼴을 받기 전의 폭으로 잰다. 다른 것을 거쳐 넣는다.
+    ruler.font = "1px serif";
     ruler.font = font;
     let width = 0;
     const pieces = words.flatMap(([text, color]) => text.match(/\d|\D+/g).map((piece) => {
