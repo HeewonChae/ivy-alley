@@ -1,4 +1,4 @@
-// 여는 화면(DESIGN.md의 "Home")과 비밀방 대기("Private room lobby"). 게임을 받는 동안, 방에 없는 동안, 비밀방의 첫 판 앞에서 보인다.
+// 여는 화면(DESIGN.md의 "Home")과 비밀방 대기("Private room lobby"). 게임을 받는 동안, 방에 없는 동안, 비밀방이 대기하는 동안 보인다.
 import type { Board } from "./board.ts";
 import type { Downloads } from "./downloads.ts";
 import { calm, type Home, type Hud, type Lobby, type Reason } from "./hud.ts";
@@ -15,6 +15,8 @@ export type Choice = "start" | "alone" | "make" | "code";
 
 export class Opening {
   shown = false;
+  // 대기하는 비밀방에서 방장이 AI를 넣기로 했다.
+  withAi = false;
   private readonly board: Board;
   private readonly hud: Hud;
   private readonly art: Sprites;
@@ -62,9 +64,12 @@ export class Opening {
     // 스페이스로 누르는 버튼을 담 넘기가 막지 않게 한다.
     byId("lobby").addEventListener("keydown", (e) => {
       if (e.code === "Space") e.stopPropagation();
+      // 누르고 있는 Enter가 AI를 켰다 껐다 하지 않게 한다.
+      else if (e.repeat) e.preventDefault();
     });
     buttonOf("copy").onclick = () => this.copy();
-    for (const id of ["copy", "go"]) byId(id).addEventListener("mousedown", (e) => e.preventDefault());
+    buttonOf("ai").onclick = () => (this.withAi = !this.withAi);
+    for (const id of ["copy", "ai", "go"]) byId(id).addEventListener("mousedown", (e) => e.preventDefault());
   }
 
   // 게임이 놓이는 틀에서는 form이 제출되지 않아(sandbox) 키와 버튼을 따로 받는다.
@@ -128,9 +133,11 @@ export class Opening {
     });
   }
 
-  // 비밀방의 첫 판을 기다리는 동안 부른다.
+  // 비밀방이 대기하는 동안 부른다. 새로 대기하거나 방장이 바뀌면 AI는 없음에서 시작한다.
   lobby(room: Lobby) {
-    if (this.doing !== "lobby") this.copiedUntil = 0;
+    const fresh = !this.shown || this.doing !== "lobby";
+    if (fresh) this.copiedUntil = 0;
+    if (fresh || !room.host) this.withAi = false;
     this.room = room;
     this.show("lobby", "");
   }
@@ -183,7 +190,7 @@ export class Opening {
     const filled = loading ? Math.min(files.part, NOT_YET) : Number(this.doing === "wait");
     const home: Home = { label: !loading || late || this.again ? this.label : null, filled, waits: this.doing === "enter", reason: this.reason, typing: this.typing };
     if (art.has("logo")) hud.drawBrand(home);
-    if (lobby) hud.drawLobby(this.room!, now < this.copiedUntil, now);
+    if (lobby) hud.drawLobby(this.room!, this.withAi, now < this.copiedUntil, now);
     else hud.drawHome(home, now);
   }
 

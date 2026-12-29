@@ -1,7 +1,7 @@
 // 판 위에 겹치는 화면(DESIGN.md의 "Home", "Private room lobby", "Play", "Spectate", "Result", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
 import { CONTROL, jumpFilled, measure, placeOpening, placeResult, placeSolo, siteCorner } from "./layout.js";
 import { layer } from "./sprites.js";
-import { ACTION, ACTION_DARK, ACTION_DOWN, BAR_TRACK, FIELD, GOOD, INK, LINE, MINE, MUTED, NIGHT, ON_ACTION, ON_SPENT, PAPER, PAPER_SHADE, RESULT_SECONDS, RUNNERS, SPENT, STEP_MS, TICKS_PER_SECOND, VALUE, WARN, } from "./tuning.js";
+import { ACTION, ACTION_DARK, ACTION_DOWN, BAR_TRACK, FIELD, GOOD, INK, LINE, MINE, MUTED, NIGHT, ON_ACTION, ON_SPENT, PAPER, PAPER_SHADE, RESULT_SECONDS, SPENT, STEP_MS, TICKS_PER_SECOND, VALUE, WARN, } from "./tuning.js";
 // 아래의 길이는 모두 u다.
 const TEXT = 12;
 const BIG = 24;
@@ -138,6 +138,7 @@ export class Hud {
     code = byId("code");
     go = byId("go");
     copy = byId("copy");
+    ai = byId("ai");
     begin = byId("begin");
     // 비밀방과 코드가 있는가
     rooms;
@@ -160,15 +161,13 @@ export class Hud {
     height = 0;
     inset = { left: 0, top: 0, right: 0, bottom: 0 };
     tier = measure(1, 1, 1);
-    // 결과의 판의 자리. 그 판을 뛰어 내 결과가 있을 때와 없을 때
-    places = { ran: placeResult(1, 1, 1, true), bare: placeResult(1, 1, 1, false) };
     resultDrawn = null;
     opening = placeOpening(1, 1, 1, this.inset, false);
     constructor(art, rooms) {
         this.art = art;
         this.rooms = rooms;
-        const { jump, sound, solo, start, alone, make, toCode, go, copy, begin } = this;
-        for (const button of [jump, sound, solo, start, alone, make, toCode, go, copy, begin, ...this.switches.map(({ button }) => button)]) {
+        const { jump, sound, solo, start, alone, make, toCode, go, copy, ai, begin } = this;
+        for (const button of [jump, sound, solo, start, alone, make, toCode, go, copy, ai, begin, ...this.switches.map(({ button }) => button)]) {
             button.addEventListener("pointerdown", (e) => this.presses.set(e.pointerId, button));
         }
         for (const name of ["pointerup", "pointercancel"])
@@ -183,12 +182,12 @@ export class Hud {
     bandBelow(phase, explained) {
         return phase === "watch" ? this.inset.bottom + (this.tier.EDGE + SWITCH.side + (explained ? GAP + LOW_HEIGHT : 0)) * this.u : 0;
     }
-    // 결과에서 1등과 머리 위의 연승의 가운데가 놓일 자리(기기의 픽셀). ran은 내가 그 판을 뛰었는가다.
-    winnerAt(ran) {
-        return this.placeOf(ran).winner;
+    // 결과에서 1등과 머리 위의 연승의 가운데가 놓일 자리(기기의 픽셀). ran은 내가 그 판을 뛰었는가고, lines는 뛴 수다.
+    winnerAt(ran, lines) {
+        return this.placeOf(ran, lines).winner;
     }
-    placeOf(ran) {
-        return ran ? this.places.ran : this.places.bare;
+    placeOf(ran, lines) {
+        return placeResult(this.width, this.height, devicePixelRatio, ran, lines);
     }
     // 창의 크기(기기의 픽셀)나 DPR이 바뀌면 Board가 부른다.
     fit(width, height) {
@@ -198,7 +197,6 @@ export class Hud {
         this.height = height;
         this.inset = { left: inset("Left"), top: inset("Top"), right: inset("Right"), bottom: inset("Bottom") };
         this.tier = measure(width, height, devicePixelRatio);
-        this.places = { ran: placeResult(width, height, devicePixelRatio, true), bare: placeResult(width, height, devicePixelRatio, false) };
         this.opening = placeOpening(width, height, devicePixelRatio, this.inset, this.rooms);
         const { EDGE, MAP, JUMP_PAD } = this.tier;
         const u = this.u = this.tier.u;
@@ -230,9 +228,10 @@ export class Hud {
     draw(play, news, phase, followed, why, at, countdown, height) {
         const { me } = play;
         const waiting = play.aheadSteps === 0;
-        this.drawPanel(news.alive, phase, me !== null);
+        const { length } = play.firm.round.runners;
+        this.drawPanel(news.alive, length, phase, me !== null);
         this.drawStrip(phase, me && me.rank, news.score, waiting ? `출발 ${countdown}` : news.gain > 0 ? `+${news.gain}` : "");
-        this.drawNotices(news.notices, phase, me !== null);
+        this.drawNotices(news.notices, length, phase, me !== null);
         this.drawFollow(followed, phase);
         this.drawWhy(why);
         this.drawGuide(play, phase === "run" && waiting, height);
@@ -342,13 +341,14 @@ export class Hud {
             line([["코드 6글자", code.disabled ? ON_SPENT : MUTED]], u).write(g, START.go * u, (CONTROL / 2) * u);
         this.drawButton(go, x + (wide + GAP) * u, y, side, CONTROL, (color) => line([["들어가기", color]], u));
     }
-    // 첫 판을 기다리는 비밀방. copied는 링크를 방금 복사했는가다.
-    drawLobby({ host, people, capacity, code, link }, copied, now) {
-        const { copy, begin, u, opening: { tight, top: y, lobby: { x, w, h, side, start, head, code: codeAt, link: linkAt, foot } } } = this;
+    // 대기하는 비밀방. withAi는 AI를 넣기로 했는가, copied는 링크를 방금 복사했는가다.
+    drawLobby({ host, accompanied, people, capacity, code, link }, withAi, copied, now) {
+        const { copy, ai, begin, u, opening: { tight, top: y, lobby: { x, w, h, side, start, head, code: codeAt, link: linkAt, foot } } } = this;
         const card = canvasOf("room");
-        begin.hidden = !host;
-        const dots = host ? 0 : this.dotsAt(now);
-        if (this.same(card, `${host} ${people} ${code} ${copied} ${dots} ${this.pressing(copy)} ${this.pressing(begin)}`))
+        ai.hidden = !host;
+        begin.hidden = !host || !(withAi || accompanied);
+        const dots = begin.hidden ? this.dotsAt(now) : 0;
+        if (this.same(card, `${host} ${people} ${code} ${copied} ${withAi} ${begin.hidden} ${dots} ${[copy, ai, begin].map((each) => this.pressing(each))}`))
             return;
         const g = this.panel(card, "panel", x, y, w, h);
         const inner = w - 2 * side;
@@ -366,12 +366,35 @@ export class Hud {
         copy.setAttribute("aria-label", copied ? "복사됨" : "링크 복사");
         this.drawButton(copy, x + (w - side - SHOWN.copy) * u, y + linkAt * u, SHOWN.copy, CONTROL, () => joined([line([copied ? ["복사됨", GOOD] : ["링크 복사", INK]], u), this.icon(copied ? "icon-check" : "icon-copy")], GAP * u));
         const last = this.clear(x + side * u, y + (foot + start) * u, inner);
-        if (host)
-            return this.drawPrimary(begin, x + side * u, y + foot * u, last, start, last, (color) => line([["시작", color]], u, BIG));
+        const choice = joined([this.checkBox(withAi), line([["AI 넣기", INK]], u)], GAP * u);
+        const choiceWide = Math.ceil(choice.width / u) + 2 * START.go;
+        if (host) {
+            ai.setAttribute("aria-pressed", `${withAi}`);
+            this.drawButton(ai, x + side * u, y + foot * u, choiceWide, start, () => choice);
+        }
+        const left = side + (host ? choiceWide + GAP : 0);
+        const wide = side + last - left;
+        if (!begin.hidden)
+            return this.drawPrimary(begin, x + left * u, y + foot * u, wide, start, wide, (color) => line([["시작", color]], u, BIG));
         g.fillStyle = PAPER_SHADE;
-        g.fillRect(side * u, foot * u, last * u, start * u);
-        const waiting = this.dotted("방장이 시작하기를 기다리고 있어요", INK, dots, TEXT);
-        waiting.write(g, (side + last / 2) * u - waiting.width / 2, (foot + start / 2) * u);
+        g.fillRect(left * u, foot * u, wide * u, start * u);
+        const waiting = this.dotted(host ? "친구를 기다리고 있어요" : "방장이 시작하기를 기다리고 있어요", INK, dots, TEXT);
+        waiting.write(g, (left + wide / 2) * u - waiting.width / 2, (foot + start / 2) * u);
+    }
+    // 켜고 끄는 네모. 켜면 안에 체크가 있다.
+    checkBox(on) {
+        const { u } = this;
+        const check = this.icon("icon-check");
+        const write = (g, left, middle) => {
+            const [x, y] = [Math.round(left), Math.round(middle - (ICON / 2) * u)];
+            g.fillStyle = INK;
+            g.fillRect(x, y, ICON * u, ICON * u);
+            g.fillStyle = FIELD;
+            g.fillRect(x + u, y + u, (ICON - 2) * u, (ICON - 2) * u);
+            if (on)
+                check.write(g, left, middle);
+        };
+        return { width: ICON * u, height: ROW, write };
     }
     // 보이기만 하는 코드와 링크의 바탕. 길이는 u다.
     shownBox(g, x, y, w, h) {
@@ -435,7 +458,7 @@ export class Hud {
             this.drawn.delete(card);
         this.resultDrawn = result;
         const { u } = this;
-        const { kind, x, y, w, h, row, first, second, rows, mine, last } = this.placeOf(ran);
+        const { kind, x, y, w, h, row, first, second, rows, mine, last } = this.placeOf(ran, result.lines.length);
         const inLine = kind === "line";
         const carries = result.lines.some((each) => each.mine && each.rank === 1);
         const record = line([["내 최고 ", INK], [`${best}`, VALUE], ["점", INK]], u);
@@ -636,18 +659,18 @@ export class Hud {
         return g.canvas;
     }
     // 결과의 판이 왼쪽 열에서 위로부터 high(u)까지 놓인 것에 GAP보다 가까이 온다.
-    crowded(high, ran) {
+    crowded(high, ran, lines) {
         const { inset, tier: { EDGE, MAP }, u } = this;
-        const { x, y } = this.placeOf(ran);
+        const { x, y } = this.placeOf(ran, lines);
         return x < inset.left + (EDGE + MAP + GAP) * u && y < inset.top + (EDGE + high + GAP) * u;
     }
     // 결과에서는 남은 수가 없고, 결과의 판이 가까이 오면 지도도 없다.
-    drawPanel(alive, phase, ran) {
+    drawPanel(alive, all, phase, ran) {
         const { inset, tier: { EDGE, MAP }, u } = this;
         const canvas = canvasOf("panel");
         const over = phase === "over";
-        canvas.hidden = this.map.canvas.hidden = over && this.crowded(MAP, ran);
-        if (canvas.hidden || this.same(canvas, over ? "" : `${alive}`))
+        canvas.hidden = this.map.canvas.hidden = over && this.crowded(MAP, ran, all);
+        if (canvas.hidden || this.same(canvas, over ? "" : `${alive}/${all}`))
             return;
         const g = this.panel(canvas, "panel", inset.left + EDGE * u, inset.top + EDGE * u, MAP, MAP + (over ? 0 : ALIVE_HEIGHT));
         // 지도의 바탕으로 골목이 비치게 비운다.
@@ -655,7 +678,7 @@ export class Hud {
         g.clearRect(MAP_PAD * u, MAP_PAD * u, map, map);
         if (over)
             return;
-        const { width, write } = line([[`${alive}`, VALUE], [`/${RUNNERS}`, INK]], u);
+        const { width, write } = line([[`${alive}`, VALUE], [`/${all}`, INK]], u);
         const left = Math.round((MAP * u - (ICON + COUNT_GAP) * u - width) / 2);
         const middle = MAP + ALIVE_HEIGHT - ALIVE_BELOW;
         g.drawImage(this.art.named("icon-alive").image, left, (middle - ICON / 2) * u);
@@ -691,10 +714,10 @@ export class Hud {
         this.chip = chip;
     }
     // 결과에서는 남은 수가 비운 만큼 올라간다. 결과의 판이 가까이 오면 없다.
-    drawNotices(notices, phase, ran) {
+    drawNotices(notices, all, phase, ran) {
         const { inset, tier: { EDGE, MAP, notices: most }, u } = this;
         const above = MAP + (phase === "over" ? 0 : ALIVE_HEIGHT) + GAP;
-        byId("notices").hidden = phase === "over" && this.crowded(above + most * (NOTICE.height + NOTICE.gap) - NOTICE.gap, ran);
+        byId("notices").hidden = phase === "over" && this.crowded(above + most * (NOTICE.height + NOTICE.gap) - NOTICE.gap, ran, all);
         const shown = notices.slice(-most);
         for (const [notice, slip] of this.slips) {
             if (shown.includes(notice))

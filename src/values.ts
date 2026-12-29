@@ -1,6 +1,6 @@
 // 방을 지나는 값의 모양. 바이트 배치는 멀티플레이 설계 3.2, 3.3, 3.4에 있다.
 import type { Dir, Move } from "./round.ts";
-import { RUNNERS } from "./tuning.ts";
+import { RESULT_SECONDS, RUNNERS, TICKS_PER_SECOND } from "./tuning.ts";
 
 // 상태 값의 키
 export const STATE_KEY = 0;
@@ -18,6 +18,10 @@ const PUBLIC = 0;
 const PRIVATE = 2;
 const HEADER_HEAD = 11;
 const LINE_BYTES = 8;
+// 판 머리의 줄 수 바이트에서, AI 없는 판
+const NO_AI = 128;
+// 결과의 길이. 판 머리는 이보다 앞날의 여는 박자를 싣지 않는다.
+export const RESULT_TICKS = RESULT_SECONDS * TICKS_PER_SECOND;
 // 이벤트의 종류
 const KEEP_OPEN = 0;
 const ASK = 1;
@@ -27,6 +31,8 @@ const PART_HEAD = 4;
 const VALUE_HEAD = 1;
 const RECORD_HEAD = 13;
 const NO_HEIR = 255;
+// 기록의 열에서, AI 없는 판
+const NO_AI_ROW = 1 << 15;
 // 255의 배수라, 한 바퀴 돌 때도 판 번호 바이트가 이웃한 판에서 겹치지 않는다.
 export const ROUND_NUMBERS = 65280;
 
@@ -54,6 +60,8 @@ export interface RoundHeader {
   winner: number;
   // 앞 판의 결과. 앞 판이 없으면 빈다.
   lines: Line[];
+  // AI 없이 사람만 뛰는 비밀방
+  friendsOnly?: boolean;
 }
 
 // 자른 박자까지의 판. 입력의 걸음은 먹은 걸음이다.
@@ -66,6 +74,7 @@ export interface RoundRecord {
   row: { seat: number; start: Dir; eaten: Input[] }[];
   // 나간 사람과 탈락으로 치는 걸음
   gone: { seat: number; step: number }[];
+  friendsOnly?: boolean;
 }
 export type RoomEvent =
   | { kind: "ask"; roundByte: number; seat: number }
@@ -143,14 +152,14 @@ export function readRoom(value: unknown) {
 
 export const isPrivateRoom = (value: unknown) => readRoom(value) !== null && (value as Uint8Array)[0] === PRIVATE;
 
-export function writeHeader({ number, opensAt, streak, winner, lines }: RoundHeader) {
+export function writeHeader({ number, opensAt, streak, winner, lines, friendsOnly }: RoundHeader) {
   const bytes = new Uint8Array(HEADER_HEAD + lines.length * LINE_BYTES);
   const view = new DataView(bytes.buffer);
   view.setUint16(0, number);
   view.setUint16(2, opensAt);
   view.setUint16(4, streak);
   view.setUint32(6, winner);
-  view.setUint8(10, lines.length);
+  view.setUint8(10, lines.length | (friendsOnly ? NO_AI : 0));
   lines.forEach(({ who, rank, score, name }, i) => {
     const at = HEADER_HEAD + i * LINE_BYTES;
     view.setUint8(at, who);
@@ -161,21 +170,23 @@ export function writeHeader({ number, opensAt, streak, winner, lines }: RoundHea
   return bytes;
 }
 
-// near는 판 머리를 받은 때의 박자다. 모양이 틀리면 null이다.
-export function readHeader(value: unknown, near: number): RoundHeader | null {
+// now는 판 머리를 받은 때의 박자다. 여는 박자는 now + RESULT_TICKS를 넘지 않게 편다(멀티플레이 설계 2.6). 모양이 틀리면 null이다.
+export function readHeader(value: unknown, now: number): RoundHeader | null {
   if (!(value instanceof Uint8Array) || value.length < HEADER_HEAD) return null;
   const view = new DataView(value.buffer, value.byteOffset, value.length);
   const number = view.getUint16(0);
-  const count = view.getUint8(10);
-  if (number >= ROUND_NUMBERS || (count !== 0 && count !== RUNNERS) || value.length !== HEADER_HEAD + count * LINE_BYTES) return null;
+  const friendsOnly = view.getUint8(10) >= NO_AI;
+  const count = view.getUint8(10) % NO_AI;
+  if (number >= ROUND_NUMBERS || (count !== 0 && (friendsOnly ? count < 2 : count !== RUNNERS)) || value.length !== HEADER_HEAD + count * LINE_BYTES) return null;
   const lines = Array.from({ length: count }, (_, i): Line => {
     const at = HEADER_HEAD + i * LINE_BYTES;
     return { who: view.getUint8(at), rank: view.getUint8(at + 1), score: view.getUint32(at + 2), name: view.getUint16(at + 6) };
   });
   const people = lines.filter(({ who }) => who < RUNNERS).length;
+  if (friendsOnly && people < count) return null;
   // 사람이 채우고 남은 AI만 있다.
   if (lines.some(({ who }) => who >= RUNNERS * 2 - people) || new Set(lines.map(({ who }) => who)).size !== count) return null;
-  return { number, opensAt: unwrap(view.getUint16(2), near), streak: view.getUint16(4), winner: view.getUint32(6), lines };
+  return { number, opensAt: unwrap(view.getUint16(2), now + RESULT_TICKS - 32767), streak: view.getUint16(4), winner: view.getUint32(6), lines, ...(friendsOnly && { friendsOnly }) };
 }
 
 // 받는 쪽은 모르는 종류로 버린다. 방이 조용한 시간을 다시 세게만 한다.
@@ -199,7 +210,7 @@ export function readEvent(value: unknown): RoomEvent | null {
   return null;
 }
 
-export function writeRecord({ openedAt, cutAt, heir, row, gone }: RoundRecord) {
+export function writeRecord({ openedAt, cutAt, heir, row, gone, friendsOnly }: RoundRecord) {
   const pairs = [
     ...row.map(({ start, eaten }) => (start << 14) | eaten.length),
     ...row.flatMap(({ eaten }) => eaten.map(packInput)),
@@ -209,7 +220,7 @@ export function writeRecord({ openedAt, cutAt, heir, row, gone }: RoundRecord) {
   const view = new DataView(bytes.buffer);
   view.setUint16(0, openedAt);
   view.setUint16(2, cutAt);
-  view.setUint16(4, row.reduce((bits, { seat }) => bits | (1 << seat), 0));
+  view.setUint16(4, row.reduce((bits, { seat }) => bits | (1 << seat), friendsOnly ? NO_AI_ROW : 0));
   view.setUint8(6, heir?.seat ?? NO_HEIR);
   view.setUint32(7, heir?.carried ?? 0);
   view.setUint16(11, heir?.streak ?? 0);
@@ -223,7 +234,8 @@ export function readRecord(bytes: Uint8Array, now: number): RoundRecord | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const openedAt = unwrap(view.getUint16(0), now);
   const cutAt = unwrap(view.getUint16(2), now);
-  const bits = view.getUint16(4);
+  const friendsOnly = view.getUint16(4) >= NO_AI_ROW;
+  const bits = view.getUint16(4) % NO_AI_ROW;
   if (openedAt > cutAt || cutAt > now || bits === 0 || bits >= 1 << RUNNERS) return null;
   const stands = (seat: number) => seat < RUNNERS && (bits & (1 << seat)) !== 0;
   const heir = view.getUint8(6);
@@ -242,5 +254,5 @@ export function readRecord(bytes: Uint8Array, now: number): RoundRecord | null {
   }
   const gone = pairs.map((pair) => ({ seat: pair & 15, step: pair >> 4 }));
   if (!gone.every(({ seat }) => stands(seat))) return null;
-  return { openedAt, cutAt, heir: heir === NO_HEIR ? null : { seat: heir, carried: view.getUint32(7), streak: view.getUint16(11) }, row, gone };
+  return { openedAt, cutAt, heir: heir === NO_HEIR ? null : { seat: heir, carried: view.getUint32(7), streak: view.getUint16(11) }, row, gone, ...(friendsOnly && { friendsOnly }) };
 }

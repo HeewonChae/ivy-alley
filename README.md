@@ -6,7 +6,7 @@ It is made for the multiplayer rooms of Forkomos, a site for browser games. It i
 
 ## Rules
 
-- Ten runners share a 72×72-cell alley. AI runners fill the places that people leave empty.
+- Ten runners share a 72×72-cell alley. AI runners fill the places that people leave empty, except in a private room whose host leaves them out: there only the people in the room run.
 - Everyone runs at the same speed and turns at right angles. You are out when you run into any wall (your own too), a tree, a rock, anything else that blocks the way or the edge of the map.
 - The walls of a runner who is out wither but stay, so the alley keeps getting tighter.
 - A jump carries you straight over three cells, and no wall rises on them. You land on the cell after them, or on the cell to the side if you press a turn in the air. That cell has to be free. You can jump again 10 seconds after you took off. The edge of the map cannot be jumped.

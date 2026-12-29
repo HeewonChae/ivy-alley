@@ -6,6 +6,8 @@ const buttonOf = (id) => byId(id);
 const NOT_YET = 0.999;
 export class Opening {
     shown = false;
+    // 대기하는 비밀방에서 방장이 AI를 넣기로 했다.
+    withAi = false;
     board;
     hud;
     art;
@@ -55,9 +57,13 @@ export class Opening {
         byId("lobby").addEventListener("keydown", (e) => {
             if (e.code === "Space")
                 e.stopPropagation();
+            // 누르고 있는 Enter가 AI를 켰다 껐다 하지 않게 한다.
+            else if (e.repeat)
+                e.preventDefault();
         });
         buttonOf("copy").onclick = () => this.copy();
-        for (const id of ["copy", "go"])
+        buttonOf("ai").onclick = () => (this.withAi = !this.withAi);
+        for (const id of ["copy", "ai", "go"])
             byId(id).addEventListener("mousedown", (e) => e.preventDefault());
     }
     // 게임이 놓이는 틀에서는 form이 제출되지 않아(sandbox) 키와 버튼을 따로 받는다.
@@ -119,10 +125,13 @@ export class Opening {
             this.choose = go;
         });
     }
-    // 비밀방의 첫 판을 기다리는 동안 부른다.
+    // 비밀방이 대기하는 동안 부른다. 새로 대기하거나 방장이 바뀌면 AI는 없음에서 시작한다.
     lobby(room) {
-        if (this.doing !== "lobby")
+        const fresh = !this.shown || this.doing !== "lobby";
+        if (fresh)
             this.copiedUntil = 0;
+        if (fresh || !room.host)
+            this.withAi = false;
         this.room = room;
         this.show("lobby", "");
     }
@@ -177,7 +186,7 @@ export class Opening {
         if (art.has("logo"))
             hud.drawBrand(home);
         if (lobby)
-            hud.drawLobby(this.room, now < this.copiedUntil, now);
+            hud.drawLobby(this.room, this.withAi, now < this.copiedUntil, now);
         else
             hud.drawHome(home, now);
     }
