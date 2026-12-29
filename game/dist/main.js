@@ -47,8 +47,6 @@ function start(room, gate = null) {
             // 지난 소리와 효과를 내지 않는다.
             quiet.begin();
             endRun();
-            if (watching.number !== lowIn)
-                speaker.lowerMusic(false);
             board.open(round, null);
         }
         else
@@ -60,8 +58,6 @@ function start(room, gate = null) {
     // 화면에 펼친 판과 콘솔에 적은 결과
     let shown = null;
     let logged = null;
-    // 내가 탈락해 음악을 줄인 판의 번호
-    let lowIn = null;
     // 화면의 걸음(실수)
     let at = 0;
     let before = performance.now();
@@ -162,7 +158,6 @@ function start(room, gate = null) {
             at = 0;
             if (play) {
                 jumpButton.hidden = false;
-                speaker.lowerMusic(false);
                 board.open(play.firm.round, play.me);
             }
             spectator = new Spectator(play ? play.me.id : firstOf(seen.firm.round, room.me, seen.gone));
@@ -176,11 +171,8 @@ function start(room, gate = null) {
             const now = performance.now() / 1000;
             board.settle(play.firm.round, play.gone);
             news.settle(now);
-            if (fallen(play.me)) {
+            if (fallen(play.me))
                 endRun();
-                speaker.lowerMusic(true);
-                lowIn = play.number;
-            }
             if (play.next)
                 logPlay(play, path.roundTripMs, board.trails.corrections);
         }

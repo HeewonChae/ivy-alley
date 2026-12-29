@@ -107,10 +107,6 @@ export const MAP_GROUND = "rgba(40, 89, 59, 0.72)";
 export const RATE_SPREAD = 0.04;
 export const VOLUME_SPREAD_DB = 1.5;
 export const RATE_APART = 0.013;
-// 내가 탈락하면 배경음악을 이만큼(dB) 줄이고, 다음 판이 출발을 세기 시작하면 돌린다. 초는 그때마다의 시간 상수다.
-export const MUSIC_LOW_DB = -8;
-export const MUSIC_DOWN_SECONDS = 0.12;
-export const MUSIC_UP_SECONDS = 0.25;
 // 조작
 export const SWIPE_PX = 18;
 export const TURNS_AHEAD = 2;
