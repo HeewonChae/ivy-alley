@@ -160,7 +160,7 @@ function start(room: RoomLike, gate: Gate | null = null) {
   const clear = () => {
     speaker.stop();
     byId("hud").hidden = byId("ground").hidden = soloButton.hidden = true;
-    hud.drawResult(null, false, best, 0);
+    hud.drawResult(null, false, best, 0, false);
     hud.drawSound(speaker.on, false);
   };
 
@@ -234,7 +234,7 @@ function start(room: RoomLike, gate: Gate | null = null) {
     const result = drawPlay(now, seconds);
     const { play, seen, away } = path;
     hud.drawCard(seen || result || away ? null : ["다음 판을 기다리고 있어요", solo ? "곧 새 판이 열려요" : "지금 판이 끝나면 함께 출발해요", controlsText()]);
-    hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
+    hud.drawResult(result, play !== null, best, path.ticksToOpen(now), path.returnsToLobby);
     const alone = solo !== null && hud.drawSolo(canLeave, now < armedUntil, result && play !== null);
     hud.drawSound(speaker.on, !alone);
   }

@@ -2198,6 +2198,50 @@ test("혼자 남으면 결과를 보인 바로 뒤에 대기로 돌아가고, �
   }
 });
 
+test("결과가 보이는 동안 다음 판이 열리는지 대기로 가는지를 맞게 가르고, 친구가 오고 나가고 끊기고 돌아오면 바로 바뀐다", () => {
+  for (const stays of [true, false]) {
+    const stage = friends(2);
+    const [host, friend] = stage.screens as [Screen, Screen];
+    const told = () => {
+      stage.tick(5);
+      assert.ok(host.path.result);
+      return host.path.returnsToLobby;
+    };
+    stage.arrange = crownSeat(0);
+    stage.toRound(2);
+    stage.toEnd();
+    assert.equal(told(), false);
+    stage.drop(friend);
+    assert.equal(told(), true);
+    warned(() => stage.room.rejoin(friend.window));
+    assert.equal(told(), false);
+    stage.leave(friend);
+    assert.equal(told(), true);
+    const late = stage.enter("late");
+    assert.deepEqual([told(), late.path.result !== null, late.path.returnsToLobby], [false, true, false]);
+    if (!stays) stage.leave(late);
+    assert.equal(told(), !stays);
+    stage.until(() => !host.path.result);
+    assert.deepEqual([host.path.lobby, host.path.play?.number], stays ? [null, 3] : ["host", undefined]);
+  }
+});
+
+test("공개 방과 AI를 넣은 비밀방은 혼자여도 결과 뒤에 대기로 간다고 하지 않는다", () => {
+  const mixed = lobby(1, PRIVATE);
+  mixed.screens[0]!.path.start();
+  for (const stage of [new Stage(1), mixed]) {
+    stage.arrange = crownSeat(0);
+    stage.toRound(1);
+    stage.toEnd();
+    const [{ path }] = stage.screens as [Screen];
+    while (path.result) {
+      assert.equal(path.returnsToLobby, false);
+      stage.tick();
+    }
+    assert.equal(path.play!.number, 2);
+  }
+});
+
 test("시작을 누른 바로 그때 친구가 나가면 대기로 돌아오고, 그 판 번호는 건너뛴다", () => {
   const stage = lobby(2, PRIVATE);
   const [host, friend] = stage.screens as [Screen, Screen];
