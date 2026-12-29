@@ -133,7 +133,7 @@ function start(room: RoomLike, gate: Gate | null = null) {
       else if (e.repeat) e.preventDefault();
     }, { signal });
   };
-  byId("begin").onclick = () => path.start();
+  byId("begin").onclick = () => path.start(!opening.withAi);
   listenTo(byId("sound"), () => speaker.toggle());
   for (const [id, by] of [["prev", -1], ["next", 1]] as const) {
     const button = byId(id);
@@ -156,10 +156,22 @@ function start(room: RoomLike, gate: Gate | null = null) {
     }, { signal });
   }
 
+  // 판의 화면과 소리를 거둔다.
+  const clear = () => {
+    speaker.stop();
+    byId("hud").hidden = byId("ground").hidden = soloButton.hidden = true;
+    hud.drawResult(null, false, best, 0);
+    hud.drawSound(speaker.on, false);
+  };
+
   // 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다. 방의 무엇을 보일지 정해질 때까지는 여는 화면을 그대로 둔다.
   const show = () => {
     const { lobby, seen, result, late } = path;
-    if (gate && lobby) opening.lobby({ host: lobby === "host", people: room.players.length, capacity: gate.capacity, code: gate.code, link: gate.link });
+    if (gate && lobby) {
+      if (!opening.shown) clear();
+      const { code, link, capacity } = gate;
+      opening.lobby({ host: lobby === "host", accompanied: path.accompanied, people: room.players.length, capacity, code, link });
+    }
     if (seen || result || late) opening.hide();
     if (opening.shown) return;
     byId("hud").hidden = !seen;
@@ -200,10 +212,7 @@ function start(room: RoomLike, gate: Gate | null = null) {
   room.on("resync", show);
   room.on("close", (reason) => {
     over.abort();
-    speaker.stop();
-    byId("hud").hidden = byId("ground").hidden = soloButton.hidden = true;
-    hud.drawResult(null, false, best, 0);
-    hud.drawSound(speaker.on, false);
+    clear();
     hud.drawAway(false, 0);
     if (reason === "left") return void home();
     const why = closedText(reason);

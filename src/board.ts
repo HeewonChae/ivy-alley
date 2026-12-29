@@ -321,7 +321,7 @@ export class Board {
     const spot = this.middle(watched.id, at);
     const mine = me === null ? null : firm.runners[me]!;
     const steers = mine !== null && !fallen(mine);
-    if (over && this.watched === target) this.stage(firm.runners[target]!, mine !== null, spot, fitted || turned, seconds);
+    if (over && this.watched === target) this.stage(firm.runners[target]!, mine !== null, firm.runners.length, spot, fitted || turned, seconds);
     else {
       const below = this.hud.bandBelow(phase, explained) / this.zoom / CELL;
       if (fitted || turned) Object.assign(this.lead, { below });
@@ -525,13 +525,13 @@ export class Board {
   }
 
   // 결과에서 비출 쪽과 그 머리 위의 연승을 판이 비운 자리의 가운데에 둔다. 따라가던 쪽이면 지금 보이는 데서 옮겨 가고, now면 바로 둔다.
-  private stage(r: Runner, ran: boolean, spot: Spot, now: boolean, seconds: number) {
+  private stage(r: Runner, ran: boolean, lines: number, spot: Spot, now: boolean, seconds: number) {
     const { width, height } = this.screen.canvas;
     const { h } = this.sprites.named(this.sprites.timed(r.look, "win", 0));
     const foot = (fallen(r) ? CELL / 2 - OUT_LIFT : bodyBelow(0)) * this.zoom;
     const above = r.rank === 1 && r.seat !== null ? this.hud.mark(0).height + this.hud.u : 0;
     const middle = foot - (h * this.zoom + above) / 2;
-    const { x, y } = this.hud.winnerAt(ran);
+    const { x, y } = this.hud.winnerAt(ran, lines);
     const cell = CELL * this.zoom;
     const wanted = { x: (width / 2 - x) / cell, y: (height / 2 + middle - y) / cell, below: 0 };
     if (now) {

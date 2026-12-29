@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jumpFilled, measure, placeOpening, placeResult, placeSolo } from "../src/layout.ts";
+import { boardScale, jumpFilled, measure, placeOpening, placeResult, placeSolo } from "../src/layout.ts";
 import { JUMP_COOLDOWN_STEPS } from "../src/round.ts";
 import { REGULAR, SMALL } from "../src/tuning.ts";
 
@@ -75,6 +75,28 @@ for (const [width, height, dpr, kind, row, w, h, side] of RESULTS) {
     assert.deepEqual([bare.kind, bare.row, place.h - bare.h], [kind, row, { regular: 19, tight: 17, line: 0 }[kind]]);
     // 1등은 낮아진 판이 비운 자리의 가운데에 선다.
     if (side === "아래") assert.equal(bare.winner.y, (bare.y + bare.h * u + H) / 2);
+  });
+}
+
+// AI 없는 비밀방의 판은 둘에서 열이 뛴다. 열 줄일 때 1등이 서던 자리는 줄이 적어져도 판에 가리지 않는다.
+const HOLDS: Record<string, number> = { regular: 104, tight: 94, line: 47 };
+for (const [width, height, dpr, , , w, , side] of RESULTS) {
+  test(`둘에서 아홉 줄인 결과의 판: ${width}×${height}(${dpr})`, () => {
+    const W = Math.round(width * dpr), H = Math.round(height * dpr);
+    const { u } = measure(W, H, dpr);
+    const strip = (49 * boardScale(W, H)) / u + 25;
+    let before = placeResult(W, H, dpr, true);
+    for (let lines = 9; lines >= 2; lines--) {
+      const place = placeResult(W, H, dpr, true, lines);
+      const room = H / u - 2 * (place.winner.y > place.y + place.h * u ? strip : 8);
+      const fits = room >= 104 + lines * 24 ? "regular" : room >= 94 + lines * 17 ? "tight" : "line";
+      const row = Math.min(Math.max(Math.floor((room - HOLDS[fits]!) / lines), 17), 24);
+      assert.deepEqual([place.kind, place.row, place.h], [fits, row, HOLDS[fits]! + lines * row], `${lines}줄`);
+      assert.ok(place.y >= 0 && place.w >= w, `${lines}줄`);
+      if (side === "옆") assert.ok(place.winner.x > place.x + place.w * u, `${lines}줄`);
+      if (side === "아래") assert.ok(place.winner.y > place.y + place.h * u && H - place.y - place.h * u >= H - before.y - before.h * u, `${lines}줄`);
+      before = place;
+    }
   });
 }
 

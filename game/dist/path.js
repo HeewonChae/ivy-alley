@@ -240,7 +240,7 @@ export class RoundPath {
     }
     // 붙어 있는 사람이 나 말고도 있다. AI 없이 시작할 수 있다.
     get accompanied() {
-        return this.room.players.filter(({ away }) => !away).length > 1;
+        return this.room.players.some(({ seat, away }) => seat !== this.room.me && !away);
     }
     // 대기하는 비밀방의 판을 연다. 방장만 할 수 있고, 다음 박자부터 방이 받을 때까지 쓴다.
     start(friendsOnly = false) {

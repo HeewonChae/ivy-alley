@@ -2122,6 +2122,10 @@ test("AI 없이는 붙어 있는 사람이 둘이 되어야 방장이 열고, AI
   friend.path.start(true);
   stage.tick(20);
   assert.deepEqual(headersIn(stage), []);
+  const cut = lobby(2, PRIVATE);
+  // 끊긴 사람이 나면, 붙어 있는 친구는 그대로 있다.
+  cut.drop(cut.screens[0]!);
+  assert.equal(cut.screens[0]!.path.accompanied, true);
   host.path.start(true);
   stage.toRound(1);
   assert.deepEqual(agreed(stage.screens.map(({ path }) => seatsOf(path.play!))), [0, 1]);

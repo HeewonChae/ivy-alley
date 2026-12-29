@@ -48,4 +48,4 @@ The build must:
 
 **What a fork could try.**
 - Change `src/tuning.ts` first: `GRID_CELLS`, `VIEW_CELLS`, `AI_ORDER`. `TICKS_PER_SECOND` must match `data-rooms-tick` in `game/index.html`.
-- Give private rooms options of their own, such as fewer AI runners. The host opens the first round with `start` in `src/path.ts`; what the host picks has to reach every browser in the round header (`src/values.ts`).
+- Give private rooms more options of their own. The host already picks whether AI runners join: `start` in `src/path.ts` takes the choice, and the round header (`src/values.ts`) carries it to every browser. A new option travels the same way.

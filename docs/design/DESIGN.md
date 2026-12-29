@@ -23,10 +23,10 @@ What matters most on each screen, most important first (the "중요한 차례" c
 | Screen | Order |
 |---|---|
 | Home | Join, controls line, logo, private room, code, solo. While they show: progress is first, the reason line second |
-| Private room lobby | Start (host) or waiting for the host, invite link, code, head count, controls line |
+| Private room lobby | Start (host) or who the room is waiting for, AI switch (host), invite link, code, head count, controls line |
 | Play | Board, my ring, jump and how full it is, countdown guide, start arrow, streak marks, my score, alive count, map, notices, gain, sound, solo |
 | Spectate | Board (or "waiting for the board"), my rank and score (first for `SPECTATE_AFTER_SECONDS`), spectate guide, then alive count, map, notices, streak marks, sound and solo |
-| Result | Winner, list of ten, my result, time to next round, then map, notices, sound and solo |
+| Result | Winner, list of everyone who ran, my result, time to next round, then map, notices, sound and solo |
 | Any room screen | Reconnecting is first while it shows |
 
 ## Screens
@@ -36,7 +36,7 @@ Five screens, as in the game design doc. Rows are the states the mock can open (
 | Screen | States | Orientation |
 |---|---|---|
 | Home (`home`) | idle, loading art, joining a room, reason + solo, no room feature, typing a code. Someone who came by an invite link sees the idle state; the invite state of the mock is an older plan | landscape and portrait |
-| Private room lobby (`lobby`) | host, guest, link copied, reconnecting | landscape and portrait |
+| Private room lobby (`lobby`) | host with a friend, host alone without AI, host alone with AI, guest, link copied, reconnecting | landscape and portrait |
 | Play (`play`) | countdown, running, notices + gain, jump pressed, jump just used, jump half filled, jump filled again, solo, solo where rooms do not exist, solo pressed once, reconnecting | landscape and portrait |
 | Spectate (`watch`) | just eliminated, following a human, following an AI (every human is out), three notices, joined mid-round, came back after a drop, waiting for the board, solo, reconnecting | landscape and portrait |
 | Result (`result`) | eliminated and a human won, I won, eliminated and an AI won, no winner, did not play, came late (no board), came back after a drop (no board), solo (I won), solo and eliminated (an AI won), reconnecting | landscape and portrait |
@@ -249,14 +249,14 @@ The mock still draws the older screen: a large "탈락", "my result" at the bott
 
 ### Result
 
-One panel in the centre of the window holds the winner, the list, my result and the time to the next round, top to bottom, so they read as one block. The list is always one column of ten rows. The board stays visible around the panel. There is no button.
+One panel in the centre of the window holds the winner, the list, my result and the time to the next round, top to bottom, so they read as one block. The list is always one column with a row for each runner: ten, or 2 to 10 in a private room without AI. The board stays visible around the panel. There is no button.
 
 The mock still draws what I hit in my result. For this screen this section wins.
 
 | Topic | Rule |
 |---|---|
-| Arrangement | Picked by `room = Hu − 2K`, the height the panel can use. K is 8 u; where the winner's character stands under the panel (below) K is the height of its strip, 74 u at c = 24. **Regular** from 344 u of room, **tight** from 264 u, **line** below that |
-| Row height | `clamp(17, floor((room − F) / 10), 24)` u. F is what the panel holds besides the rows: 104 u, 94 u or 47 u. A row never goes under 17 u because a portrait is 16 u. In windows under 233 u tall the rows stop at 17 u and the 217 u panel eats into the 8 u kept above and below it |
+| Arrangement | Picked by `room = Hu − 2K`, the height the panel can use. K is 8 u; where the winner's character stands under the panel (below) K is the height of its strip, 74 u at c = 24. **Regular** where rows of 24 u fit (344 u of room for ten), **tight** where rows of 17 u fit (264 u for ten), **line** below that |
+| Row height | `clamp(17, floor((room − F) / n), 24)` u for n rows. F is what the panel holds besides the rows: 104 u, 94 u or 47 u. A row never goes under 17 u because a portrait is 16 u. In windows under 233 u tall ten rows stop at 17 u and the 217 u panel eats into the 8 u kept above and below it |
 | Width | `min(300, Wu − 16)` u; beside the sound tool (next row) `min(300, Wu − 48)` u |
 | Place | Centred across the window and down it. Where that puts its top above 40 u and its right edge past `Wu − 40`, it stands to the left of the sound tool instead, its right edge at `Wu − 40` (4 u from the button). The tool's 44 u touch target reaches 4 u over the panel's edge there; the tool takes the press |
 | Tools | Where they are in play. In a solo round, while the panel's top is above 40 u, the solo tool narrows by the free width beside a 300 u panel, `s = (Wu − 300) / 2`: no label where `s < 150`; armed, it stands alone (the sound tool hides, as in the stack tier) where `s < 109`; and where `s < 88` it moves under the sound tool, 16 u below it, icon only. In that last case both tools stay while it is armed, and "한 번 더" reaches over the panel. With the panel's top at 40 u or lower (phones and tablets held upright) the tools stay side by side as in play |
@@ -272,7 +272,7 @@ Heights from the top of the panel, in u:
 | Space | 4 | 1 | — |
 | Second winner line | 16 | 16 | — |
 | Space | 5 | 4 | 2 |
-| Ten rows | 10 × row | 10 × row | 10 × row |
+| n rows | n × row | n × row | n × row |
 | Space | 5 | 4 | 2 |
 | My result | 16 | 16 | 14, the time included |
 | Space | 3 | 1 | — |
@@ -292,10 +292,11 @@ The winner's character. The camera shows the winner, human or AI, in the strip t
 | Order | Strip | Used when |
 |---|---|---|
 | 1 | Right of the panel, full window height | `Wu ≥ 300 + 4c`, and never under 384 u (the 34 u streak mark with 4 u on each side): 396 u at c = 24, 384 u at c < 24 |
-| 2 | Under the panel, full window width. It is `49/24 × c + 25` u tall: the character with its mark and 4 u above and below | Not 1, and `Hu ≥ 314 + 49/12 × c`: 412 u at c = 24. No supported window with c < 24 is that tall |
+| 2 | Under the panel, full window width. It is `49/24 × c + 25` u tall: the character with its mark and 4 u above and below | Not 1, and `Hu ≥ 144 + 17n + 49/12 × c`: 412 u for ten rows at c = 24. With ten rows no supported window with c < 24 is that tall |
 | 3 | None: the window centre, behind the panel | The rest |
 
-- Order 3 is every window narrower than 396 u and shorter than 412 u at c = 24, and narrower than 384 u at c < 24. No checked full-screen size and no frame of a phone held sideways is in it. The upright phone frames 328×246, 343×257, 358×269 and 380×285 are, and so is 307×230.
+- With ten rows, order 3 is every window narrower than 396 u and shorter than 412 u at c = 24, and narrower than 384 u at c < 24. No checked full-screen size and no frame of a phone held sideways is in it. The upright phone frames 328×246, 343×257, 358×269 and 380×285 are, and so is 307×230.
+- Fewer rows make the panel lower and never move the winner behind it where ten rows left a strip. The upright phone frames get a strip under it with two rows; with three, 328×246 and 380×285 still do not.
 - On this screen the camera is not held at the map's edges (the limits in "How much of the board shows" are for play and spectate): it shows as much of the outside of the map as it takes to put the winner in the strip, wherever on the map the winner stands.
 - The winner lands if the round ended in the air, comes to rest and then repeats the winner's pictures on that spot, over the same ground point and shadow as in play. There is no ring.
 - What the 4 u rule gives at c = 24, to within 1 u of rounding: the map shows from 460 u wide (440 u in the small tier). In narrower windows it shows from 504 u tall, or from 412 u where `Wu < 360`. The notices show with it from 460 u wide, and in narrower windows from 604 u tall (584 u where `Wu < 360`). Among the checked sizes both are gone at 1280×1024 and in every frame narrower than 460 u, and the three upright tablet sizes show the map without the notices; both show at the rest.
@@ -348,14 +349,15 @@ The logo or title, the controls line and the place under them are home's; only t
 
 | Thing | Regular | Tight and text title |
 |---|---|---|
-| Card | `min(100%, 340)` u wide: label + head count (alive icon, "10/10명"), code in 24 u, link + copy button, start (52 u, primary) or "방장이 시작하기를 기다리고 있어요…". 6 u between its rows | As wide, `min(100%, 420)` u under the text title. Label and head count across the top, 8 u or more apart. Under them the code on the left, as wide as its text, and link + copy on the right in the rest. Start or waiting across the bottom. 4 u between its rows |
+| Card | `min(100%, 340)` u wide: label + head count (alive icon, "10/10명"), code in 24 u, link + copy button, last row 52 u tall (see "Last row"). 6 u between its rows | As wide, `min(100%, 420)` u under the text title. Label and head count across the top, 8 u or more apart. Under them the code on the left, as wide as its text, and link + copy on the right in the rest. The last row across the bottom, 44 u tall. 4 u between its rows |
+| Last row | Host: the AI switch, 4 u, then start (primary) in the rest. Alone with the switch off the host cannot start, and "친구를 기다리고 있어요…" stands where start was. Guest: "방장이 시작하기를 기다리고 있어요…" across the whole row. Both texts on flat `PAPER_SHADE` | Same |
 | Behind | The alley of home under the `SCRIM` | Same |
 | Tools | None: no sound tool, and no button for leaving (see Overview) | Same |
 | Copy feedback | The copy button turns into "복사됨" + check for `COPIED_SECONDS` = 2 s. It keeps the width it has with "링크 복사" (87 u), so the link box does not move. When the browser refuses to copy, nothing changes | Same |
 
 - The link is shown without its "https://"; the copy has it.
-- Home's "들어가고 있어요…" stays until the room says what it is, so nothing else flashes in between, and the lobby stays until the first round is on screen.
-- Head count: everyone who holds a seat, someone whose connection dropped included.
+- Home's "들어가고 있어요…" stays until the room says what it is, so nothing else flashes in between, and the lobby stays until the round is on screen. A room without AI that comes back here from the result takes the whole result, its tools and all sound away in the same frame.
+- Head count: everyone who holds a seat, someone whose connection dropped included. The host can therefore see "2/10명" and still wait: only friends who are connected count for start.
 
 ## Color
 
@@ -432,6 +434,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Low panel (`panel-low`) | The same wall for panels under 30 u tall, and for the portrait of the spectate guide: 2 u of tiles, 1 u of shade on the right, a 1 u end line at the bottom, no ivy. Same outer line. Smallest 20 × 22 u. Score strip, my rank and score in spectate, why I am watching, notices, countdown controls line, and the portrait of the spectate guide (52 × 44 u). Width of a one-line panel: `ceil((text + 12) / 8) × 8 + 4` u, its content centred | One | Board | Art: 1 frame. Outer line: code |
 | Primary button (`button-primary`) | Ivy green, 1 u outline with 3 u cut corners, 4 u of light at the top, 4 u of shade at the bottom. 52 u tall with 24 u text (in the tight cards 46 u on home, 44 u in the lobby). The middle of its text is at `(height − 3) / 2` | Normal, pressed (2 u of shade at the top and 1 u of light at the bottom instead, content 3 u lower), disabled (shared) | `PAPER` | Art: 2 frames |
 | Button (`button`) | `BUTTON` fill, same build with 1 u of light at the top. 44 u tall, 10 u side padding. Also the 28 u tools (5 u side padding; the icon is 5 u from the top) and the two 44 × 44 u switch buttons of spectate (the middle of the sign is 21 u down; pressed, 3 u lower) | Normal, pressed, disabled (shared), focused | `PAPER`, board (tools, switch buttons) | Art: 2 frames |
+| AI switch (lobby card) | `button` frame as tall as the row and as wide as its content with 10 u side padding: a 16 u box, `FIELD` with a 1 u `INK` line, then "AI 넣기" in 12 u. On, the box holds `icon-check`. Off each time the lobby appears and whenever the host changes | Off, on, pressed, focused | `PAPER` | Button frame + 1 icon. Box: code |
 | Disabled button (`button-disabled`) | `SPENT` fill, `SPENT_DARK` outline, no light and no shade. Content 1 u lower, in `ON_SPENT` | One | `PAPER` | Art: 1 frame |
 | Field (`field`) | `FIELD` fill, 1 u outline, 2 u of shade inside the top. 44 u tall, text starts 10 u from the edge, in the middle of the height | Empty (placeholder in `MUTED`), filled, focused. Disabled: drawn with the `button-disabled` frame instead, placeholder in `ON_SPENT` | `PAPER` | Art: 1 frame |
 | Shown code and link (lobby card) | Not the `field` frame: a flat `FIELD` rectangle with a 1 u `PAPER_SHADE` line inside its size, so it does not read as something to type in. Code: 36 u tall, 24 u text, letters 4 u apart, centred. Link: 44 u tall, 6 u side padding, one line, cut with "…" | — | `PAPER` | Code |
@@ -439,7 +442,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Chip | Flat `ACTION` rectangle 18 u tall with 5 u side padding, text in `ON_ACTION`, and a 1 u `ACTION_DARK` line outside that size, leaving out its four 1 u corners | Gain, countdown | Board | Code |
 | Notice | `panel-low`, `MAP` × 22 u: portrait of who went out, crash icon, then the owner's portrait or a cause icon (tree, rock, village thing, map wall, faded wall) or the exit icon (left the room) | One; removed after `NOTICE_SECONDS` | Board | Frame art + icons |
 | Map square | `MAP_GROUND` square over a hole in the panel, so the board shows through. Others: 4 u squares. Me (or the one I follow): 7 u, drawn above the others. Each is the owner's colour alone, with no line and no ring, so size is what tells mine from the rest. No walls or obstacles | — | Panel | Code |
-| Alive count | Alive icon + "10/10" (alive in `VALUE`). The lobby's head count is the same icon before "10/10명" | — | Map panel, lobby card | Icon art + text |
+| Alive count | Alive icon + "10/10" (alive in `VALUE`, then how many started the round). The lobby's head count is the same icon before "10/10명" | — | Map panel, lobby card | Icon art + text |
 | Streak mark | No ground of its own: the board shows through. 16 u tall and `14 + 10 × digits` u wide. `icon-streak-small` 3 u from the left and top, without an outline; the number in 12 u `ON_ACTION` text with a 1 u `NIGHT` outline outside the letters, so their strokes stay as thick as elsewhere, each digit in the middle of a 10 u cell, the cells in the middle of what the flame leaves. Humans only, 0 included; an AI never has one, not even when it wins. Always drawn above everything on the board | — | Board | Code + `icon-streak-small` |
 | Tool: sound | 28 u button, 16 u icon | On, off (icon changes), pressed, focused | Board | Button frame + 2 icons |
 | Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u and beside a raised result panel (see Result) | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: the game redraws the frame's outer line in `WARN` and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play, spectate and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
@@ -477,7 +480,7 @@ The player's own streak appears only above their head (and in the result panel);
 | Solo → home | Press the solo tool, then press it again while it is armed (`EXIT_ARM_SECONDS`). One press never goes home |
 | Code field | 24 u text, which is 24 CSS px or more, so mobile browsers do not zoom on focus; upper case. Spaces and "-" are taken out and what is left is cut to 6 characters, so a pasted code works however it was written; while the keyboard is composing a letter nothing is taken out and Enter does not submit. The keyboard's enter key submits; empty, it does nothing. While it has focus, every key goes to the code only. Pressing outside it leaves it. It is not in a `<form>`: Forkomos opens the game in a sandbox where a form cannot submit |
 | Keyboard in play (countdown and running) | Arrow keys or WASD turn. Space always jumps, also while a tool has focus. M turns sound on and off. Tab reaches the tools; a focused tool is pressed with Enter only. A tool pressed with the mouse or a finger does not keep focus |
-| Keyboard on the other screens | Tab moves through the buttons in reading order; Enter and Space both press the focused one. With nothing focused, Enter presses the start button on home and "시작" for the host in the lobby; holding it down counts once. Spectate: Left and Right (A, D) change who I follow (the one before and the one after, in the order of the game design doc), also while a switch button has focus; one press changes one, however long it is held. M turns sound on and off |
+| Keyboard on the other screens | Tab moves through the buttons in reading order; Enter and Space both press the focused one. With nothing focused, Enter presses the start button on home and "시작" for the host in the lobby (nothing happens while the host cannot start); holding it down counts once. Spectate: Left and Right (A, D) change who I follow (the one before and the one after, in the order of the game design doc), also while a switch button has focus; one press changes one, however long it is held. M turns sound on and off |
 | Keyboard, solo → home | Enter with nothing focused counts as one press of the solo tool, so going home takes two presses of Enter |
 | Mouse | Every button works with a click; hover changes nothing |
 | Hint text | The controls line names swipe + button on touch devices and arrow keys + Space where a fine pointer and hover exist |
@@ -504,7 +507,7 @@ Pixel art moves in steps, never on smooth curves. One step is `STEP_MS` = 50 ms.
 | Result appears | Once the crash effect of the last elimination has played (0.4 s; at once when there is none). What the elimination changes does not wait: alive count, notice, gain, sounds, and, when it is me, my ring, jump button and score strip (my rank and score). What the result changes comes in the same frame as the panel: the winner's jump button, ring, pose and first-place points, the camera, the overlays that leave. Meanwhile the spectate guide does not appear and no notice runs out. Someone who was not in the round waits the same way, a tick or two more, until the result reaches them. The panel appears at once; the time bar shrinks in whole u | What is left of `RESULT_SECONDS` |
 | Home: the alley appears | It comes out of `NIGHT` in 3 steps, down to the `SCRIM` | 3 steps |
 | Home: the start button fills | The green moves right in whole u as the art arrives, with no motion of its own | As long as it takes |
-| Home: joining. Lobby: waiting for the host | The "…" cycles | 1 dot per 6 steps |
+| Home: joining. Lobby: waiting for the host or a friend | The "…" cycles | 1 dot per 6 steps |
 | Reconnecting | Scrim and panel appear at once; the "…" cycles | 1 dot per 6 steps |
 
 With "reduce motion" on: no slides, no bounce, no shake, the alley of home appears at once (its button still fills), the switch buttons of spectate stay still, and the winner stands still in the last picture, both arms up, and someone eliminated in the air sits on the ground at once; things appear and disappear in place. The spectate cover stays (it exists to prevent a fast pan), and so do the crash, take-off and landing effects: they play in place, and the crash is what makes an elimination readable.
