@@ -2,16 +2,10 @@
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Enter an open room, on the opening screen | `Enter` or click "게임 참여" (join) | Tap "게임 참여" (join) |
-| Make a private room | Click "비밀방 만들기" (make a private room) | Tap "비밀방 만들기" (make a private room) |
-| Enter a friend's private room | Open the invite link and press `Enter` or click "게임 참여", or type the six-character code and press `Enter` | Open the invite link and tap "게임 참여", or type the six-character code and tap "들어가기" (enter) |
-| In a private room, start the first round (host only) | `Enter` or click "시작" (start) | Tap "시작" (start) |
-| Choose which way to run, before the start | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
-| Turn | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
-| Jump over walls | `Space` or click the jump button | Tap the jump button |
-| While watching, follow another runner | `←` `→`, `A` `D`, drag sideways or click the buttons beside the portrait | Swipe left or right, or tap the buttons beside the portrait |
-| Turn sound on or off | `M` or click the sound button | Tap the sound button |
-| In a solo round, go back to the opening screen | `Enter` twice, or click "혼자 하는 중" (playing solo) twice, within three seconds | Tap "혼자 하는 중" (playing solo) twice within three seconds |
+| Turn | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe |
+| Jump | `Space` | Tap the jump button |
+| Spectate | `←` `→`, `A` `D` or drag | Swipe left or right |
+| Mute | `M` | Tap the sound button |
 
 ## Tools
 
