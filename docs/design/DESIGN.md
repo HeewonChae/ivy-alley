@@ -322,7 +322,7 @@ Logo, controls line and card stand under one another, centred across the safe ar
 | Private room / code | "비밀방 만들기" full width, then the code field (24 u text) + "들어가기" | One row: "비밀방 만들기", "코드로 들어가기" (opens the code field) | As tight |
 | Typing a code | Only the code row stays, from the moment the field (or, from the keyboard, "들어가기") has focus until it loses it, pinned to the top of the window: top at `EDGE` under the safe-area inset, `min(100%, 316)` u wide, centred. The height an on-screen keyboard takes differs by device, so the row never sits lower | Same | Same |
 
-- 330 u and 254 u are what the logo and the card with a reason take. 252 u is the narrowest card that keeps every reason on one line, in Pretendard and in the device's font.
+- 330 u and 254 u are what the logo and the card with a reason take. 252 u is the narrowest card that keeps every reason on one line in Pretendard. If the font does not arrive, the two longest reasons lose up to 9 u at each end in Windows' own font; they still read.
 - With the art logo the card rises by the 30 u of the controls line while a reason shows.
 - The logo stays in one place in every state and in the lobby. The card keeps its top and grows downwards, and the whole stands high enough for a reason.
 
