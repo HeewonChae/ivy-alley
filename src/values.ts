@@ -1,6 +1,6 @@
 // 방을 지나는 값의 모양. 바이트 배치는 멀티플레이 설계 3.2, 3.3, 3.4에 있다.
 import type { Dir, Move } from "./round.ts";
-import { RUNNERS } from "./tuning.ts";
+import { RESULT_SECONDS, RUNNERS, TICKS_PER_SECOND } from "./tuning.ts";
 
 // 상태 값의 키
 export const STATE_KEY = 0;
@@ -20,6 +20,8 @@ const HEADER_HEAD = 11;
 const LINE_BYTES = 8;
 // 판 머리의 줄 수 바이트에서, AI 없는 판
 const NO_AI = 128;
+// 결과의 길이. 판 머리는 이보다 앞날의 여는 박자를 싣지 않는다.
+export const RESULT_TICKS = RESULT_SECONDS * TICKS_PER_SECOND;
 // 이벤트의 종류
 const KEEP_OPEN = 0;
 const ASK = 1;
@@ -168,8 +170,8 @@ export function writeHeader({ number, opensAt, streak, winner, lines, friendsOnl
   return bytes;
 }
 
-// near는 판 머리를 받은 때의 박자다. 모양이 틀리면 null이다.
-export function readHeader(value: unknown, near: number): RoundHeader | null {
+// now는 판 머리를 받은 때의 박자다. 여는 박자는 now + RESULT_TICKS를 넘지 않게 편다(멀티플레이 설계 2.6). 모양이 틀리면 null이다.
+export function readHeader(value: unknown, now: number): RoundHeader | null {
   if (!(value instanceof Uint8Array) || value.length < HEADER_HEAD) return null;
   const view = new DataView(value.buffer, value.byteOffset, value.length);
   const number = view.getUint16(0);
@@ -184,7 +186,7 @@ export function readHeader(value: unknown, near: number): RoundHeader | null {
   if (friendsOnly && people < count) return null;
   // 사람이 채우고 남은 AI만 있다.
   if (lines.some(({ who }) => who >= RUNNERS * 2 - people) || new Set(lines.map(({ who }) => who)).size !== count) return null;
-  return { number, opensAt: unwrap(view.getUint16(2), near), streak: view.getUint16(4), winner: view.getUint32(6), lines, ...(friendsOnly && { friendsOnly }) };
+  return { number, opensAt: unwrap(view.getUint16(2), now + RESULT_TICKS - 32767), streak: view.getUint16(4), winner: view.getUint32(6), lines, ...(friendsOnly && { friendsOnly }) };
 }
 
 // 받는 쪽은 모르는 종류로 버린다. 방이 조용한 시간을 다시 세게만 한다.

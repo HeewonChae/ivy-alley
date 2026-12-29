@@ -36,7 +36,7 @@ Five screens, as in the game design doc. Rows are the states the mock can open (
 | Screen | States | Orientation |
 |---|---|---|
 | Home (`home`) | idle, loading art, joining a room, reason + solo, no room feature, typing a code. Someone who came by an invite link sees the idle state; the invite state of the mock is an older plan | landscape and portrait |
-| Private room lobby (`lobby`) | host with a friend, host alone without AI, host alone with AI, guest, link copied, reconnecting | landscape and portrait |
+| Private room lobby (`lobby`) | host, guest, link copied, reconnecting | landscape and portrait |
 | Play (`play`) | countdown, running, notices + gain, jump pressed, jump just used, jump half filled, jump filled again, solo, solo where rooms do not exist, solo pressed once, reconnecting | landscape and portrait |
 | Spectate (`watch`) | just eliminated, following a human, following an AI (every human is out), three notices, joined mid-round, came back after a drop, waiting for the board, solo, reconnecting | landscape and portrait |
 | Result (`result`) | eliminated and a human won, I won, eliminated and an AI won, no winner, did not play, came late (no board), came back after a drop (no board), solo (I won), solo and eliminated (an AI won), reconnecting | landscape and portrait |
@@ -448,7 +448,7 @@ Frames are nine-slice: 24 × 24 u, corners 8 u, edges and centre stretched, with
 | Tool: solo | 28 u button, in a solo round only; "혼자 하는 중" + icon, icon only below 560 u and beside a raised result panel (see Result) | Normal, pressed, focused, armed. Armed lasts `EXIT_ARM_SECONDS` = 3 s after one press: the game redraws the frame's outer line in `WARN` and "한 번 더" in `WARN`, no icon, in every tier. Where rooms do not exist it is disabled on play, spectate and result alike: the `button-disabled` frame, never armed | Board | Button frame + 1 icon |
 | List row | See Result | Normal, mine | Panel | Code + portraits and icons |
 | Time bar | 6 u tall, `ACTION` on `BAR_TRACK`, shrinks in whole u | — | Panel | Code |
-| Reconnecting | `SCRIM` + panel: "다시 연결하고 있어요…" in 24 u, "연결되면 다음 판부터 함께 달려요" (before the first round of a room, over home or the lobby: "연결되면 방으로 돌아가요") | — | Everything | Panel art |
+| Reconnecting | `SCRIM` + panel: "다시 연결하고 있어요…" in 24 u, "연결되면 다음 판부터 함께 달려요" (over home or the lobby: "연결되면 방으로 돌아가요") | — | Everything | Panel art |
 | Focus ring | 2 u `INK` line, 2 u outside the control | Keyboard focus only | Any | Code |
 | My ring, start arrow | From the board art (bundles 1 and 2), board scale | — | Board | Art (not bundle 5) |
 | Logo | 192 × 72 u: Korean title "담쟁이 골목" with ivy and a tiled wall. Transparent ground; has to read on `SCRIM` | — | `SCRIM` | Art: 1 |

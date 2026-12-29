@@ -522,7 +522,7 @@ test("여는 박자 앞에 같은 번호의 다른 판 머리가 오면 모두 �
   stage.arrange = crownAi;
   stage.toEnd();
   stage.tick(10);
-  const opens = stage.room.now + 60;
+  const opens = stage.room.now + 45;
   forge(stage, writeHeader({ ...FIRST, number: 2, opensAt: opens }));
   stage.tick();
   stage.enter("late");
@@ -2304,6 +2304,78 @@ test("돌아온 대기에서도 3분을 두어도 방이 닫히지 않고, 방�
   assert.ok(keeps.length === 6 && keeps.every(({ sender, tick }) => sender === 0 && tick % KEEP_OPEN_TICKS === stage.room.delay));
   host.path.start(true);
   stage.until(() => guest.path.play !== null);
+});
+
+test("돌아온 대기를 몇 시간 열어 두어도 새로 온 사람과 끊겼다 돌아온 방장이 대기를 보고, 판 번호가 이어진다", () => {
+  const stage = friends(2);
+  const [host, gone] = stage.screens as [Screen, Screen];
+  stage.leave(gone);
+  stage.until(() => host.path.lobby !== null);
+  const from = stage.room.now;
+  // 여는 박자는 16비트라 55분부터 앞날로 읽힐 수 있고, 109분에 한 바퀴를 돈다.
+  for (const minutes of [54, 55, 80, 109, 110, 165]) {
+    stage.tick(minutes * 600 - (stage.room.now - from));
+    const late = stage.enter("late");
+    stage.tick(15);
+    assert.deepEqual([lobbies(stage), late.path.result], [["host", "guest"], null], `${minutes}분`);
+    stage.leave(late);
+    stage.tick(3);
+    stage.drop(host);
+    stage.tick(3);
+    warned(() => stage.room.rejoin(host.window));
+    stage.tick(15);
+    assert.deepEqual([lobbies(stage), host.path.result], [["host"], null], `${minutes}분`);
+  }
+  stage.tick(1300);
+  assert.equal(host.window.phase, "open");
+  stage.enter("friend");
+  stage.tick(15);
+  host.path.start(true);
+  stage.toRound(3);
+  assert.deepEqual(agreed(stage.screens.map(({ path }) => seatsOf(path.play!))), [0, 1]);
+});
+
+test("남들이 대기로 간 바로 그 박자에 돌아온 사람의 옛 값에 대기가 풀리지 않는다", () => {
+  for (const delay of [1, 2, 4, 9]) {
+    const stage = friends(2, { delay });
+    const [first, second] = stage.screens as [Screen, Screen];
+    const late = stage.enter("late");
+    stage.until(() => late.path.watching !== null || stage.room.now > 60);
+    warned(() => {
+      for (const screen of [first, second]) stage.drop(screen);
+      stage.until(() => late.path.lobby !== null);
+      stage.room.rejoin(second.window);
+      for (let i = 0; i < 30; i++) {
+        stage.tick();
+        assert.equal(late.path.lobby, "host", `지연 ${delay}, ${i}박자 뒤`);
+      }
+    });
+  }
+});
+
+test("혼자 남은 결과가 끝나기 직전에 온 사람도 방장과 같은 박자에 대기를 본다", () => {
+  const stage = friends(2);
+  const [host, gone] = stage.screens as [Screen, Screen];
+  stage.leave(gone);
+  stage.until(() => host.path.result !== null && host.path.ticksToOpen(0) <= 1);
+  stage.enter("late");
+  stage.tick();
+  assert.deepEqual(lobbies(stage), ["host", "guest"]);
+});
+
+test("대기 중에 이미 따르던 판 머리가 다시 닿아도 대기에 머문다", () => {
+  const stage = friends(2);
+  const [host, gone] = stage.screens as [Screen, Screen];
+  stage.leave(gone);
+  stage.until(() => host.path.lobby !== null);
+  stage.enter("friend");
+  stage.tick(15);
+  forge(stage, host.window.shared[HEADER_KEY]);
+  // 다시 따르면 둘이 있으므로 판이 저절로 열린다.
+  for (let i = 0; i < 15; i++) {
+    stage.tick();
+    assert.deepEqual(lobbies(stage), ["host", "guest"]);
+  }
 });
 
 test("왕복이 10박자보다 길어도 AI 없는 판을 뛰는 창은 대기로 가지 않는다", () => {

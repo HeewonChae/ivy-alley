@@ -7,14 +7,13 @@ import { Inputs } from "./inputs.ts";
 import type { Move, Round, Runner } from "./round.ts";
 import {
   ASK_AGAIN_TICKS, CELLS_PER_SECOND, CHECK_EVERY_STEPS, HOLDER_GRACE_TICKS, KEEP_OPEN_TICKS, PING_MAX_MS, PING_MIN_MS, REOPEN_WAIT_TICKS,
-  RESULT_SECONDS, ROUND_MAX_STEPS, RUNNERS, TICKS_PER_SECOND, WRITE_STAGGER_TICKS,
+  ROUND_MAX_STEPS, RUNNERS, TICKS_PER_SECOND, WRITE_STAGGER_TICKS,
 } from "./tuning.ts";
 import {
-  HEADER_KEY, isPrivateRoom, readEvent, readHeader, readRecord, readRoom, readState, ROOM_KEY, ROUND_NUMBERS, roundByteOf, shorten, STATE_KEY, unwrap,
+  HEADER_KEY, isPrivateRoom, readEvent, readHeader, readRecord, readRoom, readState, RESULT_TICKS, ROOM_KEY, ROUND_NUMBERS, roundByteOf, shorten, STATE_KEY, unwrap,
   writeAsk, writeHeader, writeKeepOpen, writeParts, writeRecord, writeRoom, writeState, type RoundHeader, type RoundRecord,
 } from "./values.ts";
 
-const RESULT_TICKS = RESULT_SECONDS * TICKS_PER_SECOND;
 const ROUND_MAX_TICKS = COUNTDOWN_TICKS + Math.ceil((ROUND_MAX_STEPS * TICKS_PER_SECOND) / CELLS_PER_SECOND);
 // 방에 온 뒤 알림을 빠짐없이 받는 첫 박자까지(멀티플레이 설계 2.6의 "열")
 const STANDS_AFTER_TICKS = 2;
@@ -469,7 +468,7 @@ export class RoundPath {
   // 열린 판을 가진 사람이 있다. 대기로 간 뒤에 돌아온 사람은 판을 내놓았고, 남은 것은 옛 값이다.
   private get held() {
     const { waitingSince } = this;
-    return this.holders().some(({ seat }) => waitingSince === null || this.joinedAt.get(seat)! <= waitingSince);
+    return this.holders().some(({ seat }) => waitingSince === null || this.joinedAt.get(seat)! < waitingSince);
   }
 
   // 가진 사람이 있는 판이 없으면 다음 판 머리를 셈해 두거나 대기로 간다(멀티플레이 설계 2.6의 "판을 가진 사람이 없을 때").

@@ -34,9 +34,10 @@ test("모양이 틀린 상태 값은 없는 값이다", () => {
 const lines: Line[] = [16, 4, 10, 11, 0, 12, 13, 9, 14, 15].map((who, i) => ({ who, rank: i + 1, score: 0xfffffff0 + i, name: who < 10 ? 65535 - i : 0 }));
 const header: RoundHeader = { number: 65279, opensAt: 65636, streak: 65535, winner: 0xfedcba98, lines };
 
-test("판 머리는 쓰고 읽으면 같고, 결과 열 줄이 차도 한도 안이고, 여는 박자는 받은 때에 가장 가까운 수로 편다", () => {
+test("판 머리는 쓰고 읽으면 같고, 결과 열 줄이 차도 한도 안이고, 여는 박자는 받은 때의 50박자 뒤를 넘지 않게 편다", () => {
   const bytes = writeHeader(header);
-  assert.deepEqual(readHeader(bytes, 65530), header);
+  assert.deepEqual(readHeader(bytes, 65586), header);
+  assert.equal(readHeader(bytes, 65585)!.opensAt, 100);
   assert.equal(bytes.length, 91);
   const first = { number: 1, opensAt: -3, streak: 0, winner: 0, lines: [] };
   assert.deepEqual(readHeader(writeHeader(first), 5), first);
@@ -58,7 +59,7 @@ test("AI 없는 판의 판 머리는 쓰고 읽으면 같고, 줄이 0이거나 
   const of = (lines: Line[]): RoundHeader => ({ ...header, lines, friendsOnly: true });
   for (const count of [0, 2, 3, 10]) {
     const bytes = writeHeader(of(people(count)));
-    assert.deepEqual(readHeader(bytes, 65530), of(people(count)));
+    assert.deepEqual(readHeader(bytes, 65600), of(people(count)));
     // 줄 수의 맨 윗비트만 다르다.
     assert.deepEqual([bytes[10], bytes.length], [128 + count, 11 + 8 * count]);
   }
