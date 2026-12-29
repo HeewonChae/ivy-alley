@@ -6,7 +6,7 @@ import { controlsText, Hud, whyText } from "./hud.js";
 import { bestWith, News } from "./news.js";
 import { Opening } from "./opening.js";
 import { RoundPath } from "./path.js";
-import { closedText, refusedText } from "./reasons.js";
+import { closedText, isGone, refusedText } from "./reasons.js";
 import { SoloRoom } from "./solo.js";
 import { Speaker } from "./speaker.js";
 import { firstOf, Spectator } from "./spectate.js";
@@ -18,17 +18,9 @@ const jumpButton = byId("jump");
 const soloButton = byId("solo");
 // 음악의 첫 박을 이만큼 앞서 예약한다. 프레임이 이보다 늦으면 다음 박에 둔다.
 const MUSIC_AHEAD_SECONDS = 0.1;
+const INTO_NEW = "버튼을 누르면 새 방에 들어가요";
 // 이 방문의 내 최고 점수
 let best = 0;
-// 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다. 방의 무엇을 보일지 정해질 때까지는 여는 화면을 그대로 둔다.
-function show({ seen, result, away, late }) {
-    if (seen || result || away || late)
-        opening.hide();
-    if (opening.shown)
-        return;
-    byId("hud").hidden = !seen;
-    byId("ground").hidden = seen !== null;
-}
 function logPlay({ tally, firm, me }, roundTripMs, corrections) {
     const { pressed, onTime, frames, leadSumMs, leadMaxMs, longestTickMs } = tally;
     console.log(`판 누름 ${pressed}, 제때 ${onTime}, 왕복 ${roundTripMs?.toFixed(0)}ms, 앞섬 평균 ${(leadSumMs / frames).toFixed(0)}ms, 앞섬 가장 큼 ${leadMaxMs.toFixed(0)}ms, `
@@ -45,8 +37,8 @@ function logResult({ number, lines }) {
     const texts = lines.map(({ rank, name, score, streak, mine }) => `${rank}등 ${name} ${score}점${streak === null ? "" : ` ${streak}연승`}${mine ? "(나)" : ""}`);
     console.log(`결과 ${number}판: ${texts.join(", ")}`);
 }
-// 방의 알림을 놓치지 않게, 방을 받은 그 자리에서 부른다. 방이 닫히면 듣기와 그리기를 모두 멈춘다.
-function start(room) {
+// 방의 알림을 놓치지 않게, 방을 받은 그 자리에서 부른다. 방이 닫히면 듣기와 그리기를 모두 멈춘다. gate는 비밀방에만 있다.
+function start(room, gate = null) {
     const over = new AbortController();
     const { signal } = over;
     const path = new RoundPath(room, undefined, (watching) => {
@@ -55,8 +47,6 @@ function start(room) {
             // 지난 소리와 효과를 내지 않는다.
             quiet.begin();
             endRun();
-            if (watching.number !== lowIn)
-                speaker.lowerMusic(false);
             board.open(round, null);
         }
         else
@@ -64,12 +54,10 @@ function start(room) {
         // 따라잡는 동안에는 아직 화면의 판이 아니다.
         if (watching === shown)
             news.settle(performance.now() / 1000);
-    });
+    }, gate !== null);
     // 화면에 펼친 판과 콘솔에 적은 결과
     let shown = null;
     let logged = null;
-    // 내가 탈락해 음악을 줄인 판의 번호
-    let lowIn = null;
     // 화면의 걸음(실수)
     let at = 0;
     let before = performance.now();
@@ -124,6 +112,7 @@ function start(room) {
                 e.preventDefault();
         }, { signal });
     };
+    byId("begin").onclick = () => path.start();
     listenTo(byId("sound"), () => speaker.toggle());
     for (const [id, by] of [["prev", -1], ["next", 1]]) {
         const button = byId(id);
@@ -150,6 +139,18 @@ function start(room) {
                 press();
         }, { signal });
     }
+    // 판을 보이거나 감춘다. 판이 없으면 민바닥이 옛 판을 가린다. 방의 무엇을 보일지 정해질 때까지는 여는 화면을 그대로 둔다.
+    const show = () => {
+        const { lobby, seen, result, late } = path;
+        if (gate && lobby)
+            opening.lobby({ host: lobby === "host", people: room.players.length, capacity: gate.capacity, code: gate.code, link: gate.link });
+        if (seen || result || late)
+            opening.hide();
+        if (opening.shown)
+            return;
+        byId("hud").hidden = !seen;
+        byId("ground").hidden = seen !== null;
+    };
     room.on("tick", () => {
         quiet.tick(performance.now() / 1000);
         const { play, seen, result } = path;
@@ -157,7 +158,6 @@ function start(room) {
             at = 0;
             if (play) {
                 jumpButton.hidden = false;
-                speaker.lowerMusic(false);
                 board.open(play.firm.round, play.me);
             }
             spectator = new Spectator(play ? play.me.id : firstOf(seen.firm.round, room.me, seen.gone));
@@ -171,11 +171,8 @@ function start(room) {
             const now = performance.now() / 1000;
             board.settle(play.firm.round, play.gone);
             news.settle(now);
-            if (fallen(play.me)) {
+            if (fallen(play.me))
                 endRun();
-                speaker.lowerMusic(true);
-                lowIn = play.number;
-            }
             if (play.next)
                 logPlay(play, path.roundTripMs, board.trails.corrections);
         }
@@ -185,10 +182,10 @@ function start(room) {
             best = bestWith(result, best);
         }
         logged = result;
-        show(path);
+        show();
     });
     // 다음 박자를 기다리면 그동안 옛 판이 보인다.
-    room.on("resync", () => show(path));
+    room.on("resync", show);
     room.on("close", (reason) => {
         over.abort();
         speaker.stop();
@@ -197,9 +194,14 @@ function start(room) {
         hud.drawSound(speaker.on, false);
         hud.drawAway(false, 0);
         if (reason === "left")
-            home();
+            return void home();
+        const why = closedText(reason);
+        if (gate && !isGone(reason)) {
+            back = gate.code;
+            home("다시 들어가기", { title: "방에서 나왔어요", why, next: "버튼을 누르면 있던 비밀방에 다시 들어가요", alone: true });
+        }
         else
-            stayOut("방이 닫혔어요", closedText(reason));
+            home("다시 들어가기", { title: "방이 닫혔어요", why, next: gate ? "친구와 하려면 비밀방을 다시 만들어 주세요" : INTO_NEW, alone: true });
     });
     function frame(now) {
         if (signal.aborted)
@@ -209,7 +211,8 @@ function start(room) {
         before = now;
         if (seconds > AWAY_SECONDS)
             quiet.begin();
-        show(path);
+        show();
+        hud.drawAway(path.away, now, opening.shown ? "연결되면 방으로 돌아가요" : "연결되면 다음 판부터 함께 달려요");
         if (opening.shown)
             return;
         const result = drawPlay(now, seconds);
@@ -218,7 +221,6 @@ function start(room) {
         hud.drawResult(result, play !== null, best, path.ticksToOpen(now));
         const alone = solo !== null && hud.drawSolo(canLeave, now < armedUntil, result && play !== null);
         hud.drawSound(speaker.on, !alone);
-        hud.drawAway(away, now);
     }
     // 보일 결과를 돌려준다. 마지막 탈락의 효과가 다 보이고, 지켜보던 판이면 결과가 닿을 때까지는 없다.
     function drawPlay(now, seconds) {
@@ -255,7 +257,7 @@ function start(room) {
         hud.draw(seen, news, phase, round.runners[target].look, why, at, countdown, board.heightOf(target, at));
         return result;
     }
-    show(path);
+    show();
     requestAnimationFrame(frame);
     window.render_game_to_text = () => {
         const { seen, watching, result, secondsToOpen } = path;
@@ -282,10 +284,12 @@ window.addEventListener("keydown", (e) => {
 });
 const art = new Sprites();
 const sprites = new Sprites();
-const hud = new Hud(art);
+const hud = new Hud(art, window.forkomos !== undefined);
 const board = new Board(byId("board"), hud, sprites);
 const files = new Downloads();
 const opening = new Opening(board, hud, art, sprites, files);
+// 시작 버튼이 데려갈 비밀방의 코드: 초대받은 방이나 끊겨 나온 방. 무엇이든 고르면 비운다.
+let back = window.forkomos?.rooms.invited() ?? null;
 await loadAll();
 speaker.loadMusic();
 await home();
@@ -317,25 +321,23 @@ async function load() {
     await Promise.all(sprites.sheets.map((file) => sheet(sprites, file)));
     return font;
 }
-async function home() {
-    await opening.wait("게임 참여");
-    await enter();
-}
-async function enter() {
-    opening.enter();
-    if (!window.forkomos)
-        return start(new SoloRoom());
-    const opened = await window.forkomos.rooms.match({ ticks: true });
-    if (opened.ok)
-        return start(opened.room);
-    console.warn(`방에 들어가지 못했다: ${opened.reason}`);
-    await stayOut("방에 들어가지 못했어요", refusedText(opened.reason));
-}
 // 방에 없는 동안. 스스로 다시 들어가지 않는다: 같은 계정의 두 창이 서로를 끝없이 밀어낸다.
-async function stayOut(title, why) {
-    const alone = await opening.wait("다시 들어가기", { title, why, next: "버튼을 누르면 새 방에 들어가요", alone: true });
-    if (!alone)
-        return enter();
+async function home(label = "게임 참여", reason = null) {
+    const choice = await opening.wait(label, reason);
     opening.enter();
-    start(new SoloRoom());
+    const known = choice === "start" ? await back : null;
+    back = null;
+    const rooms = window.forkomos?.rooms;
+    if (!rooms || choice === "alone")
+        return start(new SoloRoom());
+    const code = choice === "code" ? opening.code : known;
+    // 들어가지 못하면 고쳐 쓰거나 다시 해 볼 수 있게 칸에 남긴다.
+    opening.code = code ?? "";
+    const options = { ticks: true };
+    const opened = await (code !== null ? rooms.join(code, options) : choice === "make" ? rooms.create(options) : rooms.match(options));
+    if (opened.ok)
+        return start(opened.room, code !== null || choice === "make" ? opened.room : null);
+    console.warn(`방에 들어가지 못했다: ${opened.reason}`);
+    const lost = known !== null && (opened.reason === "not_found" || opened.reason === "invalid");
+    return home("다시 들어가기", { title: "방에 들어가지 못했어요", why: lost ? "그 비밀방이 없어졌어요" : refusedText(opened.reason), next: INTO_NEW, alone: true });
 }

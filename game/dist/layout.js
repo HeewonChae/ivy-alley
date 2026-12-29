@@ -53,39 +53,70 @@ export function placeSolo(width, height, dpr, armed, panelTop) {
     const alone = armed && !below && (wide < 480 || beside < 109);
     return { below, alone, label: armed ? "한 번 더" : wide < 560 || beside < 150 ? "" : "혼자 하는 중" };
 }
-// 여는 화면(DESIGN.md의 "Home"). 길이는 u고, gap은 로고와 아래의 판 사이다.
-const HOME = {
-    regular: { pad: 11, button: 52, gap: 12, most: 244 },
-    tight: { pad: 7, button: 46, gap: 6, most: 420 },
+// 사이트의 전체 화면 버튼이 창의 오른쪽 아래에서 차지하는 만큼(기기의 픽셀)
+export const siteCorner = (dpr) => Math.ceil(52 * dpr);
+const TEXT_ROW = 18;
+// 판 안의 버튼과 칸의 높이
+export const CONTROL = 44;
+// 여는 화면과 비밀방 대기(DESIGN.md의 "Home", "Private room lobby"). 길이는 u다. gap은 판과 그 위의 것 사이, space는 판 안의 줄 사이, apart는 까닭의 글과 버튼의 사이, rows는 여는 화면에서 시작 버튼 아래의 줄 수고, side와 begin은 대기의 옆 여백과 "시작"의 높이다.
+const CARD = {
+    regular: { pad: 11, button: 52, gap: 12, space: 6, apart: 8, rows: 2, side: 11, begin: 52 },
+    tight: { pad: 7, button: 46, gap: 6, space: 4, apart: 4, rows: 1, side: 9, begin: 44 },
 };
-const LOGO = { width: 192, height: 72 };
-const LOGO_BESIDE_GAP = 24;
-const LOGO_BESIDE_LEAST = 480;
-// 까닭을 담은 가장 높은 판의 글: 제목, 사이, 두 줄의 까닭, 다음에 할 일, 사이. 넓은 판에서는 까닭이 한 줄이다.
-const REASON = { short: 72, long: 90, wide: 252 };
+const LOGO = 72;
+// 로고와 그 아래의 조작 한 줄 사이
+const CONTROLS_GAP = 12;
+// 로고 대신 글로 쓴 제목의 줄. 옆의 조작은 두 줄이다.
+const TITLE = { least: 24, most: 2 * TEXT_ROW };
+// 판의 폭. words는 제목을 글로 쓰는 창이고, home은 까닭의 글이 모두 한 줄에 들어가는 폭이다.
+const WIDTH = { home: 252, lobby: 340, words: 420, typing: 316 };
+// 까닭의 글: 제목, 사이, 까닭, 다음에 할 일
+const REASON = 64;
 const LOGO_DOWN = 0.45;
-// inset은 창의 안전 영역이다(기기의 픽셀). 자리는 기기의 픽셀, 나머지는 u다. 로고는 판의 높이가 바뀌어도 그대로다.
-export function placeHome(width, height, dpr, inset) {
-    const { u, EDGE, short } = measure(width, height, dpr);
+const CODE_HEIGHT = 36;
+// centre(모두의 가로 가운데), brand(로고의 위 끝, words면 제목의 가운데), controls(조작의 가운데), top(판의 위 끝), raised(까닭이 조작을 감춘 동안의 판의 위 끝)와 판마다의 x, y는 기기의 픽셀이고, 나머지는 u다.
+// inset은 창의 안전 영역이다(기기의 픽셀). rooms는 비밀방과 코드가 있는가다.
+export function placeOpening(width, height, dpr, inset, rooms) {
+    const { u, EDGE } = measure(width, height, dpr);
     const left = inset.left / u + EDGE;
     const top = inset.top / u + EDGE;
     const wide = width / u - left - inset.right / u - EDGE;
     const high = height / u - top - inset.bottom / u - EDGE;
-    const { pad, button, gap, most } = HOME[short || (width / u < 480 && height / u < 400) ? "tight" : "regular"];
-    const beside = height <= width && wide + 2 * EDGE >= LOGO_BESIDE_LEAST;
-    const w = Math.min(most, Math.floor(beside ? wide - LOGO.width - LOGO_BESIDE_GAP : wide));
+    const cardOf = ({ pad, button, space, rows }) => 2 * pad + button + rows * (space + CONTROL);
+    const fits = (size) => high >= LOGO + size.gap + cardOf(size) + REASON + size.apart;
+    const tight = !fits(CARD.regular);
+    const words = tight && !fits(CARD.tight);
+    const size = CARD[tight ? "tight" : "regular"];
+    const { pad, button, gap, space, apart, side, begin } = size;
+    const card = cardOf(rooms ? size : { ...size, rows: 0 });
+    const title = words ? Math.max(Math.min(high - gap - card - REASON - apart, TITLE.most), TITLE.least) : LOGO;
+    const below = title + (words ? 0 : CONTROLS_GAP + TEXT_ROW);
+    const y = top + Math.max(Math.min((high - below - gap - card) * LOGO_DOWN, high - title - gap - card - REASON - apart), 0);
     const px = (length) => Math.round(length * u);
-    if (beside) {
-        const x = left + (wide - LOGO.width - LOGO_BESIDE_GAP - w) / 2;
-        const middle = (h) => px(top + (high - h) / 2);
-        return { logo: { x: px(x), y: middle(LOGO.height) }, x: px(x + LOGO.width + LOGO_BESIDE_GAP), w, pad, button, top: middle };
-    }
-    const above = LOGO.height + gap;
-    const least = 2 * pad + button;
-    const tallest = least + (w < REASON.wide ? REASON.long : REASON.short);
-    const y = top + Math.max(Math.min((high - above - least) * LOGO_DOWN, high - above - tallest), 0);
-    const across = (part) => px(left + (wide - part) / 2);
-    return { logo: { x: across(LOGO.width), y: px(y) }, x: across(w), w, pad, button, top: (_h) => px(y + above) };
+    const across = (most) => {
+        const w = Math.min(most, Math.floor(wide));
+        return { x: px(left + (wide - w) / 2), w };
+    };
+    // 대기의 판. 낮으면 코드와 링크가 한 줄이다.
+    const second = pad + TEXT_ROW + space;
+    const link = tight ? second : second + CODE_HEIGHT + space;
+    const foot = link + CONTROL + space;
+    return {
+        tight, words, pad, button, space, apart,
+        centre: px(left + wide / 2),
+        brand: px(words ? y + title / 2 : y),
+        controls: px(y + (words ? title / 2 : below - TEXT_ROW / 2)),
+        top: px(y + below + gap),
+        raised: px(y + title + gap),
+        home: across(words ? WIDTH.words : WIDTH.home),
+        typing: { ...across(WIDTH.typing), y: px(top) },
+        lobby: {
+            ...across(words ? WIDTH.words : WIDTH.lobby), side, start: begin, link, foot,
+            h: foot + begin + pad,
+            head: pad + TEXT_ROW / 2,
+            code: { y: tight ? second + (CONTROL - CODE_HEIGHT) / 2 : second, h: CODE_HEIGHT },
+        },
+    };
 }
 // 담 넘기가 다시 찬 만큼(0~1). 넘은 걸음에 비어 있고, 다시 넘을 수 있는 걸음에 다 찬다. since는 마지막 걸음에서 더 간 만큼이다.
 export function jumpFilled({ cooldown, rank }, since) {

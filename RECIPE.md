@@ -2,7 +2,10 @@
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Enter a room, on the opening screen | `Enter` or click the button | Tap the button |
+| Enter an open room, on the opening screen | `Enter` or click "게임 참여" (join) | Tap "게임 참여" (join) |
+| Make a private room | Click "비밀방 만들기" (make a private room) | Tap "비밀방 만들기" (make a private room) |
+| Enter a friend's private room | Open the invite link and press `Enter` or click "게임 참여", or type the six-character code and press `Enter` | Open the invite link and tap "게임 참여", or type the six-character code and tap "들어가기" (enter) |
+| In a private room, start the first round (host only) | `Enter` or click "시작" (start) | Tap "시작" (start) |
 | Choose which way to run, before the start | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
 | Turn | `←` `↑` `→` `↓`, `W` `A` `S` `D` or drag | Swipe anywhere |
 | Jump over walls | `Space` or click the jump button | Tap the jump button |
@@ -51,4 +54,4 @@ The build must:
 
 **What a fork could try.**
 - Change `src/tuning.ts` first: `GRID_CELLS`, `VIEW_CELLS`, `AI_ORDER`. `TICKS_PER_SECOND` must match `data-rooms-tick` in `game/index.html`.
-- Add private rooms.
+- Give private rooms options of their own, such as fewer AI runners. The host opens the first round with `start` in `src/path.ts`; what the host picks has to reach every browser in the round header (`src/values.ts`).

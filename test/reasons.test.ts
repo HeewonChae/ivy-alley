@@ -6,7 +6,7 @@ const CLOSED = "지금은 방을 열 수 없어요. 잠시 뒤 다시 해 주세
 const LOST = "연결이 끊겨 돌아오지 못했어요";
 // Forkomos의 문서(project-setup/multiplayer)의 "When something fails"에 적힌 까닭 모두
 const REFUSED: Record<string, string> = {
-  not_found: "코드에 맞는 방이 없어요. 코드를 확인해 주세요", full: "빈자리가 없어요. 잠시 뒤 다시 해 주세요", locked: CLOSED, kicked: CLOSED, too_many_rooms: CLOSED, busy: CLOSED, rate_limited: CLOSED, invalid: CLOSED,
+  not_found: "코드에 맞는 방이 없어요. 코드를 확인해 주세요", full: "빈자리가 없어요. 잠시 뒤 다시 해 주세요", locked: CLOSED, kicked: CLOSED, too_many_rooms: CLOSED, busy: CLOSED, rate_limited: CLOSED, invalid: "코드에 맞는 방이 없어요. 코드를 확인해 주세요",
   in_room: CLOSED, signed_out: "로그인하면 함께 달릴 수 있어요", suspended: CLOSED, blocked: CLOSED, unavailable: CLOSED, off: CLOSED,
 };
 const LEFT: Record<string, string> = {

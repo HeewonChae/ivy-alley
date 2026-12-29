@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jumpFilled, measure, placeHome, placeResult, placeSolo } from "../src/layout.ts";
+import { jumpFilled, measure, placeOpening, placeResult, placeSolo } from "../src/layout.ts";
 import { JUMP_COOLDOWN_STEPS } from "../src/round.ts";
 import { REGULAR, SMALL } from "../src/tuning.ts";
 
@@ -94,29 +94,53 @@ for (const [wide, panelTop, label, alone, below] of SOLOS) {
   });
 }
 
-// DESIGN.md의 "Home". 뒤는 로고의 옆에 판이 서는가다. 노치는 위, 오른쪽, 아래, 왼쪽(CSS px)이다.
-const BESIDE = ([width, height, dpr]: number[]) => width! >= height! && Math.round(width! * dpr!) / measure(Math.round(width! * dpr!), Math.round(height! * dpr!), dpr!).u >= 480;
+// DESIGN.md의 "Home"과 "Private room lobby". 노치는 위, 오른쪽, 아래, 왼쪽(CSS px)이다.
 const NOTCH = [47, 0, 34, 0];
 const HOMES: [width: number, height: number, dpr: number, notch: number[]][] = [
   ...RESULTS.map(([width, height, dpr]): (typeof HOMES)[number] => [width, height, dpr, [0, 0, 0, 0]]),
   [390, 844, 3, NOTCH], [844, 390, 3, [0, 47, 21, 47]], [300, 220, 1, [0, 0, 0, 0]], [500, 260, 1, [0, 0, 0, 0]], [567, 320, 2, [0, 44, 21, 44]],
 ];
 for (const [width, height, dpr, notch] of HOMES) {
-  test(`여는 화면: ${width}×${height}(${dpr})${notch.some(Boolean) ? " 노치" : ""}`, () => {
-    const W = Math.round(width * dpr), H = Math.round(height * dpr);
-    const [top, right, bottom, left] = notch.map((side) => side * dpr) as [number, number, number, number];
-    const { u } = measure(W, H, dpr);
-    const { logo, x, w, pad, button, top: topOf } = placeHome(W, H, dpr, { left, top, right, bottom });
-    const beside = x > logo.x + 192 * u;
-    if (!notch.some(Boolean)) assert.equal(beside, BESIDE([width, height, dpr]));
-    assert.ok(w >= 244 && w <= 420 && button >= 44);
-    // 버튼만 있는 판과, 까닭이 가장 긴 판
-    for (const h of [2 * pad + button, 2 * pad + button + (w < 252 ? 90 : 72)]) {
-      const y = topOf(h);
-      // 바깥 줄 1u까지 안전한 영역 안에 있다. 가장 작은 창에서는 아래의 여백에 걸친다.
-      assert.ok(logo.x >= left && logo.y >= top && logo.x + 192 * u <= W - right);
-      assert.ok(x - u >= left && y - u >= top && x + (w + 1) * u <= W - right && y + (h + 1) * u <= H - bottom, `${[x, y, w, h]}`);
-      assert.ok(beside || y - u >= logo.y + 72 * u);
+  const W = Math.round(width * dpr), H = Math.round(height * dpr);
+  const [top, right, bottom, left] = notch.map((side) => side * dpr) as [number, number, number, number];
+  const inset = { left, top, right, bottom };
+  const { u, EDGE } = measure(W, H, dpr);
+  const safe = (W - left - right) / u;
+  const name = `${width}×${height}(${dpr})${notch.some(Boolean) ? " 노치" : ""}`;
+
+  test(`여는 화면과 비밀방 대기: ${name}`, () => {
+    // 쓸 높이가 330u부터 보통의 판, 254u부터 낮은 판, 그 앞은 글 제목이다.
+    const high = (H - top - bottom) / u - 2 * EDGE, wide = Math.floor(safe - 2 * EDGE);
+    const tight = high < 330, words = high < 254;
+    for (const rooms of [true, false]) {
+      const place = placeOpening(W, H, dpr, inset, rooms);
+      const { pad, button, space, centre, brand, controls, top: y, raised, home, typing, lobby } = place;
+      assert.deepEqual([place.tight, place.words, pad, button], [tight, words, ...(tight ? [7, 46] : [11, 52])]);
+      assert.deepEqual([home.w, typing.w, lobby.w], [words ? 420 : 252, 316, words ? 420 : 340].map((most) => Math.min(most, wide)));
+      for (const { x, w } of [home, typing, lobby]) {
+        assert.ok(Math.abs(x + (w * u) / 2 - centre) <= 1 + u / 2 && x - u >= left && x + (w + 1) * u <= W - right, `${[x / u, w]}`);
+      }
+      assert.equal(typing.y, Math.round(top + EDGE * u));
+      // 제목의 줄, 조작, 판이 겹치지 않고 바깥 줄 1u까지 안전한 영역 안에 있다. 가장 작은 창에서는 제목의 줄이 판에 닿는다.
+      const card = 2 * pad + button + (rooms ? (tight ? 1 : 2) * (space + 44) : 0);
+      const logo = words ? [brand - 12 * u, brand + 12 * u] as const : [brand, brand + 72 * u] as const;
+      assert.ok(logo[0] >= top && logo[1] <= raised - u && y + (card + 1) * u <= H - bottom && raised + (card + 64 + (tight ? 4 : 8) + 1) * u <= H - bottom, `${[brand / u, y / u, raised / u, card]}`);
+      if (words) assert.deepEqual([controls, y], [brand, raised]);
+      else assert.deepEqual([controls - 9 * u - logo[1], y - raised, y - controls - 9 * u], [12 * u, 30 * u, (tight ? 6 : 12) * u]);
+      assert.ok(controls + (words ? 18 : 9) * u <= y);
+      // 대기의 판은 같은 자리에 서고, 안의 것은 위에서부터 겹치지 않고 놓인다. 낮은 판에서는 코드와 링크가 한 줄이다.
+      const { h, head, code, link, foot, start, side } = lobby;
+      assert.deepEqual([h, start, side], tight ? [128, 44, 9] : [190, 52, 11]);
+      if (rooms) assert.ok(y + (h + 1) * u <= H - bottom);
+      assert.ok(head + 9 < code.y && code.y + code.h <= link + (tight ? 44 : 0) && link + 44 < foot && foot + start < h && link >= head + 9);
     }
   });
 }
+
+test("여는 화면의 배치는 쓸 높이 330u와 254u에서 갈린다", () => {
+  const at = (high: number) => {
+    const { tight, words } = placeOpening(400, 400, 1, { left: 0, top: 0, right: 0, bottom: 400 - 2 * REGULAR.EDGE - high }, true);
+    return [tight, words];
+  };
+  assert.deepEqual([330, 329, 254, 253].map(at), [[false, false], [true, false], [true, false], [true, true]]);
+});

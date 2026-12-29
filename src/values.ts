@@ -15,9 +15,11 @@ const JUMP = 4;
 const ROUND_BYTES = 255;
 const ROOM_BYTES = 5;
 const PUBLIC = 0;
+const PRIVATE = 2;
 const HEADER_HEAD = 11;
 const LINE_BYTES = 8;
 // 이벤트의 종류
+const KEEP_OPEN = 0;
 const ASK = 1;
 const PART = 2;
 const PART_HEAD = 4;
@@ -125,19 +127,21 @@ export function shorten(login: string | null) {
   return hash >>> 0;
 }
 
-export function writeRoom(seed: number) {
+export function writeRoom(seed: number, isPrivate = false) {
   const bytes = new Uint8Array(ROOM_BYTES);
   const view = new DataView(bytes.buffer);
-  view.setUint8(0, PUBLIC);
+  view.setUint8(0, isPrivate ? PRIVATE : PUBLIC);
   view.setUint32(1, seed);
   return bytes;
 }
 
 // 방의 씨앗. 모양이 틀리면 null이다.
 export function readRoom(value: unknown) {
-  if (!(value instanceof Uint8Array) || value.length !== ROOM_BYTES || value[0] !== PUBLIC) return null;
+  if (!(value instanceof Uint8Array) || value.length !== ROOM_BYTES || (value[0] !== PUBLIC && value[0] !== PRIVATE)) return null;
   return new DataView(value.buffer, value.byteOffset, value.length).getUint32(1);
 }
+
+export const isPrivateRoom = (value: unknown) => readRoom(value) !== null && (value as Uint8Array)[0] === PRIVATE;
 
 export function writeHeader({ number, opensAt, streak, winner, lines }: RoundHeader) {
   const bytes = new Uint8Array(HEADER_HEAD + lines.length * LINE_BYTES);
@@ -173,6 +177,9 @@ export function readHeader(value: unknown, near: number): RoundHeader | null {
   if (lines.some(({ who }) => who >= RUNNERS * 2 - people) || new Set(lines.map(({ who }) => who)).size !== count) return null;
   return { number, opensAt: unwrap(view.getUint16(2), near), streak: view.getUint16(4), winner: view.getUint32(6), lines };
 }
+
+// 받는 쪽은 모르는 종류로 버린다. 방이 조용한 시간을 다시 세게만 한다.
+export const writeKeepOpen = () => Uint8Array.of(KEEP_OPEN);
 
 export const writeAsk = (roundByte: number, seat: number) => Uint8Array.of(ASK, roundByte, seat);
 

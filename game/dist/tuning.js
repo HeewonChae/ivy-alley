@@ -26,6 +26,8 @@ export const CHECK_EVERY_STEPS = 30;
 // 판을 가진 사람이 이만큼 내리 없으면 다음 판을 연다. 끊겨 있는 사람이 있으면 REOPEN_WAIT_TICKS를 더 기다린다.
 export const HOLDER_GRACE_TICKS = 10;
 export const REOPEN_WAIT_TICKS = 30;
+// 대기하는 비밀방을 이만큼마다 열어 둔다. 방은 1200박자 조용하면 닫힌다.
+export const KEEP_OPEN_TICKS = 300;
 // 도는 판의 기록을 청한 사람에게서 이만큼 아무것도 오지 않으면 다음 사람에게 청한다(멀티플레이 설계 2.7).
 export const ASK_AGAIN_TICKS = 20;
 // 혼자 할 때 박자가 시계보다 이만큼 넘게 밀리면 하던 판을 버리고 새 판을 연다. 결과가 보이는 박자보다 길어야 한다(멀티플레이 설계 3.1).
@@ -75,17 +77,23 @@ export const SMALL = { EDGE: 6, MAP: 60, JUMP_PAD: 4 };
 export const NOTICE_SECONDS = 3;
 // 혼자 하는 중을 한 번 누른 뒤 이 안에 또 누르면 처음 화면으로 간다.
 export const EXIT_ARM_SECONDS = 3;
+// 초대 링크를 복사한 뒤 이만큼 "복사됨"을 보인다.
+export const COPIED_SECONDS = 2;
 // 로고가 뜨고 이만큼 지나도 덜 받았을 때만 받는 중임을 보인다.
 export const PROGRESS_AFTER_SECONDS = 0.5;
 export const STEP_MS = 50;
 export const INK = "#25423a";
 export const PAPER = "#f7f4ea";
+export const MUTED = "#667068";
+export const PAPER_SHADE = "#dcd8c8";
+export const FIELD = "#ffffff";
 export const LINE = "#1f3f36";
 export const ACTION = "#3a7a40";
 export const ACTION_DARK = "#1f3f36";
 export const ACTION_DOWN = "#28593b";
 export const ON_ACTION = "#fffdf4";
 export const VALUE = "#2f7038";
+export const GOOD = "#2f7038";
 export const WARN = "#a02a3c";
 export const SPENT = "#cfcbbc";
 export const ON_SPENT = "#465249";
@@ -99,10 +107,6 @@ export const MAP_GROUND = "rgba(40, 89, 59, 0.72)";
 export const RATE_SPREAD = 0.04;
 export const VOLUME_SPREAD_DB = 1.5;
 export const RATE_APART = 0.013;
-// 내가 탈락하면 배경음악을 이만큼(dB) 줄이고, 다음 판이 출발을 세기 시작하면 돌린다. 초는 그때마다의 시간 상수다.
-export const MUSIC_LOW_DB = -8;
-export const MUSIC_DOWN_SECONDS = 0.12;
-export const MUSIC_UP_SECONDS = 0.25;
 // 조작
 export const SWIPE_PX = 18;
 export const TURNS_AHEAD = 2;
