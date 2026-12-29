@@ -1,6 +1,6 @@
 // 효과음과 배경음악을 튼다. 브라우저가 소리를 열어 주기 전의 효과음은 버린다.
 import { receive } from "./downloads.ts";
-import { RATE_APART, RATE_SPREAD, VOLUME_SPREAD_DB } from "./tuning.ts";
+import { FOOTSTEP_DB, RATE_APART, RATE_SPREAD, VOLUME_SPREAD_DB } from "./tuning.ts";
 
 const SOUNDS = ["count", "start", "turn", "jump", "land", "out", "hit", "fall", "win", "wall-1", "wall-2"] as const;
 export type Sound = (typeof SOUNDS)[number];
@@ -95,7 +95,8 @@ export class Speaker {
     do this.rates[kind] = 1 + within(RATE_SPREAD);
     while (Math.abs(this.rates[kind] - before) < RATE_APART);
     source.playbackRate.value = this.rates[kind];
-    return source.connect(new GainNode(source.context, { gain: 10 ** (within(VOLUME_SPREAD_DB) / 20) }));
+    const volume = (kind === "wall" ? FOOTSTEP_DB : 0) + within(VOLUME_SPREAD_DB);
+    return source.connect(new GainNode(source.context, { gain: 10 ** (volume / 20) }));
   }
 
   // 전화나 다른 앱에 끊긴 뒤에도 다음 누름에 다시 연다.
