@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>담쟁이 골목</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #1f3f36;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+#board { position: fixed; inset: 0; width: 100%; height: 100%; }
+/* 자리와 크기는 src/hud.ts가 정한다. */
+#hud canvas, #hud button, #sound, #solo, #card, #opening canvas, #opening button, #code, #result, #time, #away { position: fixed; }
+/* 결과의 판보다 앞이고 가림막보다 뒤다. */
+#sound, #solo, #veil { z-index: 1; }
+/* 판이 없는 동안의 민바닥, 연결이 끊긴 동안의 가림막, 여는 화면에서 빈 골목을 가리는 것 */
+#ground, #veil, #scrim { position: fixed; inset: 0; }
+#ground, #scrim { background: #1f3f36; }
+#veil { background: rgba(31, 63, 54, 0.72); }
+#hud button, #sound, #solo, #opening button, #code { padding: 0; border: 0; outline: none; background: none; touch-action: none; }
+#hud button canvas, #sound canvas, #solo canvas, #opening button canvas { position: absolute; }
+/* 누르는 동안 안의 그림이 바뀌어도 누름이 버튼에 남게 한다. */
+#opening canvas { pointer-events: none; }
+#code {
+  padding: 0 calc(10 * var(--u)); border-radius: 0; color: #25423a;
+  font: 600 calc(24 * var(--u)) Pretendard, system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: calc(2 * var(--u)); text-transform: uppercase;
+  user-select: text; -webkit-user-select: text; touch-action: manipulation;
+}
+#code:disabled { color: #465249; -webkit-text-fill-color: #465249; opacity: 1; }
+#prev:focus-visible, #next:focus-visible, #opening button:focus-visible, #code:focus-visible, #sound:focus-visible canvas, #solo:focus-visible canvas { outline: calc(2 * var(--u)) solid #25423a; outline-offset: calc(2 * var(--u)); }
+</style>
+</head>
+<body>
+<canvas id="board"></canvas>
+<button id="solo" type="button" aria-label="혼자 하는 중" hidden><canvas></canvas></button>
+<button id="sound" type="button" aria-label="소리" aria-pressed="true" hidden><canvas></canvas></button>
+<div id="hud" hidden>
+<canvas id="panel"></canvas>
+<canvas id="map"></canvas>
+<canvas id="strip"></canvas>
+<canvas id="chip"></canvas>
+<div id="notices"></div>
+<canvas id="guide"></canvas>
+<button id="prev" type="button" aria-label="앞 사람 보기" hidden><canvas></canvas></button>
+<canvas id="follow" hidden></canvas>
+<canvas id="why" hidden></canvas>
+<button id="next" type="button" aria-label="다음 사람 보기" hidden><canvas></canvas></button>
+<button id="jump" type="button" tabindex="-1" aria-label="담 넘기"><canvas id="jump-face"></canvas></button>
+</div>
+<div id="ground" hidden><canvas id="card" hidden></canvas></div>
+<div id="opening">
+<div id="scrim"></div>
+<canvas id="logo" role="img" aria-label="담쟁이 골목"></canvas>
+<canvas id="how" hidden></canvas>
+<div id="menu">
+<canvas id="home" hidden></canvas>
+<button id="start" type="button" hidden disabled><canvas></canvas></button>
+<button id="alone" type="button" aria-label="혼자 하기" hidden><canvas></canvas></button>
+<button id="make" type="button" aria-label="비밀방 만들기" hidden><canvas></canvas></button>
+<button id="to-code" type="button" aria-label="코드로 들어가기" hidden><canvas></canvas></button>
+<div id="codes" hidden>
+<canvas id="code-face"></canvas>
+<input id="code" type="text" aria-label="코드 6글자" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+<button id="go" type="button" aria-label="들어가기"><canvas></canvas></button>
+</div>
+</div>
+<div id="lobby" hidden>
+<canvas id="room"></canvas>
+<button id="copy" type="button"><canvas></canvas></button>
+<button id="ai" type="button" aria-label="AI 넣기" aria-pressed="false" hidden><canvas></canvas></button>
+<button id="begin" type="button" aria-label="시작"><canvas></canvas></button>
+</div>
+</div>
+<canvas id="result" hidden></canvas>
+<canvas id="time" hidden></canvas>
+<div id="veil" hidden><canvas id="away"></canvas></div>
+<script src="sdk/v1.js" data-rooms="10" data-rooms-tick="10" data-save="off"></script>
+<script type="module" src="dist/main.js"></script>
+</body>
+</html>
