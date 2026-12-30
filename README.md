@@ -45,6 +45,7 @@ Forkomos publishes the `game/` folder as it is and does not build it. Commit `ga
 | `src/` | The game in TypeScript. The numbers that set how it feels are in `src/tuning.ts` |
 | `test/` | Tests for the rules, the netcode and the layout |
 | `game/` | What gets published: `index.html`, the built code, art, sound and font |
+| `DESIGN.md` | How every screen looks and where things sit. Read it before you change how a screen looks. In this repository, a change to the look updates it too |
 | `docs/` | Design documents and notes, mostly in Korean |
 | `media/`, `RECIPE.md` | The cover image, the preview video and the recipe for the game page on Forkomos |
 
@@ -55,4 +56,4 @@ Forkomos publishes the `game/` folder as it is and does not build it. Commit `ga
 | Code, game art, sound effects, the cover and the preview video in `media/`, and everything not listed below | [MIT](LICENSE) |
 | The background music, `game/sounds/music.m4a`. It is AI-generated: made with the music model [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5), then edited in code | [MIT](LICENSE) |
 | The font in `game/fonts/`: Pretendard SemiBold 1.3.9 by Kil Hyung-jin, from [orioncactus/pretendard](https://github.com/orioncactus/pretendard/releases/tag/v1.3.9) | [SIL Open Font License 1.1](game/fonts/Pretendard-LICENSE.txt) |
-| `docs/` | All rights reserved. You may read it, but not copy, change or reuse it. See [docs/README.md](docs/README.md) |
+| `docs/` and `DESIGN.md` | All rights reserved. You may read them, but not copy, change or reuse them. See [docs/README.md](docs/README.md) |
