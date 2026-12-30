@@ -197,8 +197,6 @@ Tiers are chosen from the layout space, never from the device type.
 
 `EDGE` is the margin from every window edge, added to the safe-area inset of that edge. The tool corner always uses 8 u so its touch targets stay inside the window. A panel's 1 u outer line lies outside its size (see Components), so it sits at `EDGE − 1`.
 
-**The site's corner.** The bottom right 52 × 52 CSS px of the window, safe area not added, belong to Forkomos: it lays its full-screen button over the game there (44 px on touch devices, 40 px on a PC, 8 px from both edges). The size is in CSS px because the button does not follow the scale of the game. Nothing to press goes there, and no text. On home and in the lobby the last row of the card ends before it when the card reaches that far down and that far right. One exception: in the frames 328×246, 343×257 and 358×269, and at 307×230, the bottom right corner of the result reaches 12 px into it, and with it the last digit of the scores and the end of the time bar by 1 px or less.
-
 ### Clear zone (play)
 
 | Name | Value |
@@ -224,7 +222,7 @@ The limits are in "Supported window range".
 | Notices | Under the map panel, 4 u gap | `MAP` wide, 22 u each, 2 u apart: portrait, icon and icon every 20 u, the three together in the middle (56 u, which leaves 2 u at each end in small). 3 at most; 2 in short and portrait tiers |
 | Tools | Top right, 8 u from both edges | 28 u tall, 16 u apart: sound (28 u square) and, in a solo round only, the solo tool to its left (90 u with its text, 28 u without) |
 | Armed solo tool | The same tool, its right edge where it was. Nothing else appears | 49 u wide: "한 번 더" alone, no icon, in every tier. Its touch target also keeps the place the tool had before, so pressing the same spot twice works while the tool stays in its row. When the result opens or closes in between and moves the tool under the sound tool or back beside it, the second press goes to where it now stands. Stack tier: alone in the corner (the sound tool hides until it disarms), so the top band still holds the score strip and the chip in the narrowest window |
-| Jump | Bottom right. The touch target ends `EDGE` from the right edge and above the site's corner (see Tiers): `max(EDGE + the safe-area inset, 52 CSS px)` from the bottom edge. The circle is `JUMP_PAD` inside it | 64 u; touch target `64 + 2 × JUMP_PAD` (80 u, 72 u in small) |
+| Jump | Bottom right, `EDGE + JUMP_PAD` from both edges | 64 u; touch target `64 + 2 × JUMP_PAD` (80 u, 72 u in small) |
 | Countdown controls line | Bottom band: centred between the left edge and the right column, bottom at `EDGE`. When my character's centre is lower than `Hu / 2 + 20`: top zone, centred between the map panel and the right edge, top at 46 u | One line, 24 u tall, 204 u wide with the keyboard wording and 180 u with the touch wording; it fits in every supported window |
 | Reconnecting | Scrim over everything, panel in the centre | Panel by content |
 | Streak mark | Centred above each human's head, 1 u above the sprite. It goes no higher than the lower edge of the top band (36 u), also during a jump, and covers the hat instead; it leaves the window together with a character that runs up out of it | 16 u tall, `14 + 10 × digits` u wide (34 u for "99") |
@@ -475,7 +473,7 @@ The player's own streak appears only above their head (and in the result panel);
 |---|---|
 | Touch target | 44 × 44 u or more (44 CSS px or more at every supported size). Primary actions are 52 u tall (44–46 u in the short and tight variants). The jump target is 72–80 u |
 | Spacing | Targets never overlap. Tools are 16 u apart so their 44 u targets touch without overlapping; buttons in a card are 4–6 u apart |
-| Thumb reach | Jump is at the bottom right in both orientations, above the site's corner. Tools are at the top, away from the thumbs |
+| Thumb reach | Jump is at the bottom right in both orientations. Tools are at the top, away from the thumbs |
 | Swipes | A swipe that starts anywhere on the board turns, panels included. One that starts on the jump button turns too: a press there that moves `SWIPE_PX` within `JUMP_PRESS_SECONDS` is a turn, otherwise a jump (game design doc, "조작"). A touch that starts on a tool or on any other button belongs to that button and never turns. The switch buttons of spectate act as the finger goes down, so they also work while another finger rests on the screen; sliding on after that does nothing more. The buttons of home and the lobby act on the browser's `click`, and nothing calls `preventDefault` on its touch: it can be the first press in the game, an iPhone draws only 30 frames a second until the game is pressed, and a `click` on a button is the one input seen to lift that |
 | Solo → home | Press the solo tool, then press it again while it is armed (`EXIT_ARM_SECONDS`). One press never goes home |
 | Code field | 24 u text, which is 24 CSS px or more, so mobile browsers do not zoom on focus; upper case. Spaces and "-" are taken out and what is left is cut to 6 characters, so a pasted code works however it was written; while the keyboard is composing a letter nothing is taken out and Enter does not submit. The keyboard's enter key submits; empty, it does nothing. While it has focus, every key goes to the code only. Pressing outside it leaves it. It is not in a `<form>`: Forkomos opens the game in a sandbox where a form cannot submit |
@@ -485,7 +483,7 @@ The player's own streak appears only above their head (and in the result panel);
 | Mouse | Every button works with a click; hover changes nothing |
 | Hint text | The controls line names swipe + button on touch devices and arrow keys + Space where a fine pointer and hover exist |
 | Browser gestures | No text selection, callout, pull-to-refresh or pinch zoom on the game surface; the code field stays selectable |
-| Full screen | The game adds no full-screen button (Forkomos has one) |
+| Full screen | The game adds no full-screen button: Forkomos has one in the bar above the game, and since 2026-12-28 it lays nothing over the game on any device |
 
 ## Motion
 
