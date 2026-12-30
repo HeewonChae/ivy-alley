@@ -1,5 +1,7 @@
 # Ivy Alley — DESIGN.md
 
+Copyright (c) 2026 HeewonChae. All rights reserved. The MIT License of this repository does not cover this file: you may read it, but not copy, change or reuse it.
+
 How every screen of the game "담쟁이 골목" (`ivy-alley`) looks and where things sit. What must be on each screen and what it means is in the game design doc (`docs/design/2026-12-26-ivy-alley-design.md`, section "화면"); this file only decides place, shape, size and state. The mock that follows these rules is `docs/design/2026-12-26-ivy-alley-screens/index.html`. The art that the rules ask for is ordered in `docs/design/2026-12-26-ivy-alley-resource-order.md` (bundle 5).
 
 All on-screen text is Korean. Strings quoted here are the longest ones the layout was checked with.
