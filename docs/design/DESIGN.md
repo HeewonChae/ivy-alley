@@ -483,7 +483,7 @@ The player's own streak appears only above their head (and in the result panel);
 | Mouse | Every button works with a click; hover changes nothing |
 | Hint text | The controls line names swipe + button on touch devices and arrow keys + Space where a fine pointer and hover exist |
 | Browser gestures | No text selection, callout, pull-to-refresh or pinch zoom on the game surface; the code field stays selectable |
-| Full screen | The game adds no full-screen button: Forkomos has one in the bar above the game, and since 2026-12-28 it lays nothing over the game on any device |
+| Full screen | The game adds no full-screen button: Forkomos has one in the bar above the game and keeps no button over the game on any device |
 
 ## Motion
 
