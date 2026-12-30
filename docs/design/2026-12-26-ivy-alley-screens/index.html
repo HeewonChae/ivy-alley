@@ -6,7 +6,7 @@
 <title>담쟁이 골목 화면 시안</title>
 <link rel="icon" href="data:,">
 <style>
-/* 값의 원본은 ../DESIGN.md다. 길이는 모두 u(--u)의 배수다. 글꼴은 시안에서 기기의 것을 쓴다(게임은 프리텐다드 SemiBold). 색과 틀의 그림(--ink, --frame-… 등)은 아래 스크립트의 COLORS와 FRAMES가 넣는다. */
+/* 값의 원본은 ../../../DESIGN.md다. 길이는 모두 u(--u)의 배수다. 글꼴은 시안에서 기기의 것을 쓴다(게임은 프리텐다드 SemiBold). 색과 틀의 그림(--ink, --frame-… 등)은 아래 스크립트의 COLORS와 FRAMES가 넣는다. */
 :root { --u: 1px; }
 body {
   --m: calc(8 * var(--u));
@@ -229,7 +229,7 @@ body.bare #pick { display: none; }
 <div id="ui"></div>
 <button id="pick" type="button" aria-label="화면 고르기"></button>
 <script>
-// 화면 시안. 그림 파일 없이 도형과 글자로만 그린다. 값의 원본은 ../DESIGN.md다.
+// 화면 시안. 그림 파일 없이 도형과 글자로만 그린다. 값의 원본은 ../../../DESIGN.md다.
 const q = new URLSearchParams(location.search);
 const pick = (key, list) => (list.includes(q.get(key)) ? q.get(key) : list[0]);
 const SCREENS = {
