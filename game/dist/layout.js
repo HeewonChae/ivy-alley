@@ -54,8 +54,6 @@ export function placeSolo(width, height, dpr, armed, panelTop) {
     const alone = armed && !below && (wide < 480 || beside < 109);
     return { below, alone, label: armed ? "한 번 더" : wide < 560 || beside < 150 ? "" : "혼자 하는 중" };
 }
-// 사이트의 전체 화면 버튼이 창의 오른쪽 아래에서 차지하는 만큼(기기의 픽셀)
-export const siteCorner = (dpr) => Math.ceil(52 * dpr);
 const TEXT_ROW = 18;
 // 판 안의 버튼과 칸의 높이
 export const CONTROL = 44;

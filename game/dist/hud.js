@@ -1,5 +1,5 @@
 // 판 위에 겹치는 화면(DESIGN.md의 "Home", "Private room lobby", "Play", "Spectate", "Result", "Components"). 요소마다 캔버스를 하나씩 두고, 값이 바뀐 것만 다시 그린다.
-import { CONTROL, jumpFilled, measure, placeOpening, placeResult, placeSolo, siteCorner } from "./layout.js";
+import { CONTROL, jumpFilled, measure, placeOpening, placeResult, placeSolo } from "./layout.js";
 import { layer } from "./sprites.js";
 import { ACTION, ACTION_DARK, ACTION_DOWN, BAR_TRACK, FIELD, GOOD, INK, LINE, MINE, MUTED, NIGHT, ON_ACTION, ON_SPENT, PAPER, PAPER_SHADE, RESULT_SECONDS, SPENT, STEP_MS, TICKS_PER_SECOND, VALUE, WARN, } from "./tuning.js";
 // 아래의 길이는 모두 u다.
@@ -209,8 +209,7 @@ export class Hud {
         const top = this.inset.top + EDGE * u;
         this.size(this.map.canvas, left + MAP_PAD * u, top + MAP_PAD * u, (MAP - 2 * MAP_PAD) * u, (MAP - 2 * MAP_PAD) * u);
         const target = (JUMP_SIZE + 2 * JUMP_PAD) * u;
-        const below = Math.max(this.inset.bottom + EDGE * u, siteCorner(devicePixelRatio));
-        this.put(this.jump, this.width - this.inset.right - EDGE * u - target, this.height - below - target, target, target);
+        this.put(this.jump, this.width - this.inset.right - EDGE * u - target, this.height - this.inset.bottom - EDGE * u - target, target, target);
         this.size(canvasOf("jump-face"), JUMP_PAD * u, JUMP_PAD * u, JUMP_SIZE * u, JUMP_SIZE * u);
         const middle = Math.round(this.width / 2);
         for (const { button, toward } of this.switches) {
@@ -313,18 +312,12 @@ export class Hud {
             this.drawButton(alone, left + (long + GAP) * u, y + above * u, side, button, () => other);
         if (!rooms)
             return;
-        const last = this.clear(left, y + (h - pad) * u, inner);
-        const half = tight ? Math.floor((last - GAP) / 2) : inner;
+        const half = tight ? Math.floor((inner - GAP) / 2) : inner;
         this.drawButton(make, left, y + under * u, half, CONTROL, (color) => line([["비밀방 만들기", color]], u));
         if (tight)
-            this.drawButton(toCode, left + (last - half) * u, y + under * u, half, CONTROL, (color) => line([["코드로 들어가기", color]], u));
+            this.drawButton(toCode, left + (inner - half) * u, y + under * u, half, CONTROL, (color) => line([["코드로 들어가기", color]], u));
         else
-            this.drawCode(left, y + (under + CONTROL + space) * u, last);
-    }
-    // 폭이 w(u)인 줄이 사이트의 버튼 앞에서 끝나는 폭. left와 bottom은 기기의 픽셀이다.
-    clear(left, bottom, w) {
-        const corner = siteCorner(devicePixelRatio);
-        return bottom > this.height - corner ? Math.min(w, Math.floor((this.width - corner - left) / this.u)) : w;
+            this.drawCode(left, y + (under + CONTROL + space) * u, inner);
     }
     // 코드 칸과 "들어가기". (x, y)는 기기의 픽셀, w는 u다.
     drawCode(x, y, w) {
@@ -365,7 +358,6 @@ export class Hud {
         shortened(link.replace(/^https?:\/\//, ""), INK, (linkWide - 2 * SHOWN.link) * u, u)?.write(g, (from + SHOWN.link) * u, (linkAt + CONTROL / 2) * u);
         copy.setAttribute("aria-label", copied ? "복사됨" : "링크 복사");
         this.drawButton(copy, x + (w - side - SHOWN.copy) * u, y + linkAt * u, SHOWN.copy, CONTROL, () => joined([line([copied ? ["복사됨", GOOD] : ["링크 복사", INK]], u), this.icon(copied ? "icon-check" : "icon-copy")], GAP * u));
-        const last = this.clear(x + side * u, y + (foot + start) * u, inner);
         const choice = joined([this.checkBox(withAi), line([["AI 넣기", INK]], u)], GAP * u);
         const choiceWide = Math.ceil(choice.width / u) + 2 * START.go;
         if (host) {
@@ -373,7 +365,7 @@ export class Hud {
             this.drawButton(ai, x + side * u, y + foot * u, choiceWide, start, () => choice);
         }
         const left = side + (host ? choiceWide + GAP : 0);
-        const wide = side + last - left;
+        const wide = w - side - left;
         if (!begin.hidden)
             return this.drawPrimary(begin, x + left * u, y + foot * u, wide, start, wide, (color) => line([["시작", color]], u, BIG));
         g.fillStyle = PAPER_SHADE;
